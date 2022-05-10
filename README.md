@@ -1,2 +1,45 @@
 # PortablePlatform
-Software used to run te portable platform (BaristaBot) using reactionware cartridges for the multi-step synthesis of organic molecules, oligopeptides and oligonucleotides. 
+Software used to run te portable platform (BaristaBot) using reactionware cartridges for the multi-step synthesis of organic molecules, oligopeptides and oligonucleotides (Software accompanying the publication "An autonomous portable platform for universal chemical synthesis" in Nature Chemistry.
+
+Disclaimer: All libraries included here are sufficient to reproduce the results of this paper but lag behind the official versions that will be released in the near future.
+
+![TOC](https://user-images.githubusercontent.com/66082892/167713065-17d0f00e-be48-4c45-879f-a1e9b85270f5.png)
+
+## Authors
+
+* J. Sebastián Manzano
+* Wenduan Hou
+* Sergey S. Zalesskiy
+* Przemyslaw Frei
+* Hsin Wang
+* Philip J. Kitson
+* Leroy Cronin
+
+## Code
+The following software are required to control the robot:
+
+* Python >= 3.6 (Linux / Windows)
+* XDL
+* BaristabotXDL
+* Chempiler
+* ChemputerAPI
+* SerialLawbare
+* ccad
+* Commanduino
+* CommanduinoLabware
+
+## Experiment files
+
+All files used for each synthesis are located [here](Experiments/Hardware). This includes:
+* .xdl: platform independent file containing synthetic steps
+* .xdlexe: platform dependent file containing synthetic steps
+* .stl: reactionware cartrdiges used for the synthesis of the target molecule
+* .json: graphical representation of the physical connections in the portable platform
+* .py: file used to execute the auotmated synthesis
+
+## Firmware
+
+Firmware used for the Sensorhub can be found [here](Experiments/Hardware)
+
+
+
