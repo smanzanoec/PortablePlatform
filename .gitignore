@@ -1,0 +1,15 @@
+# Python
+.ipynb_checkpoints
+*.pyc
+*.pyo
+__pycache__/
+build
+*.egg-info
+*.egg
+
+logs
+
+# other
+.vscode
+.coverage
+*.DS_Store
