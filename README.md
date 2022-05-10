@@ -30,7 +30,7 @@ The following software are required to control the robot:
 
 ## Experiment files
 
-All files used for each synthesis are located [here](Experiments/Hardware). This includes:
+All files used for each synthesis are located [here](Experiments). This includes:
 * .xdl: platform independent file containing synthetic steps
 * .xdlexe: platform dependent file containing synthetic steps
 * .stl: reactionware cartrdiges used for the synthesis of the target molecule
@@ -39,7 +39,7 @@ All files used for each synthesis are located [here](Experiments/Hardware). This
 
 ## Firmware
 
-Firmware used for the Sensorhub can be found [here](Experiments/Hardware)
+Firmware used for the Sensorhub can be found [here](Firmaware/sensorhub_firmware-v2/)
 
 
 
