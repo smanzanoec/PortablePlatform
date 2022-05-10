@@ -1,0 +1,307 @@
+{
+  "nodes": [
+    {
+      "id": "tricont_1",
+      "type": "pump",
+      "x": 600,
+      "y": 120,
+      "internalId": 0,
+      "label": "tricont_1",
+      "switch": 0,
+      "port": 5000,
+      "class": "ChemputerTricontC3000",
+      "name": "tricont_1",
+      "address": "192.168.1.11",
+      "max_volume": 12.5,
+      "current_volume": 0
+    },
+    {
+      "id": "tricont_2",
+      "type": "pump",
+      "x": 480,
+      "y": 120,
+      "internalId": 1,
+      "label": "tricont_2",
+      "switch": 1,
+      "port": 5000,
+      "class": "ChemputerTricontC3000",
+      "name": "tricont_2",
+      "address": "192.168.1.11",
+      "max_volume": 12.5,
+      "current_volume": 0
+    },
+    {
+      "id": "tricont_3",
+      "type": "pump",
+      "x": 360,
+      "y": 120,
+      "internalId": 2,
+      "label": "tricont_3",
+      "switch": 2,
+      "port": 5000,
+      "class": "ChemputerTricontC3000",
+      "name": "tricont_3",
+      "address": "192.168.1.11",
+      "max_volume": 12.5,
+      "current_volume": 0
+    },
+    {
+      "id": "tricont_4",
+      "type": "pump",
+      "x": 240,
+      "y": 120,
+      "internalId": 3,
+      "label": "tricont_4",
+      "switch": 3,
+      "port": 5000,
+      "class": "ChemputerTricontC3000",
+      "name": "tricont_4",
+      "address": "192.168.1.11",
+      "max_volume": 12.5,
+      "current_volume": 0
+    },
+    {
+      "id": "tricont_8",
+      "type": "pump",
+      "x": 240,
+      "y": 440,
+      "internalId": 4,
+      "label": "tricont_8",
+      "switch": 7,
+      "port": 5000,
+      "class": "ChemputerTricontC3000",
+      "name": "tricont_8",
+      "address": "192.168.1.11",
+      "max_volume": 12.5,
+      "current_volume": 0
+    },
+    {
+      "id": "tricont_7",
+      "type": "pump",
+      "x": 360,
+      "y": 440,
+      "internalId": 5,
+      "label": "tricont_7",
+      "switch": 6,
+      "port": 5000,
+      "class": "ChemputerTricontC3000",
+      "name": "tricont_7",
+      "address": "192.168.1.11",
+      "max_volume": 12.5,
+      "current_volume": 0
+    },
+    {
+      "id": "tricont_6",
+      "type": "pump",
+      "x": 480,
+      "y": 440,
+      "internalId": 6,
+      "label": "tricont_6",
+      "switch": 5,
+      "port": 5000,
+      "class": "ChemputerTricontC3000",
+      "name": "tricont_6",
+      "address": "192.168.1.11",
+      "max_volume": 12.5,
+      "current_volume": 0
+    },
+    {
+      "id": "tricont_5",
+      "type": "pump",
+      "x": 600,
+      "y": 440,
+      "internalId": 7,
+      "label": "tricont_5",
+      "switch": 4,
+      "port": 5000,
+      "class": "ChemputerTricontC3000",
+      "name": "tricont_5",
+      "address": "192.168.1.11",
+      "max_volume": 12.5,
+      "current_volume": 0
+    },
+    {
+      "id": "hotplate",
+      "type": "heater",
+      "x": 440,
+      "y": 360,
+      "internalId": 23,
+      "label": "hotplate",
+      "class": "RCTDigitalHotplate",
+      "name": "hotplate",
+      "port": 5000,
+      "address": "192.168.1.10",
+      "connection_mode": "tcpip",
+      "temp_sensor": "unselected"
+    },
+    {
+      "id": "Manifold",
+      "type": "pneumatic_controller",
+      "x": 440,
+      "y": 200,
+      "internalId": 24,
+      "label": "Manifold",
+      "class": "PneumaticController",
+      "name": "Manifold",
+      "address": "192.168.1.12"
+    },
+    {
+      "id": "waste",
+      "type": "waste",
+      "x": 720,
+      "y": 280,
+      "internalId": 29,
+      "label": "waste",
+      "class": "ChemputerWaste",
+      "name": "waste",
+      "current_volume": 0,
+      "max_volume": 100,
+      "necks": 1,
+      "can_filter": false
+    },
+    {
+      "id": "waste_2",
+      "type": "waste",
+      "x": 720,
+      "y": 240,
+      "internalId": 67,
+      "label": "waste_2",
+      "class": "ChemputerWaste",
+      "name": "waste_2",
+      "current_volume": 0,
+      "max_volume": 100,
+      "necks": 1,
+      "can_filter": false
+    }
+  ],
+  "links": [
+    {
+      "id": 8,
+      "sourceInternal": 0,
+      "targetInternal": 1,
+      "source": "tricont_1",
+      "target": "tricont_2",
+      "port": "(1,6)"
+    },
+    {
+      "id": 9,
+      "sourceInternal": 1,
+      "targetInternal": 0,
+      "source": "tricont_2",
+      "target": "tricont_1",
+      "port": "(6,1)"
+    },
+    {
+      "id": 10,
+      "sourceInternal": 1,
+      "targetInternal": 2,
+      "source": "tricont_2",
+      "target": "tricont_3",
+      "port": "(1,6)"
+    },
+    {
+      "id": 11,
+      "sourceInternal": 2,
+      "targetInternal": 1,
+      "source": "tricont_3",
+      "target": "tricont_2",
+      "port": "(6,1)"
+    },
+    {
+      "id": 12,
+      "sourceInternal": 2,
+      "targetInternal": 3,
+      "source": "tricont_3",
+      "target": "tricont_4",
+      "port": "(1,6)"
+    },
+    {
+      "id": 13,
+      "sourceInternal": 3,
+      "targetInternal": 2,
+      "source": "tricont_4",
+      "target": "tricont_3",
+      "port": "(6,1)"
+    },
+    {
+      "id": 14,
+      "sourceInternal": 3,
+      "targetInternal": 4,
+      "source": "tricont_4",
+      "target": "tricont_8",
+      "port": "(1,1)"
+    },
+    {
+      "id": 15,
+      "sourceInternal": 4,
+      "targetInternal": 3,
+      "source": "tricont_8",
+      "target": "tricont_4",
+      "port": "(1,1)"
+    },
+    {
+      "id": 16,
+      "sourceInternal": 4,
+      "targetInternal": 5,
+      "source": "tricont_8",
+      "target": "tricont_7",
+      "port": "(6,1)"
+    },
+    {
+      "id": 17,
+      "sourceInternal": 5,
+      "targetInternal": 4,
+      "source": "tricont_7",
+      "target": "tricont_8",
+      "port": "(1,6)"
+    },
+    {
+      "id": 18,
+      "sourceInternal": 5,
+      "targetInternal": 6,
+      "source": "tricont_7",
+      "target": "tricont_6",
+      "port": "(6,1)"
+    },
+    {
+      "id": 19,
+      "sourceInternal": 6,
+      "targetInternal": 5,
+      "source": "tricont_6",
+      "target": "tricont_7",
+      "port": "(1,6)"
+    },
+    {
+      "id": 31,
+      "sourceInternal": 7,
+      "targetInternal": 29,
+      "source": "tricont_5",
+      "target": "waste",
+      "port": "(4,0)"
+    },
+    {
+      "id": 65,
+      "sourceInternal": 6,
+      "targetInternal": 7,
+      "source": "tricont_6",
+      "target": "tricont_5",
+      "port": "(6,1)"
+    },
+    {
+      "id": 66,
+      "sourceInternal": 7,
+      "targetInternal": 6,
+      "source": "tricont_5",
+      "target": "tricont_6",
+      "port": "(1,6)"
+    },
+    {
+      "id": 68,
+      "sourceInternal": 0,
+      "targetInternal": 67,
+      "source": "tricont_1",
+      "target": "waste_2",
+      "port": "(6,0)"
+    }
+  ]
+}

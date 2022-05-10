@@ -1,0 +1,13 @@
+Chemputer\_Device\_API module
+=============================
+.. autofunction:: Chemputer_Device_API.Chemputer_Device_API.initialise_udp_keepalive
+
+.. autoclass:: Chemputer_Device_API.Chemputer_Device_API.ChemputerPump
+    :members:
+    :inherited-members:
+    :show-inheritance:
+
+.. autoclass:: Chemputer_Device_API.Chemputer_Device_API.ChemputerValve
+    :members:
+    :inherited-members:
+    :show-inheritance:

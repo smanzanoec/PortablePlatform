@@ -1,0 +1,17 @@
+{
+  "SwitchArgon": {
+    "en": {
+      "full": "Switch pneumatic controller (port {port}) to inert gas and wait for {after_switch_wait}"
+    }
+  },
+  "SwitchVacuum": {
+    "en": {
+      "full": "Switch pneumatic controller (port {port}) to vacuum and wait for {after_switch_wait}"
+    }
+  },
+  "MonitorPressure": {
+    "en": {
+      "full": "Monitor Pressure in {pneumatic_controller_port}"
+    }
+  }
+}

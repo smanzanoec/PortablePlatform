@@ -1,0 +1,662 @@
+<?xdl version="0.5.0" ?>
+
+<Synthesis
+  graph_sha256="ae01e3c6461abb6a975a4fcdd35c8cdf9a3acfc3a04d917e2a3f798921bb6727"
+>
+
+  <Hardware>
+    <Component
+      id="filter"
+      type="filter" />
+  </Hardware>
+
+  <Reagents>
+    <Reagent
+      name="ether"
+      role="reagent" />
+  </Reagents>
+
+  <Procedure>
+    <Repeat
+      repeats="2"
+      comment="">
+      <Children>
+        <Wait
+          time="5 s"
+          wait_recording_speed="2000.0"
+          after_recording_speed="14.0"
+          comment="">
+          <CSetRecordingSpeed
+            recording_speed="2000.0"
+            comment="" />
+          <CWait
+            time="5 s"
+            comment="" />
+          <CSetRecordingSpeed
+            recording_speed="14.0"
+            comment="" />
+        </Wait>
+        <Wait
+          time="10 s"
+          wait_recording_speed="2000.0"
+          after_recording_speed="14.0"
+          comment="">
+          <CSetRecordingSpeed
+            recording_speed="2000.0"
+            comment="" />
+          <CWait
+            time="10 s"
+            comment="" />
+          <CSetRecordingSpeed
+            recording_speed="14.0"
+            comment="" />
+        </Wait>
+        <Add
+          vessel="filter"
+          reagent="ether"
+          volume="20 mL"
+          viscous="False"
+          dropwise="False"
+          time="None"
+          stir="False"
+          stir_speed="250 RPM"
+          purpose="None"
+          speed="40.0"
+          port="top"
+          through="None"
+          move_speed="40.0"
+          aspiration_speed="10.0"
+          dispense_speed="40.0"
+          anticlogging="False"
+          anticlogging_solvent="None"
+          anticlogging_solvent_volume="2 mL"
+          anticlogging_reagent_volume="10 mL"
+          through_cartridge="None"
+          reagent_vessel="flask_ether"
+          waste_vessel="waste_reactor"
+          vessel_type="filter"
+          anticlogging_solvent_vessel="None"
+          prime_n_times="1"
+          priming_volume="3 mL"
+          comment="">
+          <StopStir
+            vessel="filter"
+            stirring_controller="stirrer"
+            comment="">
+            <CStirringControllerStop
+              stirring_controller="stirrer"
+              comment="" />
+          </StopStir>
+          <PrimePumpForAdd
+            reagent="ether"
+            volume="3 mL"
+            reagent_vessel="flask_ether"
+            waste_vessel="waste_reactor"
+            prime_n_times="1"
+            move_speed="40.0"
+            aspiration_speed="10.0"
+            dispense_speed="40.0"
+            comment="">
+            <Repeat
+              repeats="1"
+              comment="">
+              <Children>
+                <CMove
+                  from_vessel="flask_ether"
+                  to_vessel="waste_reactor"
+                  volume="3 mL"
+                  move_speed="40.0"
+                  aspiration_speed="10.0"
+                  dispense_speed="40.0"
+                  from_port="0"
+                  to_port="0"
+                  through=""
+                  use_backbone="True"
+                  repeats="1"
+                  estimated_volume="None"
+                  comment="" />
+              </Children>
+              <Steps>
+                <CMove
+                  from_vessel="flask_ether"
+                  to_vessel="waste_reactor"
+                  volume="3 mL"
+                  move_speed="40.0"
+                  aspiration_speed="10.0"
+                  dispense_speed="40.0"
+                  from_port="0"
+                  to_port="0"
+                  through=""
+                  use_backbone="True"
+                  repeats="1"
+                  estimated_volume="None"
+                  comment="" />
+              </Steps>
+            </Repeat>
+            <FlushTubing
+              to_vessel="waste_reactor"
+              to_port="0"
+              volume="5 mL"
+              dispense_speed="40.0"
+              through_cartridge="None"
+              flush_tube_vessel="flask_nitrogen"
+              comment="">
+              <CMove
+                from_vessel="flask_nitrogen"
+                to_vessel="waste_reactor"
+                volume="5 mL"
+                move_speed="40.0"
+                aspiration_speed="10.0"
+                dispense_speed="40.0"
+                from_port="0"
+                to_port="0"
+                through="None"
+                use_backbone="True"
+                repeats="1"
+                estimated_volume="None"
+                comment="" />
+            </FlushTubing>
+          </PrimePumpForAdd>
+          <CMove
+            from_vessel="flask_ether"
+            to_vessel="filter"
+            volume="20 mL"
+            move_speed="40.0"
+            aspiration_speed="10.0"
+            dispense_speed="40.0"
+            from_port="0"
+            to_port="top"
+            through="None"
+            use_backbone="True"
+            repeats="1"
+            estimated_volume="None"
+            comment="" />
+          <Wait
+            time="10 s"
+            wait_recording_speed="2000.0"
+            after_recording_speed="14.0"
+            comment="">
+            <CSetRecordingSpeed
+              recording_speed="2000.0"
+              comment="" />
+            <CWait
+              time="10 s"
+              comment="" />
+            <CSetRecordingSpeed
+              recording_speed="14.0"
+              comment="" />
+          </Wait>
+          <FlushTubing
+            to_vessel="filter"
+            to_port="top"
+            volume="5 mL"
+            dispense_speed="40.0"
+            through_cartridge="None"
+            flush_tube_vessel="flask_nitrogen"
+            comment="">
+            <CMove
+              from_vessel="flask_nitrogen"
+              to_vessel="filter"
+              volume="5 mL"
+              move_speed="40.0"
+              aspiration_speed="10.0"
+              dispense_speed="40.0"
+              from_port="0"
+              to_port="top"
+              through="None"
+              use_backbone="True"
+              repeats="1"
+              estimated_volume="None"
+              comment="" />
+          </FlushTubing>
+        </Add>
+      </Children>
+      <Steps>
+        <Wait
+          time="5 s"
+          wait_recording_speed="2000.0"
+          after_recording_speed="14.0"
+          comment="">
+          <CSetRecordingSpeed
+            recording_speed="2000.0"
+            comment="" />
+          <CWait
+            time="5 s"
+            comment="" />
+          <CSetRecordingSpeed
+            recording_speed="14.0"
+            comment="" />
+        </Wait>
+        <Wait
+          time="10 s"
+          wait_recording_speed="2000.0"
+          after_recording_speed="14.0"
+          comment="">
+          <CSetRecordingSpeed
+            recording_speed="2000.0"
+            comment="" />
+          <CWait
+            time="10 s"
+            comment="" />
+          <CSetRecordingSpeed
+            recording_speed="14.0"
+            comment="" />
+        </Wait>
+        <Add
+          vessel="filter"
+          reagent="ether"
+          volume="20 mL"
+          viscous="False"
+          dropwise="False"
+          time="None"
+          stir="False"
+          stir_speed="250 RPM"
+          purpose="None"
+          speed="40.0"
+          port="top"
+          through="None"
+          move_speed="40.0"
+          aspiration_speed="10.0"
+          dispense_speed="40.0"
+          anticlogging="False"
+          anticlogging_solvent="None"
+          anticlogging_solvent_volume="2 mL"
+          anticlogging_reagent_volume="10 mL"
+          through_cartridge="None"
+          reagent_vessel="flask_ether"
+          waste_vessel="waste_reactor"
+          vessel_type="filter"
+          anticlogging_solvent_vessel="None"
+          prime_n_times="1"
+          priming_volume="3 mL"
+          comment="">
+          <StopStir
+            vessel="filter"
+            stirring_controller="stirrer"
+            comment="">
+            <CStirringControllerStop
+              stirring_controller="stirrer"
+              comment="" />
+          </StopStir>
+          <PrimePumpForAdd
+            reagent="ether"
+            volume="3 mL"
+            reagent_vessel="flask_ether"
+            waste_vessel="waste_reactor"
+            prime_n_times="1"
+            move_speed="40.0"
+            aspiration_speed="10.0"
+            dispense_speed="40.0"
+            comment="">
+            <Repeat
+              repeats="1"
+              comment="">
+              <Children>
+                <CMove
+                  from_vessel="flask_ether"
+                  to_vessel="waste_reactor"
+                  volume="3 mL"
+                  move_speed="40.0"
+                  aspiration_speed="10.0"
+                  dispense_speed="40.0"
+                  from_port="0"
+                  to_port="0"
+                  through=""
+                  use_backbone="True"
+                  repeats="1"
+                  estimated_volume="None"
+                  comment="" />
+              </Children>
+              <Steps>
+                <CMove
+                  from_vessel="flask_ether"
+                  to_vessel="waste_reactor"
+                  volume="3 mL"
+                  move_speed="40.0"
+                  aspiration_speed="10.0"
+                  dispense_speed="40.0"
+                  from_port="0"
+                  to_port="0"
+                  through=""
+                  use_backbone="True"
+                  repeats="1"
+                  estimated_volume="None"
+                  comment="" />
+              </Steps>
+            </Repeat>
+            <FlushTubing
+              to_vessel="waste_reactor"
+              to_port="0"
+              volume="5 mL"
+              dispense_speed="40.0"
+              through_cartridge="None"
+              flush_tube_vessel="flask_nitrogen"
+              comment="">
+              <CMove
+                from_vessel="flask_nitrogen"
+                to_vessel="waste_reactor"
+                volume="5 mL"
+                move_speed="40.0"
+                aspiration_speed="10.0"
+                dispense_speed="40.0"
+                from_port="0"
+                to_port="0"
+                through="None"
+                use_backbone="True"
+                repeats="1"
+                estimated_volume="None"
+                comment="" />
+            </FlushTubing>
+          </PrimePumpForAdd>
+          <CMove
+            from_vessel="flask_ether"
+            to_vessel="filter"
+            volume="20 mL"
+            move_speed="40.0"
+            aspiration_speed="10.0"
+            dispense_speed="40.0"
+            from_port="0"
+            to_port="top"
+            through="None"
+            use_backbone="True"
+            repeats="1"
+            estimated_volume="None"
+            comment="" />
+          <Wait
+            time="10 s"
+            wait_recording_speed="2000.0"
+            after_recording_speed="14.0"
+            comment="">
+            <CSetRecordingSpeed
+              recording_speed="2000.0"
+              comment="" />
+            <CWait
+              time="10 s"
+              comment="" />
+            <CSetRecordingSpeed
+              recording_speed="14.0"
+              comment="" />
+          </Wait>
+          <FlushTubing
+            to_vessel="filter"
+            to_port="top"
+            volume="5 mL"
+            dispense_speed="40.0"
+            through_cartridge="None"
+            flush_tube_vessel="flask_nitrogen"
+            comment="">
+            <CMove
+              from_vessel="flask_nitrogen"
+              to_vessel="filter"
+              volume="5 mL"
+              move_speed="40.0"
+              aspiration_speed="10.0"
+              dispense_speed="40.0"
+              from_port="0"
+              to_port="top"
+              through="None"
+              use_backbone="True"
+              repeats="1"
+              estimated_volume="None"
+              comment="" />
+          </FlushTubing>
+        </Add>
+        <Wait
+          time="5 s"
+          wait_recording_speed="2000.0"
+          after_recording_speed="14.0"
+          comment="">
+          <CSetRecordingSpeed
+            recording_speed="2000.0"
+            comment="" />
+          <CWait
+            time="5 s"
+            comment="" />
+          <CSetRecordingSpeed
+            recording_speed="14.0"
+            comment="" />
+        </Wait>
+        <Wait
+          time="10 s"
+          wait_recording_speed="2000.0"
+          after_recording_speed="14.0"
+          comment="">
+          <CSetRecordingSpeed
+            recording_speed="2000.0"
+            comment="" />
+          <CWait
+            time="10 s"
+            comment="" />
+          <CSetRecordingSpeed
+            recording_speed="14.0"
+            comment="" />
+        </Wait>
+        <Add
+          vessel="filter"
+          reagent="ether"
+          volume="20 mL"
+          viscous="False"
+          dropwise="False"
+          time="None"
+          stir="False"
+          stir_speed="250 RPM"
+          purpose="None"
+          speed="40.0"
+          port="top"
+          through="None"
+          move_speed="40.0"
+          aspiration_speed="10.0"
+          dispense_speed="40.0"
+          anticlogging="False"
+          anticlogging_solvent="None"
+          anticlogging_solvent_volume="2 mL"
+          anticlogging_reagent_volume="10 mL"
+          through_cartridge="None"
+          reagent_vessel="flask_ether"
+          waste_vessel="waste_reactor"
+          vessel_type="filter"
+          anticlogging_solvent_vessel="None"
+          prime_n_times="1"
+          priming_volume="3 mL"
+          comment="">
+          <StopStir
+            vessel="filter"
+            stirring_controller="stirrer"
+            comment="">
+            <CStirringControllerStop
+              stirring_controller="stirrer"
+              comment="" />
+          </StopStir>
+          <PrimePumpForAdd
+            reagent="ether"
+            volume="3 mL"
+            reagent_vessel="flask_ether"
+            waste_vessel="waste_reactor"
+            prime_n_times="1"
+            move_speed="40.0"
+            aspiration_speed="10.0"
+            dispense_speed="40.0"
+            comment="">
+            <Repeat
+              repeats="1"
+              comment="">
+              <Children>
+                <CMove
+                  from_vessel="flask_ether"
+                  to_vessel="waste_reactor"
+                  volume="3 mL"
+                  move_speed="40.0"
+                  aspiration_speed="10.0"
+                  dispense_speed="40.0"
+                  from_port="0"
+                  to_port="0"
+                  through=""
+                  use_backbone="True"
+                  repeats="1"
+                  estimated_volume="None"
+                  comment="" />
+              </Children>
+              <Steps>
+                <CMove
+                  from_vessel="flask_ether"
+                  to_vessel="waste_reactor"
+                  volume="3 mL"
+                  move_speed="40.0"
+                  aspiration_speed="10.0"
+                  dispense_speed="40.0"
+                  from_port="0"
+                  to_port="0"
+                  through=""
+                  use_backbone="True"
+                  repeats="1"
+                  estimated_volume="None"
+                  comment="" />
+              </Steps>
+            </Repeat>
+            <FlushTubing
+              to_vessel="waste_reactor"
+              to_port="0"
+              volume="5 mL"
+              dispense_speed="40.0"
+              through_cartridge="None"
+              flush_tube_vessel="flask_nitrogen"
+              comment="">
+              <CMove
+                from_vessel="flask_nitrogen"
+                to_vessel="waste_reactor"
+                volume="5 mL"
+                move_speed="40.0"
+                aspiration_speed="10.0"
+                dispense_speed="40.0"
+                from_port="0"
+                to_port="0"
+                through="None"
+                use_backbone="True"
+                repeats="1"
+                estimated_volume="None"
+                comment="" />
+            </FlushTubing>
+          </PrimePumpForAdd>
+          <CMove
+            from_vessel="flask_ether"
+            to_vessel="filter"
+            volume="20 mL"
+            move_speed="40.0"
+            aspiration_speed="10.0"
+            dispense_speed="40.0"
+            from_port="0"
+            to_port="top"
+            through="None"
+            use_backbone="True"
+            repeats="1"
+            estimated_volume="None"
+            comment="" />
+          <Wait
+            time="10 s"
+            wait_recording_speed="2000.0"
+            after_recording_speed="14.0"
+            comment="">
+            <CSetRecordingSpeed
+              recording_speed="2000.0"
+              comment="" />
+            <CWait
+              time="10 s"
+              comment="" />
+            <CSetRecordingSpeed
+              recording_speed="14.0"
+              comment="" />
+          </Wait>
+          <FlushTubing
+            to_vessel="filter"
+            to_port="top"
+            volume="5 mL"
+            dispense_speed="40.0"
+            through_cartridge="None"
+            flush_tube_vessel="flask_nitrogen"
+            comment="">
+            <CMove
+              from_vessel="flask_nitrogen"
+              to_vessel="filter"
+              volume="5 mL"
+              move_speed="40.0"
+              aspiration_speed="10.0"
+              dispense_speed="40.0"
+              from_port="0"
+              to_port="top"
+              through="None"
+              use_backbone="True"
+              repeats="1"
+              estimated_volume="None"
+              comment="" />
+          </FlushTubing>
+        </Add>
+      </Steps>
+    </Repeat>
+    <Shutdown
+      vacuums="vacuum_rotavap vacuum_device vacuum_reactor_device"
+      heaters="reactor_heater"
+      stirrers="stirrer_reactor stirrer stirrer_separator flask_stirrer"
+      rotavaps="rotavap"
+      chillers="filter_chiller rotavap_chiller flask_chiller"
+      comment="">
+      <CStirringControllerStop
+        stirring_controller="rotavap"
+        comment="" />
+      <CTemperatureControllerStop
+        temperature_controller="rotavap"
+        comment="" />
+      <CRotavapLiftUp
+        rotavap_name="rotavap"
+        comment="" />
+      <CStirringControllerStop
+        stirring_controller="stirrer_reactor"
+        comment="" />
+      <CStirringControllerStop
+        stirring_controller="stirrer"
+        comment="" />
+      <CStirringControllerStop
+        stirring_controller="stirrer_separator"
+        comment="" />
+      <CStirringControllerStop
+        stirring_controller="flask_stirrer"
+        comment="" />
+      <CStirringControllerStop
+        stirring_controller="reactor_heater"
+        comment="" />
+      <CTemperatureControllerStop
+        temperature_controller="reactor_heater"
+        comment="" />
+      <CPressureControllerStop
+        pressure_controller="vacuum_rotavap"
+        comment="" />
+      <VentVacuum
+        vessel="vacuum_rotavap"
+        pressure_controller="vacuum_rotavap"
+        comment="" />
+      <CPressureControllerStop
+        pressure_controller="vacuum_device"
+        comment="" />
+      <VentVacuum
+        vessel="vacuum_device"
+        pressure_controller="vacuum_device"
+        comment="" />
+      <CPressureControllerStop
+        pressure_controller="vacuum_reactor_device"
+        comment="" />
+      <VentVacuum
+        vessel="vacuum_reactor_device"
+        pressure_controller="vacuum_reactor_device"
+        comment="" />
+      <CTemperatureControllerStop
+        temperature_controller="filter_chiller"
+        comment="" />
+      <CTemperatureControllerStop
+        temperature_controller="rotavap_chiller"
+        comment="" />
+      <CTemperatureControllerStop
+        temperature_controller="flask_chiller"
+        comment="" />
+    </Shutdown>
+  </Procedure>
+
+</Synthesis>

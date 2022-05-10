@@ -1,0 +1,7 @@
+{
+  "WaitUntil": {
+    "en": "Wait until {target_datetime} before performing experiment",
+    "zh": "",
+    "ru": ""
+  }
+}

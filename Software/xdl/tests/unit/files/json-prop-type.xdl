@@ -1,0 +1,16 @@
+<?xdl version="0.5.0" ?>
+
+<Synthesis>
+
+  <Hardware>
+  </Hardware>
+
+  <Reagents>
+  </Reagents>
+
+  <Procedure>
+    <TestStep
+      test_prop="{'a': 'b', '1': 2}" />
+  </Procedure>
+
+</Synthesis>
