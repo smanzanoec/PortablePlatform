@@ -1,0 +1,203 @@
+<Synthesis>
+
+  <Hardware>
+    <Component
+      id="reactor"
+      type="cartridge"/>
+    <Component
+      id="filter"
+      type="cartridge"/>
+    <Component
+      id="floating_filter"
+      type="cartridge"/>
+  </Hardware>
+
+  <Reagents>
+    <Reagent
+      name="ethanol"/>
+    <Reagent
+      name="hydrazine_hydrate"/>
+    <Reagent
+      name="2-bromoethylbenzene"/>
+    <Reagent
+      name="water"/>
+    <Reagent
+      name="diethyl ether"/>
+    <Reagent
+      name="isopropanol"/>
+    <Reagent
+      name="h2so4_isopropanol"/>
+    <Reagent
+      name="hexane"/>
+  </Reagents>
+
+  <Procedure>
+    <!-- <WaitUntil
+      hour="6"
+      /> -->
+    <Purge
+      vessel="reactor"
+    />
+    <Add
+      reagent="ethanol"
+      vessel="reactor"
+      volume="10 mL"
+    />
+    <Add
+      reagent="hydrazine_hydrate"
+      vessel="reactor"
+      volume="2.9 mL"
+      stir="True"
+      priming_volume="1 mL"
+    />
+    <Async pid="backbone-cleaning">
+      <CleanBackbone
+        solvent="water"
+        near_waste="waste_2"
+        far_waste="waste_2"/>
+      <CleanBackbone
+        solvent="ethanol"
+        near_waste="waste_2"
+        far_waste="waste_2"/>
+    </Async>
+    <HeatChillToTemp
+      vessel="reactor"
+      temp="75°C"
+      stir="true"
+    />
+    <Await pid="backbone-cleaning" />
+    <Add
+      reagent="2-bromoethylbenzene"
+      vessel="reactor"
+      volume="1.84 mL"
+      stir="True"
+      time="2 mins"
+      stir_speed="400 RPM"
+      priming_volume="1 mL"
+    />
+    <Add
+      reagent="ethanol"
+      vessel="reactor"
+      volume="5 mL"
+    />
+    <Async pid="backbone-cleaning">
+      <CleanBackbone
+        solvent="water"
+        near_waste="waste_2"
+        far_waste="waste_2"/>
+      <CleanBackbone
+        solvent="ethanol"
+        near_waste="waste_2"
+        far_waste="waste_2"/>
+    </Async>
+    <HeatChill
+      vessel="reactor"
+      temp="75°C"
+      time="2 hrs"
+      stir="true"
+      pulse="true"
+    />
+    <Await pid="backbone-cleaning" />
+    <Evaporate
+      rotavap_name="reactor"
+      solvent="ethanol"
+      temp="75°C"
+      time="2.5 h"
+      mode="pulse"
+    />
+    <HeatChillToTemp
+      vessel="reactor"
+      temp="40°C"
+      stir="true"
+      continue_heatchill="False"
+    />
+    <SeparateReactionware
+      purpose="extract"
+      from_vessel="reactor"
+      separation_vessel="floating_filter"
+      to_vessel="filter"
+      product_phase="bottom"
+      solvent="diethyl ether"
+      solvent_volume="15 mL"
+      repeats="2" />
+    <Add
+      reagent="water"
+      vessel="reactor"
+      volume="10 mL"
+      stir="True"
+      stir_speed="400 RPM"
+    />
+    <Transfer
+      from_vessel="reactor"
+      to_vessel="floating_filter"
+      time="10 seconds"
+    />
+    <Transfer
+      from_vessel="floating_filter"
+      to_vessel="filter"
+      time="10 seconds"
+    />
+    <Evaporate
+      rotavap_name="filter"
+      solvent="diethyl ether"
+      temp="40°C"
+      time="2.5 h"
+      mode="pulse"
+    />
+    <Add
+      reagent="isopropanol"
+      vessel="filter"
+      volume="20 mL"
+      stir="True"
+      stir_speed="400 RPM"
+    />
+    <Add
+      reagent="h2so4_isopropanol"
+      vessel="filter"
+      volume="6 mL"
+      time="5 mins"
+      stir="True"
+      stir_speed="400 RPM"
+      viscous="True"
+    />
+    <Async pid="backbone-cleaning">
+      <CleanBackbone
+        solvent="water"
+        near_waste="waste_2"
+        far_waste="waste_2"/>
+      <CleanBackbone
+        solvent="ethanol"
+        near_waste="waste_2"
+        far_waste="waste_2"/>
+    </Async>
+    <Wait
+      time="2 hrs"
+    />
+    <Await pid="backbone-cleaning" />
+    <Add
+      reagent="hexane"
+      vessel="filter"
+      volume="5 mL"
+      stir="True"
+    />
+    <Stir
+      vessel="filter"
+      time="30 mins"
+      stir_speed="400 RPM"
+    />
+    <Filter
+      filter_vessel="filter"
+    />
+    <WashSolid
+      vessel="filter"
+      solvent="hexane"
+      volume="10 mL"
+      washes="1"
+    />
+    <Dry
+      vessel="filter"
+      time="3 hrs"
+    />
+  </Procedure>
+
+</Synthesis>
