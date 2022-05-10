@@ -14,7 +14,6 @@ Disclaimer: All libraries included here are sufficient to reproduce the results 
 * Hsin Wang
 * Philip J. Kitson
 * Leroy Cronin
-![Figure-5](https://user-images.githubusercontent.com/66082892/167724784-1d7d1438-ad05-4480-94d9-0faf6bb17868.png)
 
 ## Code
 The following software are required to control the robot:
