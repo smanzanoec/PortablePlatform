@@ -1,0 +1,11 @@
+<Synthesis>
+
+  <Procedure>
+    <SPPS
+      mmol="0.5"
+      sequence="VGSA"
+      resin_loading="0.67"
+    />
+  </Procedure>
+
+</Synthesis>

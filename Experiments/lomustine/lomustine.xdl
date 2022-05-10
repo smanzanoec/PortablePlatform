@@ -1,0 +1,129 @@
+<Synthesis>
+
+  <Hardware>
+    <Component
+    id="filter"
+    type="filter reactor" />
+  </Hardware>
+
+  <Reagents>
+    <Reagent
+      name="2-chloroethyl isocyanate"
+    />
+    <Reagent
+      name="Et2O"
+    />
+    <Reagent
+      name="formic acid"
+    />
+    <Reagent
+      name="0.5M cyclohexylamine"
+    />
+    <Reagent
+      name="t-butyl nitrite"
+    />
+    <Reagent
+      name="water"
+    />
+    <Reagent
+      name="diethyl ether"
+    />
+  </Reagents>
+
+  <Procedure>
+    <Purge
+      vessel="filter"
+      cycles="1"
+    />
+    <Add
+      reagent="diethyl ether"
+      vessel="filter"
+      volume="20 mL"
+    />
+    <Add
+      reagent="2-chloroethyl isocyanate"
+      vessel="filter"
+      volume="1.05 mL"
+      stir="true"
+      priming_volume="0.5 mL"
+    />
+    <HeatChill
+      vessel="filter"
+      temp="5°C"
+      time="5 min"
+      stir="true"
+    />
+    <Add
+      reagent="0.5M cyclohexylamine"
+      vessel="filter"
+      volume="20 mL"
+      time="5 min"
+      stir="True"
+    />
+    <Wait
+      time="3 hrs"
+    />
+    <Filter
+      filter_vessel="filter"
+    />
+    <WashSolid
+      vessel="filter"
+      solvent="diethyl ether"
+      volume="5 mL"
+    />
+    <Dry
+      vessel="filter"
+      temp="25 °C"
+      time="1 hrs"
+    />
+    <Add
+      reagent="formic acid"
+      vessel="filter"
+      volume="18 mL"
+      stir="True"
+    />
+    <HeatChill
+      vessel="filter"
+      temp="5°C"
+      time="5 min"
+      stir="true"
+    />
+    <Add
+      reagent="t-butyl nitrite"
+      vessel="filter"
+      volume="1.8 mL"
+      time="1 min"
+      stir="True"
+      priming_volume="1 mL"
+    />
+    <Stir
+      vessel="filter"
+      time="2 hrs"
+      continue_stirring="true"
+    />
+    <Add
+      reagent="water"
+      vessel="filter"
+      volume="36 mL"
+      stir="True"
+    />
+    <Stir
+      vessel="filter"
+      time="1 hrs"
+    />
+    <Filter
+      filter_vessel="filter"
+    />
+    <WashSolid
+      vessel="filter"
+      solvent="water"
+      volume="5 mL"
+    />
+    <Dry
+      vessel="filter"
+      temp="25 °C"
+      time="10 hrs"
+    />
+  </Procedure>
+
+</Synthesis>

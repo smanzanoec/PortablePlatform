@@ -1,0 +1,567 @@
+<Synthesis>
+
+  <Hardware>
+    <Component
+      id="filter_1"
+      type="filter reactor" />
+    <Component
+      id="filter_2"
+      type="filter reactor" />
+  </Hardware>
+ 
+  <Reagents>
+    <Reagent
+      name="acetone" />
+    <Reagent
+      name="enamine" />
+    <Reagent
+      name="Ethyl acetoacetate" />
+    <Reagent
+      name="33% methylamine in ethanol" />
+    <Reagent
+      name="ethanol" />
+    <Reagent
+      name="water" />
+    <Reagent
+      name="p-benzoquinone" />
+    <Reagent
+      name="DCE" />
+    <Reagent
+      name="acetic anhydride" />
+    <Reagent
+      name="TEA" />
+    <Reagent
+      name="methanol" />
+    <Reagent
+      name="50% methanol" />
+    <Reagent
+      name="48% HBr" />
+    <Reagent
+      name="10% H2O2" />
+    <Reagent
+      name="NaOH/PhSNa/MeOH" />
+    <Reagent
+      name="acetic acid" />
+    <Reagent
+      name="Formaldehyde solution" />
+    <Reagent
+      name="15% NaOH" />
+    <Reagent
+      name="isopropanol" />
+    <Reagent
+      name="HCl" />
+    </Reagents>
+
+  <Procedure>
+    <Add
+      reagent="p-benzoquinone"
+      vessel="filter_1"
+      volume="10 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+      stir_speed="150 RPM"
+    />
+    <Async pid="backbone-cleaning">
+      <CleanBackbone
+        solvent="methanol"
+        near_waste='waste_3'
+        far_waste="waste_3"
+        n_cleans="2"/>
+      <CleanBackbone
+        solvent="DCE"
+        near_waste='waste_3'
+        far_waste="waste_3"
+        n_cleans="3"/>
+    </Async>
+    <HeatChill
+      vessel="filter_1"
+      temp="6 °C"
+      time="0.5 hrs"
+      stir="true"
+      stir_speed="150 RPM"
+    />
+    <Await pid="backbone-cleaning" />
+    <Add
+      reagent="DCE"
+      vessel="filter_1"
+      volume="1 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+      stir_speed="150 RPM"
+    />
+    <Add
+      reagent="enamine"
+      vessel="filter_1"
+      volume="4.9 mL"
+      prime="False"
+      time="10 mins"
+      stir="True"
+      stir_speed="150 RPM"
+    />
+    <Async pid="backbone-cleaning">
+      <CleanBackbone
+        solvent="methanol"
+        near_waste='waste_3'
+        far_waste="waste_3"
+        n_cleans="2"/>
+    </Async>
+    <Await pid="backbone-cleaning" />
+    <HeatChill
+      vessel="filter_1"
+      temp="75°C"
+      time="2 hrs"
+      stir="true"
+      stir_speed="150 RPM"
+    />
+    <HeatChillToTemp
+      vessel="filter_1"
+      temp="30°C"
+      stir="true"
+      continue_heatchill="False"
+      stir_speed="150 RPM"
+    />
+    <Stir
+      vessel="filter_1"
+      time="1 hrs"
+      stir_speed="150 RPM"
+    />
+    <Filter
+      filter_vessel="filter_1"
+      stir="true"
+      removes="None"
+    />
+    <WashSolid
+      vessel="filter_2"
+      solvent="methanol"
+      volume="5 mL"
+      washes="3"
+    />
+    <Dry
+      vessel="filter_1"
+      time="1 hrs"
+    />
+    <Confirm
+      msg="STEP-2 COMPLETED, Grey white solid?"
+    />
+    <Add
+      reagent="DCE"
+      vessel="filter_1"
+      volume="15 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+    /> 
+    <Stir
+      vessel="filter_1"
+      time="0.5 hrs"
+      stir_speed="200 RPM"
+    />
+    <Add
+      reagent="acetic anhydride"
+      vessel="filter_1"
+      volume="3 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+      stir_speed="200 RPM"
+    />
+    <Add
+      reagent="TEA"
+      vessel="filter_1"
+      volume="4.5 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+      stir_speed="200 RPM"
+    />
+    <Async pid="backbone-cleaning">
+      <CleanBackbone
+        solvent="DCE"
+        near_waste="waste_2"
+        far_waste="waste_2"/>
+    </Async>
+    <Stir
+      vessel="filter_1"
+      time="2 hrs"
+      stir_speed="200 RPM"
+    />
+    <Await pid="backbone-cleaning" />
+    <Evaporate
+      rotavap_name="filter_1"
+      solvent="DCE"
+      temp="60°C"
+      time="2 hrs"
+      mode="pulse"
+    />
+    <Add
+      reagent="methanol"
+      vessel="filter_1"
+      volume="8 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+    />
+    <Evaporate
+      rotavap_name="filter_1"
+      solvent="methanol"
+      temp="60°C"
+      time="1 hrs"
+      mode="pulse"
+    />
+    <Evaporate
+      rotavap_name="filter_1"
+      solvent="methanol"
+      temp="60°C"
+      time="2 hrs"
+      mode="manual"
+    /> 
+    <Add
+      reagent="methanol"
+      vessel="filter_1"
+      volume="4 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+    />
+    <HeatChillToTemp
+      vessel="filter_1"
+      temp="25°C"
+      stir="true"
+      continue_heatchill="False"
+    />
+    <Stir
+      vessel="filter_1"
+      time="1 hrs"
+      stir_speed="200 RPM"
+    />
+    <Filter
+      filter_vessel="filter_1"
+      removes="None"
+    />
+    <WashSolid
+      vessel="filter_2"
+      solvent="methanol"
+      volume="5 mL"
+      washes="3"
+    />
+    <WashSolid
+      vessel="filter_1"
+      solvent="methanol"
+      volume="4 mL"
+      washes="2"
+    />
+    <WashSolid
+      vessel="filter_1"
+      solvent="50% methanol"
+      volume="5 mL"
+      washes="1"
+    />
+    <Dry
+      vessel="filter_1"
+      time="3 hrs"
+    />
+    <Confirm
+      msg="STEP-3 COMPLETED, Grey white solid?"
+    /> 
+    <Add
+      reagent="DCE"
+      vessel="filter_1"
+      volume="10 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+    />
+    <Stir
+      vessel="filter_1"
+      time="0.5 hrs"
+    />
+    <Add
+      reagent="48% HBr"
+      vessel="filter_1"
+      volume="2.8 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+    />
+    <Async pid="backbone-cleaning">
+      <CleanBackbone
+        solvent="water"
+        near_waste="waste_2"
+        far_waste="waste_2"/>
+    </Async>
+    <HeatChillToTemp
+      vessel="filter_1"
+      temp="70°C"
+      stir="true"
+    />
+    <Await pid="backbone-cleaning" />
+    <Add
+      reagent="10% H2O2"
+      vessel="filter_1"
+      volume="9 mL"
+      time="30 mins"
+      priming_volume="1.0 mL"
+      stir="True"
+    />
+    <Async pid="backbone-cleaning">
+      <CleanBackbone
+        solvent="water"
+        near_waste="waste_2"
+        far_waste="waste_2"/>
+      <CleanBackbone
+        solvent="methanol"
+        near_waste="waste_3"
+        far_waste="waste_3"/>
+    </Async>
+    <HeatChill
+      vessel="filter_1"
+      temp="70°C"
+      stir="true"
+      stir_speed="600 RPM"
+      time="2 hrs"
+    />
+    <Await pid="backbone-cleaning"/> 
+    <Evaporate
+      rotavap_name="filter_1"
+      solvent="DCE"
+      temp="60°C"
+      time="2 hrs"
+      mode="pulse"
+      pulse_time="3 seconds"
+    />
+    <HeatChillToTemp
+      vessel="filter_1"
+      temp="30°C"
+      stir="true"
+      continue_heatchill="False"
+    />
+    <Stir
+      vessel="filter_1"
+      time="1 hrs"
+    />
+    <Filter
+      filter_vessel="filter_1"
+      stir="true"
+    />
+    <WashSolid
+      vessel="filter_2"
+      solvent="DCE"
+      volume="3 mL"
+      washes="2"
+    />
+    <Add
+      reagent="methanol"
+      vessel="filter_1"
+      volume="15 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+    />
+    <Stir
+      vessel="filter_1"
+      time="0.5 hrs"
+    />
+    <Filter
+      filter_vessel="filter_1"
+      stir="true"
+    />
+    <Add
+      reagent="methanol"
+      vessel="filter_1"
+      volume="15 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+    />
+    <Stir
+      vessel="filter_1"
+      time="0.5 hrs"
+    />
+    <Filter
+      filter_vessel="filter_1"
+      stir="true"
+    />
+    <Dry
+      vessel="filter_1"
+      time="1 hrs"
+    />
+    <Confirm
+      msg="STEP-4 COMPLETED, Pale red solid?"
+    /> 
+    <Add
+      reagent="NaOH/PhSNa/MeOH"
+      vessel="filter_1"
+      volume="22 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+    />
+    <Async pid="backbone-cleaning">
+      <CleanBackbone
+        solvent="methanol"
+        near_waste="waste_2"
+        far_waste="waste_2"/>
+    </Async>
+    <Stir
+      vessel="filter_1"
+      time="2 hrs"
+    />
+    <Await pid="backbone-cleaning" />
+    <Add
+      reagent="acetic acid"
+      vessel="filter_1"
+      volume="3 mL"
+      time="10 mins"
+      priming_volume="1.0 mL"
+      stir="True"
+    />
+    <Async pid="backbone-cleaning">
+      <CleanBackbone
+        solvent="methanol"
+        near_waste="waste_2"
+        far_waste="waste_2"/>
+    </Async>
+    <Stir
+      vessel="filter_1"
+      time="2 hrs"
+    />
+    <Await pid="backbone-cleaning" />
+    <Filter
+      filter_vessel="filter_1"
+      stir="true"
+    />
+    <WashSolid
+      vessel="filter_1"
+      solvent="water"
+      volume="3 mL"
+      washes="2"
+    />
+    <Dry
+      vessel="filter_1"
+      time="1 hrs"
+    /> 
+    <Confirm
+      msg="STEP-5 COMPLETED, yellow solid?"
+    /> 
+    <Add
+      reagent="Formaldehyde solution"
+      vessel="filter_1"
+      volume="7 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+    />
+    <HeatChill
+      vessel="filter_1"
+      temp="65°C"
+      time="3 hrs"
+      stir="true"
+    />
+    <HeatChillToTemp
+      vessel="filter_1"
+      temp="30°C"
+      stir="true"
+      continue_heatchill="False"
+    />
+    <Add
+      reagent="water"
+      vessel="filter_1"
+      volume="5 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+    />
+    <Add
+      reagent="15% NaOH"
+      vessel="filter_2"
+      volume="35 mL"
+      priming_volume="1.0 mL"
+      stir="True"
+    />
+    <Async pid="backbone-cleaning">
+      <CleanBackbone
+        solvent="water"
+        near_waste="waste"
+        far_waste="waste"/>
+      <CleanBackbone
+        solvent="isopropanol"
+        near_waste="waste"
+        far_waste="waste"/>
+    </Async>
+    <HeatChill
+      vessel="filter_1"
+      temp="6°C"
+      time="0.5 hrs"
+      stir="true"
+    />
+    <Await pid="backbone-cleaning" /> 
+    <Transfer
+      from_vessel="filter_1"
+      to_vessel="filter_2"
+      stir="True"
+    />
+    <Stir
+      vessel="filter_2"
+      time="1 hrs"
+      stir_speed="500 RPM"
+    />
+    <Filter
+      filter_vessel="filter_2"
+      stir="true"
+    />
+    <WashSolid
+      vessel="filter_2"
+      solvent="water"
+      volume="15 mL"
+    />
+    <Dry
+      vessel="filter_2"
+      time="2 hrs"
+    /> 
+    <Confirm
+      msg="STEP-6 COMPLETED, pale yellow solid?"
+    /> 
+    <Add
+      reagent="isopropanol"
+      vessel="filter_2"
+      volume="5 mL"
+      stir="true"
+    />
+    <HeatChillToTemp
+      vessel="filter_2"
+      temp="70°C"
+      stir="true"
+    />
+    <Add
+      reagent="HCl"
+      vessel="filter_2"
+      time="5 mins" 
+      volume="1 mL"
+      stir="true"
+    />
+    <Async pid="backbone-cleaning">
+      <CleanBackbone
+        solvent="water"
+        near_waste="waste"
+        far_waste="waste"/>
+    </Async>
+    <HeatChill
+      vessel="filter_2"
+      temp="70°C"
+      time="1 hrs"
+      stir="true"
+    />
+    <HeatChillToTemp
+      vessel="filter_2"
+      temp="30°C"
+      stir="true"
+      continue_heatchill="False"
+    />
+    <Await pid="backbone-cleaning" />
+    <Stir
+      vessel="filter_2"
+      time="1 hrs"
+    />
+    <Filter
+      filter_vessel="filter_2"
+      stir="true"
+    />
+    <WashSolid
+      vessel="filter_2"
+      solvent="isopropanol"
+      volume="3 mL"
+    />
+    <Dry
+      vessel="filter_2"
+      time="3 hrs"
+    />
+  </Procedure>
+</Synthesis>

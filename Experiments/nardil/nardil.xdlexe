@@ -1,0 +1,3190 @@
+<?xdl version="0.5.0" ?>
+
+<Synthesis
+  graph_sha256="0d9dfbf10e74996644e7d6906dadbeb21e07dc066ec26ea690d955847a822b53"
+>
+
+  <Hardware>
+    <Component
+      id="reactor"
+      type="filter reactor" />
+    <Component
+      id="floating_filter"
+      type="filter reactor" />
+    <Component
+      id="filter"
+      type="filter reactor" />
+  </Hardware>
+
+  <Reagents>
+    <Reagent
+      name="hydrazine_hydrate"
+      role="reagent" />
+    <Reagent
+      name="ethanol"
+      role="reagent" />
+    <Reagent
+      name="2-bromoethylbenzene"
+      role="reagent" />
+    <Reagent
+      name="h2so4_isopropanol"
+      role="reagent" />
+    <Reagent
+      name="isopropanol"
+      role="reagent" />
+    <Reagent
+      name="water"
+      role="reagent" />
+    <Reagent
+      name="hexane"
+      role="reagent" />
+  </Reagents>
+
+  <Procedure>
+    <MonitorPressure
+      vessel="collector"
+      port="None"
+      pneumatic_controller="Manifold"
+      pneumatic_controller_port="4"
+      prewaiting_time="20.0"
+      comment="">
+      <CMonitorPressure
+        pneumatic_controller="Manifold"
+        port="4"
+        comment="" />
+      <Wait
+        vessel="None"
+        time="20 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="None"
+        pneumatic_controller_port="None"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="20 s"
+          comment="" />
+      </Wait>
+    </MonitorPressure>
+    <CStartRecording
+      camera_id="0"
+      comment="" />
+    <CSetRecordingSpeed
+      recording_speed="14"
+      comment="" />
+    <SetStirRate
+      vessel="reactor"
+      stir_speed="400 RPM"
+      vessel_type="None"
+      comment="">
+      <CSetStirRate
+        vessel="reactor"
+        stir_speed="400 RPM"
+        comment="" />
+    </SetStirRate>
+    <SetStirRate
+      vessel="floating_filter"
+      stir_speed="400 RPM"
+      vessel_type="None"
+      comment="">
+      <CSetStirRate
+        vessel="floating_filter"
+        stir_speed="400 RPM"
+        comment="" />
+    </SetStirRate>
+    <SetStirRate
+      vessel="filter"
+      stir_speed="400 RPM"
+      vessel_type="None"
+      comment="">
+      <CSetStirRate
+        vessel="filter"
+        stir_speed="400 RPM"
+        comment="" />
+    </SetStirRate>
+    <Purge
+      vessel="reactor"
+      time="60 s"
+      cycles="3"
+      comment="">
+      <StartPurge
+        vessel="reactor"
+        pneumatic_controller="Manifold"
+        last_vessel="collector"
+        comment="">
+        <SwitchVacuum
+          vessel="collector"
+          port="None"
+          after_switch_wait="15 s"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="4"
+          comment="">
+          <CSwitchVacuum
+            pneumatic_controller="Manifold"
+            port="4"
+            comment="" />
+        </SwitchVacuum>
+      </StartPurge>
+      <Wait
+        vessel="reactor"
+        time="60 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="1"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="60 s"
+          comment="" />
+      </Wait>
+      <StopPurge
+        vessel="reactor"
+        pneumatic_controller="Manifold"
+        last_vessel="collector"
+        comment="">
+        <SwitchArgon
+          vessel="collector"
+          port="None"
+          after_switch_wait="15 s"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="4"
+          sensors="4"
+          comment="">
+          <CSwitchArgon
+            pneumatic_controller="Manifold"
+            port="4"
+            comment="" />
+          <CWaitForStabilization
+            pneumatic_controller="Manifold"
+            sensors="4"
+            comment="" />
+        </SwitchArgon>
+      </StopPurge>
+      <StartPurge
+        vessel="reactor"
+        pneumatic_controller="Manifold"
+        last_vessel="collector"
+        comment="">
+        <SwitchVacuum
+          vessel="collector"
+          port="None"
+          after_switch_wait="15 s"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="4"
+          comment="">
+          <CSwitchVacuum
+            pneumatic_controller="Manifold"
+            port="4"
+            comment="" />
+        </SwitchVacuum>
+      </StartPurge>
+      <Wait
+        vessel="reactor"
+        time="60 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="1"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="60 s"
+          comment="" />
+      </Wait>
+      <StopPurge
+        vessel="reactor"
+        pneumatic_controller="Manifold"
+        last_vessel="collector"
+        comment="">
+        <SwitchArgon
+          vessel="collector"
+          port="None"
+          after_switch_wait="15 s"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="4"
+          sensors="4"
+          comment="">
+          <CSwitchArgon
+            pneumatic_controller="Manifold"
+            port="4"
+            comment="" />
+          <CWaitForStabilization
+            pneumatic_controller="Manifold"
+            sensors="4"
+            comment="" />
+        </SwitchArgon>
+      </StopPurge>
+      <StartPurge
+        vessel="reactor"
+        pneumatic_controller="Manifold"
+        last_vessel="collector"
+        comment="">
+        <SwitchVacuum
+          vessel="collector"
+          port="None"
+          after_switch_wait="15 s"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="4"
+          comment="">
+          <CSwitchVacuum
+            pneumatic_controller="Manifold"
+            port="4"
+            comment="" />
+        </SwitchVacuum>
+      </StartPurge>
+      <Wait
+        vessel="reactor"
+        time="60 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="1"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="60 s"
+          comment="" />
+      </Wait>
+      <StopPurge
+        vessel="reactor"
+        pneumatic_controller="Manifold"
+        last_vessel="collector"
+        comment="">
+        <SwitchArgon
+          vessel="collector"
+          port="None"
+          after_switch_wait="15 s"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="4"
+          sensors="4"
+          comment="">
+          <CSwitchArgon
+            pneumatic_controller="Manifold"
+            port="4"
+            comment="" />
+          <CWaitForStabilization
+            pneumatic_controller="Manifold"
+            sensors="4"
+            comment="" />
+        </SwitchArgon>
+      </StopPurge>
+    </Purge>
+    <Add
+      vessel="reactor"
+      reagent="ethanol"
+      volume="10 mL"
+      viscous="False"
+      dropwise="False"
+      time="None"
+      stir="False"
+      stir_speed="200 RPM"
+      purpose="None"
+      mix="False"
+      speed="25.0"
+      port="None"
+      through="None"
+      move_speed="25.0"
+      aspiration_speed="40.0"
+      dispense_speed="40.0"
+      anticlogging="False"
+      anticlogging_solvent="None"
+      anticlogging_solvent_volume="2 mL"
+      anticlogging_reagent_volume="10 mL"
+      through_cartridge="None"
+      reagent_vessel="ethanol"
+      waste_vessel="waste"
+      vessel_type="filter"
+      anticlogging_solvent_vessel="None"
+      prime="True"
+      prime_n_times="1"
+      priming_volume="2 mL"
+      through_pump="tricont_4"
+      comment="">
+      <StopStir
+        vessel="reactor"
+        vessel_type="None"
+        vessel_has_stirrer="True"
+        comment="">
+        <CStopStir
+          vessel="reactor"
+          comment="" />
+      </StopStir>
+      <PrimePumpForAdd
+        reagent="ethanol"
+        volume="2 mL"
+        reagent_vessel="ethanol"
+        waste_vessel="waste"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        comment="">
+        <CMove
+          from_vessel="ethanol"
+          to_vessel="waste"
+          volume="2 mL"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          from_port="0"
+          to_port="0"
+          through=""
+          use_backbone="True"
+          repeats="1"
+          comment="" />
+      </PrimePumpForAdd>
+      <CMove
+        from_vessel="ethanol"
+        to_vessel="reactor"
+        volume="10 mL"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        from_port="0"
+        to_port="None"
+        through="tricont_4"
+        use_backbone="True"
+        repeats="1"
+        comment="" />
+      <Wait
+        vessel="None"
+        time="2 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="None"
+        pneumatic_controller_port="None"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="2 s"
+          comment="" />
+      </Wait>
+      <FlushTubing
+        to_vessel="reactor"
+        to_port="None"
+        volume="5 mL"
+        dispense_speed="40.0"
+        through_cartridge="tricont_4"
+        flush_tube_vessel="None"
+        comment="" />
+    </Add>
+    <Add
+      vessel="reactor"
+      reagent="hydrazine_hydrate"
+      volume="2.9 mL"
+      viscous="False"
+      dropwise="False"
+      time="None"
+      stir="True"
+      stir_speed="200 RPM"
+      purpose="None"
+      mix="False"
+      speed="25.0"
+      port="None"
+      through="None"
+      move_speed="25.0"
+      aspiration_speed="40.0"
+      dispense_speed="40.0"
+      anticlogging="False"
+      anticlogging_solvent="None"
+      anticlogging_solvent_volume="2 mL"
+      anticlogging_reagent_volume="10 mL"
+      through_cartridge="None"
+      reagent_vessel="hydrazine_hydrate"
+      waste_vessel="waste_2"
+      vessel_type="filter"
+      anticlogging_solvent_vessel="None"
+      prime="True"
+      prime_n_times="1"
+      priming_volume="1 mL"
+      through_pump="tricont_4"
+      comment="">
+      <StartStir
+        vessel="reactor"
+        stir_speed="200 RPM"
+        vessel_type="filter"
+        comment="">
+        <CStir
+          vessel="reactor"
+          comment="" />
+        <CSetStirRate
+          vessel="reactor"
+          stir_speed="200 RPM"
+          comment="" />
+      </StartStir>
+      <PrimePumpForAdd
+        reagent="hydrazine_hydrate"
+        volume="1 mL"
+        reagent_vessel="hydrazine_hydrate"
+        waste_vessel="waste_2"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        comment="">
+        <CMove
+          from_vessel="hydrazine_hydrate"
+          to_vessel="waste_2"
+          volume="1 mL"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          from_port="0"
+          to_port="0"
+          through=""
+          use_backbone="True"
+          repeats="1"
+          comment="" />
+      </PrimePumpForAdd>
+      <CMove
+        from_vessel="hydrazine_hydrate"
+        to_vessel="reactor"
+        volume="2.9 mL"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        from_port="0"
+        to_port="None"
+        through="tricont_4"
+        use_backbone="True"
+        repeats="1"
+        comment="" />
+      <Wait
+        vessel="None"
+        time="2 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="None"
+        pneumatic_controller_port="None"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="2 s"
+          comment="" />
+      </Wait>
+      <FlushTubing
+        to_vessel="reactor"
+        to_port="None"
+        volume="5 mL"
+        dispense_speed="40.0"
+        through_cartridge="tricont_4"
+        flush_tube_vessel="None"
+        comment="" />
+    </Add>
+    <HeatChill
+      vessel="reactor"
+      temp="75 °C"
+      time="60 s"
+      stir="True"
+      stir_speed="200 RPM"
+      vessel_type="None"
+      pulse="None"
+      closed="False"
+      pulse_time="0.1"
+      sleep_time="10.0"
+      comment="">
+      <StartStir
+        vessel="reactor"
+        stir_speed="200 RPM"
+        vessel_type="None"
+        comment="">
+        <CStir
+          vessel="reactor"
+          comment="" />
+        <CSetStirRate
+          vessel="reactor"
+          stir_speed="200 RPM"
+          comment="" />
+      </StartStir>
+      <HeatChillToTemp
+        vessel="reactor"
+        temp="75 °C"
+        active="True"
+        continue_heatchill="True"
+        stir="True"
+        stir_speed="200 RPM"
+        vessel_type="None"
+        wait_recording_speed="2000.0"
+        after_recording_speed="14.0"
+        heater="hotplate"
+        chiller="Manifold"
+        comment="">
+        <StartStir
+          vessel="reactor"
+          stir_speed="200 RPM"
+          vessel_type="None"
+          comment="">
+          <CStir
+            vessel="reactor"
+            comment="" />
+          <CSetStirRate
+            vessel="reactor"
+            stir_speed="200 RPM"
+            comment="" />
+        </StartStir>
+        <StartHeatChill
+          vessel="reactor"
+          temp="75 °C"
+          vessel_type="None"
+          heater="hotplate"
+          chiller="Manifold"
+          current_temp="None"
+          comment="" />
+        <CSetRecordingSpeed
+          recording_speed="2000"
+          comment="" />
+        <CStirrerWaitForTemp
+          vessel="reactor"
+          comment="" />
+        <CSetRecordingSpeed
+          recording_speed="14"
+          comment="" />
+      </HeatChillToTemp>
+      <Wait
+        vessel="reactor"
+        time="60 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="1"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="60 s"
+          comment="" />
+      </Wait>
+      <StopHeatChill
+        vessel="reactor"
+        vessel_type="None"
+        heater="hotplate"
+        chiller="Manifold"
+        comment="">
+        <StopCool
+          vessel="reactor"
+          port="None"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="1"
+          comment="">
+          <CStopChiller
+            on="False"
+            pneumatic_controller="Manifold"
+            comment="" />
+        </StopCool>
+        <CStopHeat
+          vessel="reactor"
+          comment="" />
+      </StopHeatChill>
+    </HeatChill>
+    <Add
+      vessel="reactor"
+      reagent="2-bromoethylbenzene"
+      volume="1.84 mL"
+      viscous="False"
+      dropwise="False"
+      time="2 min"
+      stir="True"
+      stir_speed="400 RPM"
+      purpose="None"
+      mix="False"
+      speed="25.0"
+      port="None"
+      through="None"
+      move_speed="25.0"
+      aspiration_speed="40.0"
+      dispense_speed="40.0"
+      anticlogging="False"
+      anticlogging_solvent="None"
+      anticlogging_solvent_volume="2 mL"
+      anticlogging_reagent_volume="10 mL"
+      through_cartridge="None"
+      reagent_vessel="2-bromoethylbenzene"
+      waste_vessel="waste_2"
+      vessel_type="filter"
+      anticlogging_solvent_vessel="None"
+      prime="True"
+      prime_n_times="1"
+      priming_volume="1 mL"
+      through_pump="tricont_4"
+      comment="">
+      <StartStir
+        vessel="reactor"
+        stir_speed="400 RPM"
+        vessel_type="filter"
+        comment="">
+        <CStir
+          vessel="reactor"
+          comment="" />
+        <CSetStirRate
+          vessel="reactor"
+          stir_speed="400 RPM"
+          comment="" />
+      </StartStir>
+      <PrimePumpForAdd
+        reagent="2-bromoethylbenzene"
+        volume="1 mL"
+        reagent_vessel="2-bromoethylbenzene"
+        waste_vessel="waste_2"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        comment="">
+        <CMove
+          from_vessel="2-bromoethylbenzene"
+          to_vessel="waste_2"
+          volume="1 mL"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          from_port="0"
+          to_port="0"
+          through=""
+          use_backbone="True"
+          repeats="1"
+          comment="" />
+      </PrimePumpForAdd>
+      <CMove
+        from_vessel="2-bromoethylbenzene"
+        to_vessel="reactor"
+        volume="1.84 mL"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="0.92"
+        from_port="0"
+        to_port="None"
+        through="tricont_4"
+        use_backbone="True"
+        repeats="1"
+        comment="" />
+      <Wait
+        vessel="None"
+        time="2 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="None"
+        pneumatic_controller_port="None"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="2 s"
+          comment="" />
+      </Wait>
+      <FlushTubing
+        to_vessel="reactor"
+        to_port="None"
+        volume="5 mL"
+        dispense_speed="0.92"
+        through_cartridge="tricont_4"
+        flush_tube_vessel="None"
+        comment="" />
+    </Add>
+    <Add
+      vessel="reactor"
+      reagent="ethanol"
+      volume="5 mL"
+      viscous="False"
+      dropwise="False"
+      time="None"
+      stir="True"
+      stir_speed="400 RPM"
+      purpose="None"
+      mix="False"
+      speed="25.0"
+      port="None"
+      through="None"
+      move_speed="25.0"
+      aspiration_speed="40.0"
+      dispense_speed="40.0"
+      anticlogging="False"
+      anticlogging_solvent="None"
+      anticlogging_solvent_volume="2 mL"
+      anticlogging_reagent_volume="10 mL"
+      through_cartridge="None"
+      reagent_vessel="ethanol"
+      waste_vessel="waste"
+      vessel_type="filter"
+      anticlogging_solvent_vessel="None"
+      prime="True"
+      prime_n_times="1"
+      priming_volume="2 mL"
+      through_pump="tricont_4"
+      comment="">
+      <StartStir
+        vessel="reactor"
+        stir_speed="400 RPM"
+        vessel_type="filter"
+        comment="">
+        <CStir
+          vessel="reactor"
+          comment="" />
+        <CSetStirRate
+          vessel="reactor"
+          stir_speed="400 RPM"
+          comment="" />
+      </StartStir>
+      <PrimePumpForAdd
+        reagent="ethanol"
+        volume="2 mL"
+        reagent_vessel="ethanol"
+        waste_vessel="waste"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        comment="">
+        <CMove
+          from_vessel="ethanol"
+          to_vessel="waste"
+          volume="2 mL"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          from_port="0"
+          to_port="0"
+          through=""
+          use_backbone="True"
+          repeats="1"
+          comment="" />
+      </PrimePumpForAdd>
+      <CMove
+        from_vessel="ethanol"
+        to_vessel="reactor"
+        volume="5 mL"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        from_port="0"
+        to_port="None"
+        through="tricont_4"
+        use_backbone="True"
+        repeats="1"
+        comment="" />
+      <Wait
+        vessel="None"
+        time="2 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="None"
+        pneumatic_controller_port="None"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="2 s"
+          comment="" />
+      </Wait>
+      <FlushTubing
+        to_vessel="reactor"
+        to_port="None"
+        volume="5 mL"
+        dispense_speed="40.0"
+        through_cartridge="tricont_4"
+        flush_tube_vessel="None"
+        comment="" />
+    </Add>
+    <HeatChill
+      vessel="reactor"
+      temp="75 °C"
+      time="2 h"
+      stir="True"
+      stir_speed="200 RPM"
+      vessel_type="None"
+      pulse="True"
+      closed="False"
+      pulse_time="0.1"
+      sleep_time="10.0"
+      comment="">
+      <StartStir
+        vessel="reactor"
+        stir_speed="200 RPM"
+        vessel_type="None"
+        comment="">
+        <CStir
+          vessel="reactor"
+          comment="" />
+        <CSetStirRate
+          vessel="reactor"
+          stir_speed="200 RPM"
+          comment="" />
+      </StartStir>
+      <HeatChillToTemp
+        vessel="reactor"
+        temp="75 °C"
+        active="True"
+        continue_heatchill="True"
+        stir="True"
+        stir_speed="200 RPM"
+        vessel_type="None"
+        wait_recording_speed="2000.0"
+        after_recording_speed="14.0"
+        heater="hotplate"
+        chiller="Manifold"
+        comment="">
+        <StartStir
+          vessel="reactor"
+          stir_speed="200 RPM"
+          vessel_type="None"
+          comment="">
+          <CStir
+            vessel="reactor"
+            comment="" />
+          <CSetStirRate
+            vessel="reactor"
+            stir_speed="200 RPM"
+            comment="" />
+        </StartStir>
+        <StartHeatChill
+          vessel="reactor"
+          temp="75 °C"
+          vessel_type="None"
+          heater="hotplate"
+          chiller="Manifold"
+          current_temp="None"
+          comment="" />
+        <CSetRecordingSpeed
+          recording_speed="2000"
+          comment="" />
+        <CStirrerWaitForTemp
+          vessel="reactor"
+          comment="" />
+        <CSetRecordingSpeed
+          recording_speed="14"
+          comment="" />
+      </HeatChillToTemp>
+      <WaitWhilePulse
+        vessel="reactor"
+        time="2 h"
+        pulse_time="0.1"
+        sleep_time="10.0"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="1"
+        comment="">
+        <CSetRecordingSpeed
+          recording_speed="2000"
+          comment="" />
+        <CPulse
+          port="1"
+          time="2 h"
+          pulse_time="0.1"
+          sleep_time="10.0"
+          manifold="Manifold"
+          comment="" />
+        <CSetRecordingSpeed
+          recording_speed="14"
+          comment="" />
+      </WaitWhilePulse>
+      <StopHeatChill
+        vessel="reactor"
+        vessel_type="None"
+        heater="hotplate"
+        chiller="Manifold"
+        comment="">
+        <StopCool
+          vessel="reactor"
+          port="None"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="1"
+          comment="">
+          <CStopChiller
+            on="False"
+            pneumatic_controller="Manifold"
+            comment="" />
+        </StopCool>
+        <CStopHeat
+          vessel="reactor"
+          comment="" />
+      </StopHeatChill>
+    </HeatChill>
+    <Evaporate
+      wait_recording_speed="2000"
+      after_recording_speed="14"
+      temp="40 °C"
+      time="2.5 h"
+      solvent="ethanol"
+      mode="manual"
+      rotavap_name="reactor"
+      port="None"
+      rotation_speed="300.0"
+      pneumatic_controller="Manifold"
+      pneumatic_controller_port="1"
+      sensors="4"
+      trap="Trap"
+      waste_vessel="waste"
+      prior_modules=""
+      foward_modules="reactor floating_filter filter collector"
+      pulse_time="4.0"
+      sleep_time="6.0"
+      comment="">
+      <HeatChillToTemp
+        vessel="reactor"
+        temp="40 °C"
+        active="True"
+        continue_heatchill="True"
+        stir="True"
+        stir_speed="200 RPM"
+        vessel_type="None"
+        wait_recording_speed="2000.0"
+        after_recording_speed="14.0"
+        heater="hotplate"
+        chiller="Manifold"
+        comment="">
+        <StartStir
+          vessel="reactor"
+          stir_speed="200 RPM"
+          vessel_type="None"
+          comment="">
+          <CStir
+            vessel="reactor"
+            comment="" />
+          <CSetStirRate
+            vessel="reactor"
+            stir_speed="200 RPM"
+            comment="" />
+        </StartStir>
+        <StartHeatChill
+          vessel="reactor"
+          temp="40 °C"
+          vessel_type="None"
+          heater="hotplate"
+          chiller="Manifold"
+          current_temp="None"
+          comment="" />
+        <CSetRecordingSpeed
+          recording_speed="2000"
+          comment="" />
+        <CChillerWaitForTemp
+          vessel="reactor"
+          comment="" />
+        <StopCool
+          vessel="reactor"
+          port="None"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="1"
+          comment="">
+          <CStopChiller
+            on="False"
+            pneumatic_controller="Manifold"
+            comment="" />
+        </StopCool>
+        <CSetRecordingSpeed
+          recording_speed="14"
+          comment="" />
+        <CStirrerHeat
+          vessel="reactor"
+          comment="" />
+      </HeatChillToTemp>
+      <ApplyVacuum
+        vessel="reactor"
+        time="2.5 h"
+        port="None"
+        vessel_type="None"
+        pneumatic_controller="Manifold"
+        comment="">
+        <SwitchVacuum
+          vessel="reactor"
+          port="None"
+          after_switch_wait="15 s"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="1"
+          comment="">
+          <CSwitchVacuum
+            pneumatic_controller="Manifold"
+            port="1"
+            comment="" />
+        </SwitchVacuum>
+        <Wait
+          vessel="reactor"
+          time="2.5 h"
+          wait_recording_speed="2000"
+          after_recording_speed="14"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="1"
+          port="None"
+          closed="False"
+          comment="">
+          <CIntervalReading
+            pneumatic_controller="Manifold"
+            interval="10"
+            comment="" />
+          <CSetRecordingSpeed
+            recording_speed="2000"
+            comment="" />
+          <CWait
+            time="2.5 h"
+            comment="" />
+          <CSetRecordingSpeed
+            recording_speed="14"
+            comment="" />
+        </Wait>
+        <SwitchArgon
+          vessel="reactor"
+          port="None"
+          after_switch_wait="15 s"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="1"
+          sensors="4"
+          comment="">
+          <CSwitchArgon
+            pneumatic_controller="Manifold"
+            port="1"
+            comment="" />
+          <CWaitForStabilization
+            pneumatic_controller="Manifold"
+            sensors="4"
+            comment="" />
+        </SwitchArgon>
+      </ApplyVacuum>
+      <StopStir
+        vessel="reactor"
+        vessel_type="None"
+        vessel_has_stirrer="True"
+        comment="">
+        <CStopStir
+          vessel="reactor"
+          comment="" />
+      </StopStir>
+      <StopHeatChill
+        vessel="reactor"
+        vessel_type="None"
+        heater="hotplate"
+        chiller="Manifold"
+        comment="">
+        <StopCool
+          vessel="reactor"
+          port="None"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="1"
+          comment="">
+          <CStopChiller
+            on="False"
+            pneumatic_controller="Manifold"
+            comment="" />
+        </StopCool>
+        <CStopHeat
+          vessel="reactor"
+          comment="" />
+      </StopHeatChill>
+      <CMove
+        from_vessel="Trap"
+        to_vessel="waste"
+        volume="12.5 mL"
+        move_speed="40.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        from_port="0"
+        to_port="0"
+        through=""
+        use_backbone="True"
+        repeats="2"
+        comment="" />
+    </Evaporate>
+    <SeparateReactionware
+      purpose="extract"
+      from_vessel="reactor"
+      separation_vessel="floating_filter"
+      to_vessel="filter"
+      product_phase="top"
+      solvent="diethyl ether"
+      solvent_volume="15 mL"
+      repeats="2"
+      settling_time="5 min"
+      comment="">
+      <Transfer
+        from_vessel="reactor"
+        to_vessel="floating_filter"
+        port="None"
+        time="20 s"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="2"
+        sensors="4"
+        path="None"
+        ports="None"
+        previous_modules="reactor"
+        ports_pm="1"
+        foward_modules="floating_filter filter collector"
+        ports_foward="2 3 4"
+        stir_speed="200 RPM"
+        pulse_transfer="False"
+        stir="False"
+        pulse_time="0.5"
+        sleep_time="10.0"
+        comment="">
+        <CStopStir
+          vessel="floating_filter"
+          comment="" />
+        <CIntervalReading
+          pneumatic_controller="Manifold"
+          interval="1"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="2"
+          on="True"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="3"
+          on="True"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="4"
+          on="True"
+          comment="" />
+        <CSwitchVacuum
+          pneumatic_controller="Manifold"
+          port="2"
+          comment="" />
+        <CWait
+          time="20 s"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="4"
+          on="False"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="3"
+          on="False"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="2"
+          on="False"
+          comment="" />
+        <CSwitchPump
+          pneumatic_controller="Manifold"
+          on="False"
+          comment="" />
+        <CSwitchArgon
+          pneumatic_controller="Manifold"
+          port="2"
+          comment="" />
+        <CWaitForStabilization
+          pneumatic_controller="Manifold"
+          sensors="4"
+          comment="" />
+        <CIntervalReading
+          pneumatic_controller="Manifold"
+          interval="1"
+          comment="" />
+      </Transfer>
+      <Add
+        vessel="reactor"
+        reagent="diethyl ether"
+        volume="15 mL"
+        viscous="False"
+        dropwise="False"
+        time="None"
+        stir="False"
+        stir_speed="200 RPM"
+        purpose="None"
+        mix="False"
+        speed="25.0"
+        port="None"
+        through="None"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        anticlogging="False"
+        anticlogging_solvent="None"
+        anticlogging_solvent_volume="2 mL"
+        anticlogging_reagent_volume="10 mL"
+        through_cartridge="None"
+        reagent_vessel="diethyl ether"
+        waste_vessel="waste"
+        vessel_type="filter"
+        anticlogging_solvent_vessel="None"
+        prime="True"
+        prime_n_times="1"
+        priming_volume="2 mL"
+        through_pump="tricont_4"
+        comment="">
+        <StopStir
+          vessel="reactor"
+          vessel_type="None"
+          vessel_has_stirrer="True"
+          comment="">
+          <CStopStir
+            vessel="reactor"
+            comment="" />
+        </StopStir>
+        <PrimePumpForAdd
+          reagent="diethyl ether"
+          volume="2 mL"
+          reagent_vessel="diethyl ether"
+          waste_vessel="waste"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          comment="">
+          <CMove
+            from_vessel="diethyl ether"
+            to_vessel="waste"
+            volume="2 mL"
+            move_speed="25.0"
+            aspiration_speed="40.0"
+            dispense_speed="40.0"
+            from_port="0"
+            to_port="0"
+            through=""
+            use_backbone="True"
+            repeats="1"
+            comment="" />
+        </PrimePumpForAdd>
+        <CMove
+          from_vessel="diethyl ether"
+          to_vessel="reactor"
+          volume="15 mL"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          from_port="0"
+          to_port="None"
+          through="tricont_4"
+          use_backbone="True"
+          repeats="1"
+          comment="" />
+        <Wait
+          vessel="None"
+          time="2 s"
+          wait_recording_speed="2000"
+          after_recording_speed="14"
+          pneumatic_controller="None"
+          pneumatic_controller_port="None"
+          port="None"
+          closed="False"
+          comment="">
+          <CWait
+            time="2 s"
+            comment="" />
+        </Wait>
+        <FlushTubing
+          to_vessel="reactor"
+          to_port="None"
+          volume="5 mL"
+          dispense_speed="40.0"
+          through_cartridge="tricont_4"
+          flush_tube_vessel="None"
+          comment="" />
+      </Add>
+      <Stir
+        vessel="floating_filter"
+        time="5 min"
+        continue_stirring="False"
+        stir_speed="400 RPM"
+        vessel_type="None"
+        comment="">
+        <StartStir
+          vessel="floating_filter"
+          stir_speed="400 RPM"
+          vessel_type="None"
+          comment="">
+          <CStir
+            vessel="floating_filter"
+            comment="" />
+          <CSetStirRate
+            vessel="floating_filter"
+            stir_speed="400 RPM"
+            comment="" />
+        </StartStir>
+        <CWait
+          time="5 min"
+          comment="" />
+        <StopStir
+          vessel="floating_filter"
+          vessel_type="None"
+          vessel_has_stirrer="True"
+          comment="">
+          <CStopStir
+            vessel="floating_filter"
+            comment="" />
+        </StopStir>
+      </Stir>
+      <Wait
+        vessel="None"
+        time="30 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="None"
+        pneumatic_controller_port="None"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="30 s"
+          comment="" />
+      </Wait>
+      <Transfer
+        from_vessel="reactor"
+        to_vessel="floating_filter"
+        port="None"
+        time="20 s"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="2"
+        sensors="4"
+        path="None"
+        ports="None"
+        previous_modules="reactor"
+        ports_pm="1"
+        foward_modules="floating_filter filter collector"
+        ports_foward="2 3 4"
+        stir_speed="200 RPM"
+        pulse_transfer="False"
+        stir="False"
+        pulse_time="0.5"
+        sleep_time="10.0"
+        comment="">
+        <CStopStir
+          vessel="floating_filter"
+          comment="" />
+        <CIntervalReading
+          pneumatic_controller="Manifold"
+          interval="1"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="2"
+          on="True"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="3"
+          on="True"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="4"
+          on="True"
+          comment="" />
+        <CSwitchVacuum
+          pneumatic_controller="Manifold"
+          port="2"
+          comment="" />
+        <CWait
+          time="20 s"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="4"
+          on="False"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="3"
+          on="False"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="2"
+          on="False"
+          comment="" />
+        <CSwitchPump
+          pneumatic_controller="Manifold"
+          on="False"
+          comment="" />
+        <CSwitchArgon
+          pneumatic_controller="Manifold"
+          port="2"
+          comment="" />
+        <CWaitForStabilization
+          pneumatic_controller="Manifold"
+          sensors="4"
+          comment="" />
+        <CIntervalReading
+          pneumatic_controller="Manifold"
+          interval="1"
+          comment="" />
+      </Transfer>
+      <Add
+        vessel="reactor"
+        reagent="diethyl ether"
+        volume="15 mL"
+        viscous="False"
+        dropwise="False"
+        time="None"
+        stir="False"
+        stir_speed="200 RPM"
+        purpose="None"
+        mix="False"
+        speed="25.0"
+        port="None"
+        through="None"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        anticlogging="False"
+        anticlogging_solvent="None"
+        anticlogging_solvent_volume="2 mL"
+        anticlogging_reagent_volume="10 mL"
+        through_cartridge="None"
+        reagent_vessel="diethyl ether"
+        waste_vessel="waste"
+        vessel_type="filter"
+        anticlogging_solvent_vessel="None"
+        prime="True"
+        prime_n_times="1"
+        priming_volume="2 mL"
+        through_pump="tricont_4"
+        comment="">
+        <StopStir
+          vessel="reactor"
+          vessel_type="None"
+          vessel_has_stirrer="True"
+          comment="">
+          <CStopStir
+            vessel="reactor"
+            comment="" />
+        </StopStir>
+        <PrimePumpForAdd
+          reagent="diethyl ether"
+          volume="2 mL"
+          reagent_vessel="diethyl ether"
+          waste_vessel="waste"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          comment="">
+          <CMove
+            from_vessel="diethyl ether"
+            to_vessel="waste"
+            volume="2 mL"
+            move_speed="25.0"
+            aspiration_speed="40.0"
+            dispense_speed="40.0"
+            from_port="0"
+            to_port="0"
+            through=""
+            use_backbone="True"
+            repeats="1"
+            comment="" />
+        </PrimePumpForAdd>
+        <CMove
+          from_vessel="diethyl ether"
+          to_vessel="reactor"
+          volume="15 mL"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          from_port="0"
+          to_port="None"
+          through="tricont_4"
+          use_backbone="True"
+          repeats="1"
+          comment="" />
+        <Wait
+          vessel="None"
+          time="2 s"
+          wait_recording_speed="2000"
+          after_recording_speed="14"
+          pneumatic_controller="None"
+          pneumatic_controller_port="None"
+          port="None"
+          closed="False"
+          comment="">
+          <CWait
+            time="2 s"
+            comment="" />
+        </Wait>
+        <FlushTubing
+          to_vessel="reactor"
+          to_port="None"
+          volume="5 mL"
+          dispense_speed="40.0"
+          through_cartridge="tricont_4"
+          flush_tube_vessel="None"
+          comment="" />
+      </Add>
+      <Stir
+        vessel="floating_filter"
+        time="5 min"
+        continue_stirring="False"
+        stir_speed="400 RPM"
+        vessel_type="None"
+        comment="">
+        <StartStir
+          vessel="floating_filter"
+          stir_speed="400 RPM"
+          vessel_type="None"
+          comment="">
+          <CStir
+            vessel="floating_filter"
+            comment="" />
+          <CSetStirRate
+            vessel="floating_filter"
+            stir_speed="400 RPM"
+            comment="" />
+        </StartStir>
+        <CWait
+          time="5 min"
+          comment="" />
+        <StopStir
+          vessel="floating_filter"
+          vessel_type="None"
+          vessel_has_stirrer="True"
+          comment="">
+          <CStopStir
+            vessel="floating_filter"
+            comment="" />
+        </StopStir>
+      </Stir>
+      <Wait
+        vessel="None"
+        time="30 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="None"
+        pneumatic_controller_port="None"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="30 s"
+          comment="" />
+      </Wait>
+      <Transfer
+        from_vessel="reactor"
+        to_vessel="floating_filter"
+        port="None"
+        time="20 s"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="2"
+        sensors="4"
+        path="None"
+        ports="None"
+        previous_modules="reactor"
+        ports_pm="1"
+        foward_modules="floating_filter filter collector"
+        ports_foward="2 3 4"
+        stir_speed="200 RPM"
+        pulse_transfer="False"
+        stir="False"
+        pulse_time="0.5"
+        sleep_time="10.0"
+        comment="">
+        <CStopStir
+          vessel="floating_filter"
+          comment="" />
+        <CIntervalReading
+          pneumatic_controller="Manifold"
+          interval="1"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="2"
+          on="True"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="3"
+          on="True"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="4"
+          on="True"
+          comment="" />
+        <CSwitchVacuum
+          pneumatic_controller="Manifold"
+          port="2"
+          comment="" />
+        <CWait
+          time="20 s"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="4"
+          on="False"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="3"
+          on="False"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="2"
+          on="False"
+          comment="" />
+        <CSwitchPump
+          pneumatic_controller="Manifold"
+          on="False"
+          comment="" />
+        <CSwitchArgon
+          pneumatic_controller="Manifold"
+          port="2"
+          comment="" />
+        <CWaitForStabilization
+          pneumatic_controller="Manifold"
+          sensors="4"
+          comment="" />
+        <CIntervalReading
+          pneumatic_controller="Manifold"
+          interval="1"
+          comment="" />
+      </Transfer>
+      <Transfer
+        from_vessel="floating_filter"
+        to_vessel="filter"
+        port="None"
+        time="10 s"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="3"
+        sensors="4"
+        path="None"
+        ports="None"
+        previous_modules="floating_filter reactor"
+        ports_pm="2 1"
+        foward_modules="filter collector"
+        ports_foward="3 4"
+        stir_speed="200 RPM"
+        pulse_transfer="False"
+        stir="False"
+        pulse_time="0.5"
+        sleep_time="10.0"
+        comment="">
+        <CStopStir
+          vessel="filter"
+          comment="" />
+        <CIntervalReading
+          pneumatic_controller="Manifold"
+          interval="1"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="3"
+          on="True"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="4"
+          on="True"
+          comment="" />
+        <CSwitchVacuum
+          pneumatic_controller="Manifold"
+          port="3"
+          comment="" />
+        <CWait
+          time="10 s"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="4"
+          on="False"
+          comment="" />
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="3"
+          on="False"
+          comment="" />
+        <CSwitchPump
+          pneumatic_controller="Manifold"
+          on="False"
+          comment="" />
+        <CSwitchArgon
+          pneumatic_controller="Manifold"
+          port="3"
+          comment="" />
+        <CWaitForStabilization
+          pneumatic_controller="Manifold"
+          sensors="4"
+          comment="" />
+        <CIntervalReading
+          pneumatic_controller="Manifold"
+          interval="1"
+          comment="" />
+      </Transfer>
+    </SeparateReactionware>
+    <Add
+      vessel="reactor"
+      reagent="water"
+      volume="10 mL"
+      viscous="False"
+      dropwise="False"
+      time="None"
+      stir="True"
+      stir_speed="400 RPM"
+      purpose="None"
+      mix="False"
+      speed="25.0"
+      port="None"
+      through="None"
+      move_speed="25.0"
+      aspiration_speed="40.0"
+      dispense_speed="40.0"
+      anticlogging="False"
+      anticlogging_solvent="None"
+      anticlogging_solvent_volume="2 mL"
+      anticlogging_reagent_volume="10 mL"
+      through_cartridge="None"
+      reagent_vessel="water"
+      waste_vessel="waste"
+      vessel_type="filter"
+      anticlogging_solvent_vessel="None"
+      prime="True"
+      prime_n_times="1"
+      priming_volume="2 mL"
+      through_pump="tricont_4"
+      comment="">
+      <StartStir
+        vessel="reactor"
+        stir_speed="400 RPM"
+        vessel_type="filter"
+        comment="">
+        <CStir
+          vessel="reactor"
+          comment="" />
+        <CSetStirRate
+          vessel="reactor"
+          stir_speed="400 RPM"
+          comment="" />
+      </StartStir>
+      <PrimePumpForAdd
+        reagent="water"
+        volume="2 mL"
+        reagent_vessel="water"
+        waste_vessel="waste"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        comment="">
+        <CMove
+          from_vessel="water"
+          to_vessel="waste"
+          volume="2 mL"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          from_port="0"
+          to_port="0"
+          through=""
+          use_backbone="True"
+          repeats="1"
+          comment="" />
+      </PrimePumpForAdd>
+      <CMove
+        from_vessel="water"
+        to_vessel="reactor"
+        volume="10 mL"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        from_port="0"
+        to_port="None"
+        through="tricont_4"
+        use_backbone="True"
+        repeats="1"
+        comment="" />
+      <Wait
+        vessel="None"
+        time="2 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="None"
+        pneumatic_controller_port="None"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="2 s"
+          comment="" />
+      </Wait>
+      <FlushTubing
+        to_vessel="reactor"
+        to_port="None"
+        volume="5 mL"
+        dispense_speed="40.0"
+        through_cartridge="tricont_4"
+        flush_tube_vessel="None"
+        comment="" />
+    </Add>
+    <Transfer
+      from_vessel="reactor"
+      to_vessel="floating_filter"
+      port="None"
+      time="20 s"
+      pneumatic_controller="Manifold"
+      pneumatic_controller_port="2"
+      sensors="4"
+      path="None"
+      ports="None"
+      previous_modules="reactor"
+      ports_pm="1"
+      foward_modules="floating_filter filter collector"
+      ports_foward="2 3 4"
+      stir_speed="200 RPM"
+      pulse_transfer="False"
+      stir="False"
+      pulse_time="0.5"
+      sleep_time="10.0"
+      comment="">
+      <CStopStir
+        vessel="floating_filter"
+        comment="" />
+      <CIntervalReading
+        pneumatic_controller="Manifold"
+        interval="1"
+        comment="" />
+      <CSwitchEmpty
+        pneumatic_controller="Manifold"
+        port="2"
+        on="True"
+        comment="" />
+      <CSwitchEmpty
+        pneumatic_controller="Manifold"
+        port="3"
+        on="True"
+        comment="" />
+      <CSwitchEmpty
+        pneumatic_controller="Manifold"
+        port="4"
+        on="True"
+        comment="" />
+      <CSwitchVacuum
+        pneumatic_controller="Manifold"
+        port="2"
+        comment="" />
+      <CWait
+        time="20 s"
+        comment="" />
+      <CSwitchEmpty
+        pneumatic_controller="Manifold"
+        port="4"
+        on="False"
+        comment="" />
+      <CSwitchEmpty
+        pneumatic_controller="Manifold"
+        port="3"
+        on="False"
+        comment="" />
+      <CSwitchEmpty
+        pneumatic_controller="Manifold"
+        port="2"
+        on="False"
+        comment="" />
+      <CSwitchPump
+        pneumatic_controller="Manifold"
+        on="False"
+        comment="" />
+      <CSwitchArgon
+        pneumatic_controller="Manifold"
+        port="2"
+        comment="" />
+      <CWaitForStabilization
+        pneumatic_controller="Manifold"
+        sensors="4"
+        comment="" />
+      <CIntervalReading
+        pneumatic_controller="Manifold"
+        interval="1"
+        comment="" />
+    </Transfer>
+    <Transfer
+      from_vessel="floating_filter"
+      to_vessel="filter"
+      port="None"
+      time="10 s"
+      pneumatic_controller="Manifold"
+      pneumatic_controller_port="3"
+      sensors="4"
+      path="None"
+      ports="None"
+      previous_modules="floating_filter reactor"
+      ports_pm="2 1"
+      foward_modules="filter collector"
+      ports_foward="3 4"
+      stir_speed="200 RPM"
+      pulse_transfer="False"
+      stir="False"
+      pulse_time="0.5"
+      sleep_time="10.0"
+      comment="">
+      <CStopStir
+        vessel="filter"
+        comment="" />
+      <CIntervalReading
+        pneumatic_controller="Manifold"
+        interval="1"
+        comment="" />
+      <CSwitchEmpty
+        pneumatic_controller="Manifold"
+        port="3"
+        on="True"
+        comment="" />
+      <CSwitchEmpty
+        pneumatic_controller="Manifold"
+        port="4"
+        on="True"
+        comment="" />
+      <CSwitchVacuum
+        pneumatic_controller="Manifold"
+        port="3"
+        comment="" />
+      <CWait
+        time="10 s"
+        comment="" />
+      <CSwitchEmpty
+        pneumatic_controller="Manifold"
+        port="4"
+        on="False"
+        comment="" />
+      <CSwitchEmpty
+        pneumatic_controller="Manifold"
+        port="3"
+        on="False"
+        comment="" />
+      <CSwitchPump
+        pneumatic_controller="Manifold"
+        on="False"
+        comment="" />
+      <CSwitchArgon
+        pneumatic_controller="Manifold"
+        port="3"
+        comment="" />
+      <CWaitForStabilization
+        pneumatic_controller="Manifold"
+        sensors="4"
+        comment="" />
+      <CIntervalReading
+        pneumatic_controller="Manifold"
+        interval="1"
+        comment="" />
+    </Transfer>
+    <Evaporate
+      wait_recording_speed="2000"
+      after_recording_speed="14"
+      temp="35 °C"
+      time="2.5 h"
+      solvent="diethyl ether"
+      mode="manual"
+      rotavap_name="filter"
+      port="None"
+      rotation_speed="300.0"
+      pneumatic_controller="Manifold"
+      pneumatic_controller_port="3"
+      sensors="4"
+      trap="Trap"
+      waste_vessel="waste"
+      prior_modules="floating_filter reactor"
+      foward_modules="filter collector"
+      pulse_time="4.0"
+      sleep_time="6.0"
+      comment="">
+      <HeatChillToTemp
+        vessel="filter"
+        temp="35 °C"
+        active="True"
+        continue_heatchill="True"
+        stir="True"
+        stir_speed="200 RPM"
+        vessel_type="None"
+        wait_recording_speed="2000.0"
+        after_recording_speed="14.0"
+        heater="hotplate"
+        chiller="Manifold"
+        comment="">
+        <StartStir
+          vessel="filter"
+          stir_speed="200 RPM"
+          vessel_type="None"
+          comment="">
+          <CStir
+            vessel="filter"
+            comment="" />
+          <CSetStirRate
+            vessel="filter"
+            stir_speed="200 RPM"
+            comment="" />
+        </StartStir>
+        <StartHeatChill
+          vessel="filter"
+          temp="35 °C"
+          vessel_type="None"
+          heater="hotplate"
+          chiller="Manifold"
+          current_temp="None"
+          comment="" />
+        <CSetRecordingSpeed
+          recording_speed="2000"
+          comment="" />
+        <CChillerWaitForTemp
+          vessel="filter"
+          comment="" />
+        <StopCool
+          vessel="filter"
+          port="None"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="3"
+          comment="">
+          <CStopChiller
+            on="False"
+            pneumatic_controller="Manifold"
+            comment="" />
+        </StopCool>
+        <CSetRecordingSpeed
+          recording_speed="14"
+          comment="" />
+        <CStirrerHeat
+          vessel="filter"
+          comment="" />
+      </HeatChillToTemp>
+      <SwitchEmpty
+        vessel="floating_filter"
+        on="True"
+        port="None"
+        after_switch_wait="15 s"
+        sensors="4"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="2"
+        comment="">
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="2"
+          on="True"
+          comment="" />
+      </SwitchEmpty>
+      <SwitchEmpty
+        vessel="reactor"
+        on="True"
+        port="None"
+        after_switch_wait="15 s"
+        sensors="4"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="1"
+        comment="">
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="1"
+          on="True"
+          comment="" />
+      </SwitchEmpty>
+      <ApplyVacuum
+        vessel="filter"
+        time="2.5 h"
+        port="None"
+        vessel_type="None"
+        pneumatic_controller="Manifold"
+        comment="">
+        <SwitchVacuum
+          vessel="filter"
+          port="None"
+          after_switch_wait="15 s"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="3"
+          comment="">
+          <CSwitchVacuum
+            pneumatic_controller="Manifold"
+            port="3"
+            comment="" />
+        </SwitchVacuum>
+        <Wait
+          vessel="filter"
+          time="2.5 h"
+          wait_recording_speed="2000"
+          after_recording_speed="14"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="3"
+          port="None"
+          closed="False"
+          comment="">
+          <CIntervalReading
+            pneumatic_controller="Manifold"
+            interval="10"
+            comment="" />
+          <CSetRecordingSpeed
+            recording_speed="2000"
+            comment="" />
+          <CWait
+            time="2.5 h"
+            comment="" />
+          <CSetRecordingSpeed
+            recording_speed="14"
+            comment="" />
+        </Wait>
+        <SwitchArgon
+          vessel="filter"
+          port="None"
+          after_switch_wait="15 s"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="3"
+          sensors="4"
+          comment="">
+          <CSwitchArgon
+            pneumatic_controller="Manifold"
+            port="3"
+            comment="" />
+          <CWaitForStabilization
+            pneumatic_controller="Manifold"
+            sensors="4"
+            comment="" />
+        </SwitchArgon>
+      </ApplyVacuum>
+      <SwitchEmpty
+        vessel="reactor"
+        on="False"
+        port="None"
+        after_switch_wait="15 s"
+        sensors="4"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="1"
+        comment="">
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="1"
+          on="False"
+          comment="" />
+        <CWaitForStabilization
+          pneumatic_controller="Manifold"
+          sensors="4"
+          comment="" />
+      </SwitchEmpty>
+      <SwitchEmpty
+        vessel="floating_filter"
+        on="False"
+        port="None"
+        after_switch_wait="15 s"
+        sensors="4"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="2"
+        comment="">
+        <CSwitchEmpty
+          pneumatic_controller="Manifold"
+          port="2"
+          on="False"
+          comment="" />
+        <CWaitForStabilization
+          pneumatic_controller="Manifold"
+          sensors="4"
+          comment="" />
+      </SwitchEmpty>
+      <StopStir
+        vessel="filter"
+        vessel_type="None"
+        vessel_has_stirrer="True"
+        comment="">
+        <CStopStir
+          vessel="filter"
+          comment="" />
+      </StopStir>
+      <StopHeatChill
+        vessel="filter"
+        vessel_type="None"
+        heater="hotplate"
+        chiller="Manifold"
+        comment="">
+        <StopCool
+          vessel="filter"
+          port="None"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="3"
+          comment="">
+          <CStopChiller
+            on="False"
+            pneumatic_controller="Manifold"
+            comment="" />
+        </StopCool>
+        <CStopHeat
+          vessel="filter"
+          comment="" />
+      </StopHeatChill>
+      <CMove
+        from_vessel="Trap"
+        to_vessel="waste"
+        volume="12.5 mL"
+        move_speed="40.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        from_port="0"
+        to_port="0"
+        through=""
+        use_backbone="True"
+        repeats="2"
+        comment="" />
+      <CIntervalReading
+        pneumatic_controller="Manifold"
+        interval="1"
+        comment="" />
+    </Evaporate>
+    <Add
+      vessel="filter"
+      reagent="isopropanol"
+      volume="20 mL"
+      viscous="False"
+      dropwise="False"
+      time="None"
+      stir="True"
+      stir_speed="400 RPM"
+      purpose="None"
+      mix="False"
+      speed="25.0"
+      port="None"
+      through="None"
+      move_speed="25.0"
+      aspiration_speed="40.0"
+      dispense_speed="40.0"
+      anticlogging="False"
+      anticlogging_solvent="None"
+      anticlogging_solvent_volume="2 mL"
+      anticlogging_reagent_volume="10 mL"
+      through_cartridge="None"
+      reagent_vessel="isopropanol"
+      waste_vessel="waste"
+      vessel_type="filter"
+      anticlogging_solvent_vessel="None"
+      prime="True"
+      prime_n_times="1"
+      priming_volume="2 mL"
+      through_pump="tricont_2"
+      comment="">
+      <StartStir
+        vessel="filter"
+        stir_speed="400 RPM"
+        vessel_type="filter"
+        comment="">
+        <CStir
+          vessel="filter"
+          comment="" />
+        <CSetStirRate
+          vessel="filter"
+          stir_speed="400 RPM"
+          comment="" />
+      </StartStir>
+      <PrimePumpForAdd
+        reagent="isopropanol"
+        volume="2 mL"
+        reagent_vessel="isopropanol"
+        waste_vessel="waste"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        comment="">
+        <CMove
+          from_vessel="isopropanol"
+          to_vessel="waste"
+          volume="2 mL"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          from_port="0"
+          to_port="0"
+          through=""
+          use_backbone="True"
+          repeats="1"
+          comment="" />
+      </PrimePumpForAdd>
+      <CMove
+        from_vessel="isopropanol"
+        to_vessel="filter"
+        volume="20 mL"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        from_port="0"
+        to_port="None"
+        through="tricont_2"
+        use_backbone="True"
+        repeats="1"
+        comment="" />
+      <Wait
+        vessel="None"
+        time="2 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="None"
+        pneumatic_controller_port="None"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="2 s"
+          comment="" />
+      </Wait>
+      <FlushTubing
+        to_vessel="filter"
+        to_port="None"
+        volume="5 mL"
+        dispense_speed="40.0"
+        through_cartridge="tricont_2"
+        flush_tube_vessel="None"
+        comment="" />
+    </Add>
+    <Add
+      vessel="filter"
+      reagent="h2so4_isopropanol"
+      volume="6 mL"
+      viscous="False"
+      dropwise="False"
+      time="5 min"
+      stir="True"
+      stir_speed="400 RPM"
+      purpose="None"
+      mix="False"
+      speed="25.0"
+      port="None"
+      through="None"
+      move_speed="25.0"
+      aspiration_speed="40.0"
+      dispense_speed="40.0"
+      anticlogging="False"
+      anticlogging_solvent="None"
+      anticlogging_solvent_volume="2 mL"
+      anticlogging_reagent_volume="10 mL"
+      through_cartridge="None"
+      reagent_vessel="h2so4_isopropanol"
+      waste_vessel="waste_2"
+      vessel_type="filter"
+      anticlogging_solvent_vessel="None"
+      prime="True"
+      prime_n_times="1"
+      priming_volume="2 mL"
+      through_pump="tricont_2"
+      comment="">
+      <StartStir
+        vessel="filter"
+        stir_speed="400 RPM"
+        vessel_type="filter"
+        comment="">
+        <CStir
+          vessel="filter"
+          comment="" />
+        <CSetStirRate
+          vessel="filter"
+          stir_speed="400 RPM"
+          comment="" />
+      </StartStir>
+      <PrimePumpForAdd
+        reagent="h2so4_isopropanol"
+        volume="2 mL"
+        reagent_vessel="h2so4_isopropanol"
+        waste_vessel="waste_2"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        comment="">
+        <CMove
+          from_vessel="h2so4_isopropanol"
+          to_vessel="waste_2"
+          volume="2 mL"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          from_port="0"
+          to_port="0"
+          through=""
+          use_backbone="True"
+          repeats="1"
+          comment="" />
+      </PrimePumpForAdd>
+      <CMove
+        from_vessel="h2so4_isopropanol"
+        to_vessel="filter"
+        volume="6 mL"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="1.2"
+        from_port="0"
+        to_port="None"
+        through="tricont_2"
+        use_backbone="True"
+        repeats="1"
+        comment="" />
+      <Wait
+        vessel="None"
+        time="2 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="None"
+        pneumatic_controller_port="None"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="2 s"
+          comment="" />
+      </Wait>
+      <FlushTubing
+        to_vessel="filter"
+        to_port="None"
+        volume="5 mL"
+        dispense_speed="1.2"
+        through_cartridge="tricont_2"
+        flush_tube_vessel="None"
+        comment="" />
+    </Add>
+    <Wait
+      vessel="None"
+      time="2 h"
+      wait_recording_speed="2000"
+      after_recording_speed="14"
+      pneumatic_controller="None"
+      pneumatic_controller_port="None"
+      port="None"
+      closed="False"
+      comment="">
+      <CWait
+        time="2 h"
+        comment="" />
+    </Wait>
+    <Add
+      vessel="filter"
+      reagent="hexane"
+      volume="5 mL"
+      viscous="False"
+      dropwise="False"
+      time="None"
+      stir="True"
+      stir_speed="200 RPM"
+      purpose="None"
+      mix="False"
+      speed="25.0"
+      port="None"
+      through="None"
+      move_speed="25.0"
+      aspiration_speed="40.0"
+      dispense_speed="40.0"
+      anticlogging="False"
+      anticlogging_solvent="None"
+      anticlogging_solvent_volume="2 mL"
+      anticlogging_reagent_volume="10 mL"
+      through_cartridge="None"
+      reagent_vessel="hexane"
+      waste_vessel="waste"
+      vessel_type="filter"
+      anticlogging_solvent_vessel="None"
+      prime="True"
+      prime_n_times="1"
+      priming_volume="2 mL"
+      through_pump="tricont_2"
+      comment="">
+      <StartStir
+        vessel="filter"
+        stir_speed="200 RPM"
+        vessel_type="filter"
+        comment="">
+        <CStir
+          vessel="filter"
+          comment="" />
+        <CSetStirRate
+          vessel="filter"
+          stir_speed="200 RPM"
+          comment="" />
+      </StartStir>
+      <PrimePumpForAdd
+        reagent="hexane"
+        volume="2 mL"
+        reagent_vessel="hexane"
+        waste_vessel="waste"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        comment="">
+        <CMove
+          from_vessel="hexane"
+          to_vessel="waste"
+          volume="2 mL"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          from_port="0"
+          to_port="0"
+          through=""
+          use_backbone="True"
+          repeats="1"
+          comment="" />
+      </PrimePumpForAdd>
+      <CMove
+        from_vessel="hexane"
+        to_vessel="filter"
+        volume="5 mL"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        from_port="0"
+        to_port="None"
+        through="tricont_2"
+        use_backbone="True"
+        repeats="1"
+        comment="" />
+      <Wait
+        vessel="None"
+        time="2 s"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="None"
+        pneumatic_controller_port="None"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="2 s"
+          comment="" />
+      </Wait>
+      <FlushTubing
+        to_vessel="filter"
+        to_port="None"
+        volume="5 mL"
+        dispense_speed="40.0"
+        through_cartridge="tricont_2"
+        flush_tube_vessel="None"
+        comment="" />
+    </Add>
+    <Stir
+      vessel="filter"
+      time="30 min"
+      continue_stirring="False"
+      stir_speed="400 RPM"
+      vessel_type="None"
+      comment="">
+      <StartStir
+        vessel="filter"
+        stir_speed="400 RPM"
+        vessel_type="None"
+        comment="">
+        <CStir
+          vessel="filter"
+          comment="" />
+        <CSetStirRate
+          vessel="filter"
+          stir_speed="400 RPM"
+          comment="" />
+      </StartStir>
+      <CWait
+        time="30 min"
+        comment="" />
+      <StopStir
+        vessel="filter"
+        vessel_type="None"
+        vessel_has_stirrer="True"
+        comment="">
+        <CStopStir
+          vessel="filter"
+          comment="" />
+      </StopStir>
+    </Stir>
+    <Filter
+      volume="12.5"
+      removes="3"
+      filter_vessel="filter"
+      path="filter collector"
+      collector="collector"
+      waste_vessel="waste"
+      time="None"
+      stir="False"
+      comment="">
+      <StopStir
+        vessel="filter"
+        vessel_type="None"
+        vessel_has_stirrer="True"
+        comment="">
+        <CStopStir
+          vessel="filter"
+          comment="" />
+      </StopStir>
+      <Transfer
+        from_vessel="filter"
+        to_vessel="collector"
+        port="None"
+        time="None"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="4"
+        sensors="4"
+        path="None"
+        ports="None"
+        previous_modules="filter floating_filter reactor"
+        ports_pm="3 2 1"
+        foward_modules="collector"
+        ports_foward="4"
+        stir_speed="200 RPM"
+        pulse_transfer="False"
+        stir="False"
+        pulse_time="0.5"
+        sleep_time="10.0"
+        comment="">
+        <CStopStir
+          vessel="collector"
+          comment="" />
+        <CIntervalReading
+          pneumatic_controller="Manifold"
+          interval="1"
+          comment="" />
+        <CSwitchVacuum
+          pneumatic_controller="Manifold"
+          port="4"
+          comment="" />
+        <CTransferTo
+          pneumatic_controller="Manifold"
+          sensors="4"
+          comment="" />
+        <CSwitchArgon
+          pneumatic_controller="Manifold"
+          port="4"
+          comment="" />
+        <CWaitForStabilization
+          pneumatic_controller="Manifold"
+          sensors="4"
+          comment="" />
+        <CIntervalReading
+          pneumatic_controller="Manifold"
+          interval="1"
+          comment="" />
+      </Transfer>
+      <CMove
+        from_vessel="collector"
+        to_vessel="waste"
+        volume="12.5 mL"
+        move_speed="60.0"
+        aspiration_speed="60.0"
+        dispense_speed="60.0"
+        from_port="None"
+        to_port="0"
+        through=""
+        use_backbone="True"
+        repeats="3"
+        comment="" />
+    </Filter>
+    <WashSolid
+      vessel="filter"
+      solvent="hexane"
+      collector="None"
+      washes="2"
+      volume="10 mL"
+      temp="None"
+      stir="True"
+      stir_time="30 s"
+      stir_speed="200 RPM"
+      anticlogging="False"
+      waste_vessel="waste"
+      vessel_type="filter"
+      comment="">
+      <Add
+        vessel="filter"
+        reagent="hexane"
+        volume="10 mL"
+        viscous="False"
+        dropwise="False"
+        time="None"
+        stir="False"
+        stir_speed="200 RPM"
+        purpose="None"
+        mix="False"
+        speed="25.0"
+        port="None"
+        through="None"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        anticlogging="False"
+        anticlogging_solvent="None"
+        anticlogging_solvent_volume="2 mL"
+        anticlogging_reagent_volume="10 mL"
+        through_cartridge="None"
+        reagent_vessel="hexane"
+        waste_vessel="waste"
+        vessel_type="filter"
+        anticlogging_solvent_vessel="None"
+        prime="True"
+        prime_n_times="1"
+        priming_volume="2 mL"
+        through_pump="tricont_2"
+        comment="">
+        <StopStir
+          vessel="filter"
+          vessel_type="None"
+          vessel_has_stirrer="True"
+          comment="">
+          <CStopStir
+            vessel="filter"
+            comment="" />
+        </StopStir>
+        <PrimePumpForAdd
+          reagent="hexane"
+          volume="2 mL"
+          reagent_vessel="hexane"
+          waste_vessel="waste"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          comment="">
+          <CMove
+            from_vessel="hexane"
+            to_vessel="waste"
+            volume="2 mL"
+            move_speed="25.0"
+            aspiration_speed="40.0"
+            dispense_speed="40.0"
+            from_port="0"
+            to_port="0"
+            through=""
+            use_backbone="True"
+            repeats="1"
+            comment="" />
+        </PrimePumpForAdd>
+        <CMove
+          from_vessel="hexane"
+          to_vessel="filter"
+          volume="10 mL"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          from_port="0"
+          to_port="None"
+          through="tricont_2"
+          use_backbone="True"
+          repeats="1"
+          comment="" />
+        <Wait
+          vessel="None"
+          time="2 s"
+          wait_recording_speed="2000"
+          after_recording_speed="14"
+          pneumatic_controller="None"
+          pneumatic_controller_port="None"
+          port="None"
+          closed="False"
+          comment="">
+          <CWait
+            time="2 s"
+            comment="" />
+        </Wait>
+        <FlushTubing
+          to_vessel="filter"
+          to_port="None"
+          volume="5 mL"
+          dispense_speed="40.0"
+          through_cartridge="tricont_2"
+          flush_tube_vessel="None"
+          comment="" />
+      </Add>
+      <Stir
+        vessel="filter"
+        time="30 s"
+        continue_stirring="False"
+        stir_speed="200 RPM"
+        vessel_type="None"
+        comment="">
+        <StartStir
+          vessel="filter"
+          stir_speed="200 RPM"
+          vessel_type="None"
+          comment="">
+          <CStir
+            vessel="filter"
+            comment="" />
+          <CSetStirRate
+            vessel="filter"
+            stir_speed="200 RPM"
+            comment="" />
+        </StartStir>
+        <CWait
+          time="30 s"
+          comment="" />
+        <StopStir
+          vessel="filter"
+          vessel_type="None"
+          vessel_has_stirrer="True"
+          comment="">
+          <CStopStir
+            vessel="filter"
+            comment="" />
+        </StopStir>
+      </Stir>
+      <Filter
+        volume="12.5"
+        removes="3"
+        filter_vessel="filter"
+        path="filter collector"
+        collector="collector"
+        waste_vessel="waste"
+        time="None"
+        stir="False"
+        comment="">
+        <StopStir
+          vessel="filter"
+          vessel_type="None"
+          vessel_has_stirrer="True"
+          comment="">
+          <CStopStir
+            vessel="filter"
+            comment="" />
+        </StopStir>
+        <Transfer
+          from_vessel="filter"
+          to_vessel="collector"
+          port="None"
+          time="None"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="4"
+          sensors="4"
+          path="None"
+          ports="None"
+          previous_modules="filter floating_filter reactor"
+          ports_pm="3 2 1"
+          foward_modules="collector"
+          ports_foward="4"
+          stir_speed="200 RPM"
+          pulse_transfer="False"
+          stir="False"
+          pulse_time="0.5"
+          sleep_time="10.0"
+          comment="">
+          <CStopStir
+            vessel="collector"
+            comment="" />
+          <CIntervalReading
+            pneumatic_controller="Manifold"
+            interval="1"
+            comment="" />
+          <CSwitchVacuum
+            pneumatic_controller="Manifold"
+            port="4"
+            comment="" />
+          <CTransferTo
+            pneumatic_controller="Manifold"
+            sensors="4"
+            comment="" />
+          <CSwitchArgon
+            pneumatic_controller="Manifold"
+            port="4"
+            comment="" />
+          <CWaitForStabilization
+            pneumatic_controller="Manifold"
+            sensors="4"
+            comment="" />
+          <CIntervalReading
+            pneumatic_controller="Manifold"
+            interval="1"
+            comment="" />
+        </Transfer>
+        <CMove
+          from_vessel="collector"
+          to_vessel="waste"
+          volume="12.5 mL"
+          move_speed="60.0"
+          aspiration_speed="60.0"
+          dispense_speed="60.0"
+          from_port="None"
+          to_port="0"
+          through=""
+          use_backbone="True"
+          repeats="3"
+          comment="" />
+      </Filter>
+      <Add
+        vessel="filter"
+        reagent="hexane"
+        volume="10 mL"
+        viscous="False"
+        dropwise="False"
+        time="None"
+        stir="False"
+        stir_speed="200 RPM"
+        purpose="None"
+        mix="False"
+        speed="25.0"
+        port="None"
+        through="None"
+        move_speed="25.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        anticlogging="False"
+        anticlogging_solvent="None"
+        anticlogging_solvent_volume="2 mL"
+        anticlogging_reagent_volume="10 mL"
+        through_cartridge="None"
+        reagent_vessel="hexane"
+        waste_vessel="waste"
+        vessel_type="filter"
+        anticlogging_solvent_vessel="None"
+        prime="False"
+        prime_n_times="1"
+        priming_volume="2 mL"
+        through_pump="tricont_2"
+        comment="">
+        <StopStir
+          vessel="filter"
+          vessel_type="None"
+          vessel_has_stirrer="True"
+          comment="">
+          <CStopStir
+            vessel="filter"
+            comment="" />
+        </StopStir>
+        <CMove
+          from_vessel="hexane"
+          to_vessel="filter"
+          volume="10 mL"
+          move_speed="25.0"
+          aspiration_speed="40.0"
+          dispense_speed="40.0"
+          from_port="0"
+          to_port="None"
+          through="tricont_2"
+          use_backbone="True"
+          repeats="1"
+          comment="" />
+        <Wait
+          vessel="None"
+          time="2 s"
+          wait_recording_speed="2000"
+          after_recording_speed="14"
+          pneumatic_controller="None"
+          pneumatic_controller_port="None"
+          port="None"
+          closed="False"
+          comment="">
+          <CWait
+            time="2 s"
+            comment="" />
+        </Wait>
+        <FlushTubing
+          to_vessel="filter"
+          to_port="None"
+          volume="5 mL"
+          dispense_speed="40.0"
+          through_cartridge="tricont_2"
+          flush_tube_vessel="None"
+          comment="" />
+      </Add>
+      <Stir
+        vessel="filter"
+        time="30 s"
+        continue_stirring="False"
+        stir_speed="200 RPM"
+        vessel_type="None"
+        comment="">
+        <StartStir
+          vessel="filter"
+          stir_speed="200 RPM"
+          vessel_type="None"
+          comment="">
+          <CStir
+            vessel="filter"
+            comment="" />
+          <CSetStirRate
+            vessel="filter"
+            stir_speed="200 RPM"
+            comment="" />
+        </StartStir>
+        <CWait
+          time="30 s"
+          comment="" />
+        <StopStir
+          vessel="filter"
+          vessel_type="None"
+          vessel_has_stirrer="True"
+          comment="">
+          <CStopStir
+            vessel="filter"
+            comment="" />
+        </StopStir>
+      </Stir>
+      <Filter
+        volume="12.5"
+        removes="3"
+        filter_vessel="filter"
+        path="filter collector"
+        collector="collector"
+        waste_vessel="waste"
+        time="None"
+        stir="False"
+        comment="">
+        <StopStir
+          vessel="filter"
+          vessel_type="None"
+          vessel_has_stirrer="True"
+          comment="">
+          <CStopStir
+            vessel="filter"
+            comment="" />
+        </StopStir>
+        <Transfer
+          from_vessel="filter"
+          to_vessel="collector"
+          port="None"
+          time="None"
+          pneumatic_controller="Manifold"
+          pneumatic_controller_port="4"
+          sensors="4"
+          path="None"
+          ports="None"
+          previous_modules="filter floating_filter reactor"
+          ports_pm="3 2 1"
+          foward_modules="collector"
+          ports_foward="4"
+          stir_speed="200 RPM"
+          pulse_transfer="False"
+          stir="False"
+          pulse_time="0.5"
+          sleep_time="10.0"
+          comment="">
+          <CStopStir
+            vessel="collector"
+            comment="" />
+          <CIntervalReading
+            pneumatic_controller="Manifold"
+            interval="1"
+            comment="" />
+          <CSwitchVacuum
+            pneumatic_controller="Manifold"
+            port="4"
+            comment="" />
+          <CTransferTo
+            pneumatic_controller="Manifold"
+            sensors="4"
+            comment="" />
+          <CSwitchArgon
+            pneumatic_controller="Manifold"
+            port="4"
+            comment="" />
+          <CWaitForStabilization
+            pneumatic_controller="Manifold"
+            sensors="4"
+            comment="" />
+          <CIntervalReading
+            pneumatic_controller="Manifold"
+            interval="1"
+            comment="" />
+        </Transfer>
+        <CMove
+          from_vessel="collector"
+          to_vessel="waste"
+          volume="12.5 mL"
+          move_speed="60.0"
+          aspiration_speed="60.0"
+          dispense_speed="60.0"
+          from_port="None"
+          to_port="0"
+          through=""
+          use_backbone="True"
+          repeats="3"
+          comment="" />
+      </Filter>
+    </WashSolid>
+    <Dry
+      vessel="filter"
+      time="10 h"
+      temp="None"
+      waste_vessel="waste"
+      continue_heatchill="False"
+      vacuum="None"
+      vessel_type="None"
+      vessel_has_stirrer="True"
+      collector="collector"
+      pneumatic_controller="Manifold"
+      removes="3.0"
+      pressure="None"
+      foward_modules="collector"
+      comment="">
+      <CMove
+        from_vessel="collector"
+        to_vessel="waste"
+        volume="12.5 mL"
+        move_speed="40.0"
+        aspiration_speed="40.0"
+        dispense_speed="40.0"
+        from_port="None"
+        to_port="0"
+        through=""
+        use_backbone="True"
+        repeats="3"
+        comment="" />
+      <StopStir
+        vessel="filter"
+        vessel_type="None"
+        vessel_has_stirrer="True"
+        comment="">
+        <CStopStir
+          vessel="filter"
+          comment="" />
+      </StopStir>
+      <SwitchVacuum
+        vessel="collector"
+        port="None"
+        after_switch_wait="15 s"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="4"
+        comment="">
+        <CSwitchVacuum
+          pneumatic_controller="Manifold"
+          port="4"
+          comment="" />
+      </SwitchVacuum>
+      <Wait
+        vessel="None"
+        time="10 h"
+        wait_recording_speed="2000"
+        after_recording_speed="14"
+        pneumatic_controller="None"
+        pneumatic_controller_port="None"
+        port="None"
+        closed="False"
+        comment="">
+        <CWait
+          time="10 h"
+          comment="" />
+      </Wait>
+      <SwitchArgon
+        vessel="collector"
+        port="None"
+        after_switch_wait="15 s"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="4"
+        sensors="4"
+        comment="">
+        <CSwitchArgon
+          pneumatic_controller="Manifold"
+          port="4"
+          comment="" />
+        <CWaitForStabilization
+          pneumatic_controller="Manifold"
+          sensors="4"
+          comment="" />
+      </SwitchArgon>
+    </Dry>
+    <Shutdown
+      vacuums="reactor"
+      heaters="reactor"
+      stirrers="reactor"
+      chillers="reactor"
+      comment="">
+      <CStopStir
+        vessel="reactor"
+        comment="" />
+      <CStopHeat
+        vessel="reactor"
+        comment="" />
+      <StopCool
+        vessel="reactor"
+        port="None"
+        pneumatic_controller="Manifold"
+        pneumatic_controller_port="1"
+        comment="">
+        <CStopChiller
+          on="False"
+          pneumatic_controller="Manifold"
+          comment="" />
+      </StopCool>
+      <StopVacuum
+        port="1"
+        vessel="reactor"
+        pneumatic_controller="Manifold"
+        comment="">
+        <CStopVacuum
+          pneumatic_controller="Manifold"
+          port="1"
+          comment="" />
+      </StopVacuum>
+      <CStopRecording
+        comment="" />
+    </Shutdown>
+  </Procedure>
+
+</Synthesis>

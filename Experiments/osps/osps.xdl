@@ -1,0 +1,10 @@
+<Synthesis>
+
+  <Procedure>
+    <OSPS
+      mmol="0.01"
+      sequence="ATGCTACGGCTACGAT"
+      resin_loading="0.47"
+    />
+  </Procedure>
+</Synthesis>

@@ -1,0 +1,101 @@
+<Synthesis>
+
+  <Hardware>
+    <Component
+    id="filter"
+    type="filter reactor" />
+  <Component
+    id="filter_2"
+    type="filter reactor" />
+  </Hardware>
+
+  <Reagents>
+    <Reagent
+      name="hydrazine_hydrate" />
+    <Reagent
+      name="2M_H2SO4" />
+    <Reagent
+      name="water" />
+  </Reagents>
+
+  <Procedure>
+    <Purge
+      vessel="filter"
+      cycles="1"
+    />
+    <Add
+      reagent="hydrazine_hydrate"
+      vessel="filter"
+      volume="3.65 mL"
+      stir="True"
+      priming_volume="1 mL"
+    />
+    <HeatChill
+      vessel="filter"
+      temp="100°C"
+      time="3 hrs"
+      stir="true"
+      pulse="True"
+    />
+    <HeatChill
+      vessel="filter"
+      temp="30°C"
+      time="5 mins"
+      stir="true"
+    />
+    <Add
+      reagent="water"
+      vessel="filter"
+      volume="10 mL"
+      stir="True"
+      stir_speed="500 RPM"
+	  />
+    <Filter
+      filter_vessel="filter"
+    />
+    <WashSolid
+      vessel="filter"
+      solvent="water"
+	    volume="10 mL"
+	    washes="2"
+    />
+    <Add
+      reagent="2M_H2SO4"
+      vessel="filter"
+	    volume="12.5 mL"
+	    time="10 mins"	 
+	    stir="True"
+      stir_speed="500 RPM"
+	  />
+    <HeatChill
+      vessel="filter"
+      temp="100°C"
+      time="1 hrs"
+      stir="true"
+    />	
+    <Transfer
+      from_vessel="filter"
+      to_vessel="filter_2"
+	  />
+    <HeatChill
+      vessel="filter"
+      temp="30°C"
+      time="1 hrs"
+      stir="true"
+    />
+    <Filter
+      filter_vessel="filter_2"
+    />
+    <WashSolid
+      vessel="filter_2"
+      solvent="water"
+	    volume="5 mL"
+	    washes="2"
+	  />
+    <Dry
+      vessel="filter_2"
+      time="10 hrs"
+    />
+  </Procedure>
+
+</Synthesis>
