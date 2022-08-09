@@ -44,13 +44,14 @@ This class controls a Chemputer pump. It is instantiated with an IP address as s
 
 This class controls a Chemputer valve. It is instantiated with an IP address as string, and an optional name. The name is used for legible debug prints only. It establishes a TCP connection with the device, and then offers the user a range of methods covering all everyday needs. An exhaustive documentation of all provided methods should be compiled at some point, yet right now I don't really have the time, either.
 
-## Authors
+## Contributors
 
 * **Graham Keenan**
 * **Sebastian Steiner**
 * **Hessam Mehr**
 * **Matthew Craven**
 * **Alex Hammer**
+* **Sebastian Manzano**
 
 ## Acknowledgments
 
