@@ -5,8 +5,8 @@ setup(
     version="2.0.9",
     description="Chempiler",
     url="https://gitlab.com/croningroup/chemputer/chempiler",
-    author="Chempiler contributors",
-    license="MIT",
+    author="Cronin Group",
+    license="Dual License",
     packages=find_packages(),
     install_requires=[
         "pyserial>=3.3",
