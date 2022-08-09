@@ -3,7 +3,7 @@
     :platform: Unix, Windows
     :synopsis: Core driver for Commnaduino device Manager
 
-.. moduleauthor:: Graham Keenan (Cronin Lab 2019)
+.. moduleauthor:: Cronin Group
 
 """
 
