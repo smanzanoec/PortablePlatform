@@ -7,8 +7,6 @@
 .. module:: Chemputer_Device_API
    :platform: Unix, Windows
    :synopsis: Control Chemputer pumps and valves.
-.. moduleauthor:: Graham Keenan <Graham.Keenan@glasgow.ac.uk>
-.. moduleauthor:: Sebastian Steiner <s.steiner.1@research.gla.ac.uk>
 
 (c) 2018 The Cronin Group, University of Glasgow. This work is licensed under BSD 3-clause.
 
