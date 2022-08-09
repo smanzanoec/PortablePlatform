@@ -3,8 +3,7 @@
     :platform: Unix, WIndows
     :synopsis: General exceptions for the CommanduinoLabware
 
-.. moduleauthor:: Graham Keenan (Cronin Lab 2020)
-
+.. moduleauthor:: Cronin Group
 """
 from commanduino.exceptions import CMError
 
