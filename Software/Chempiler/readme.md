@@ -4,7 +4,7 @@ This repo contains the Chempiler library, which is the base layer for operating
 the Chemputer platform. It maps platform graphs to device drivers, and provides
 a platform controller for ChemputerXDL to execute steps with.
 
-### Authors
+### Contributors
 
 - Graham Keenan - Graham.Keenan@glasgow.ac.uk
 - Sebastian Steiner - s.steiner.1@research.gla.ac.uk
