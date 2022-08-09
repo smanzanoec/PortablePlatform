@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.abspath('..'))
 # -- Project information -----------------------------------------------------
 
 project = 'xdl'
-copyright = '2019, Cronin Group, University of Glasgow'
+copyright = '2019, Cronin Group, University of Glasgow'  # noqa: A001 VNE003
 author = 'Cronin Group'
 
 # The short X.Y version
@@ -133,7 +133,7 @@ latex_elements = {
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
     (master_doc, 'xdl.tex', 'xdl Documentation',
-     'Matthew Craven', 'manual'),
+     'Cronin Group', 'manual'),
 ]
 
 
