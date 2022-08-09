@@ -5,7 +5,6 @@ setup(
     name="commanduinolabware",
     version="0.1.0",
     description="General commanduino device for Arduino control",
-    author="Graham Keenan / Cronin Lab",
-    author_email="graham.keenan@glasgow.ac.uk",
+    author="Cronin Group",
     packages=find_packages()
 )
