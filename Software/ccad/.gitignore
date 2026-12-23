@@ -1,0 +1,24 @@
+*.sw*
+activity.log
+__pycache__/
+.cache
+debug/
+output_tests_reactor.log
+output_tests_*
+*.stl
+*.scad
+".DS_Store
+renders/*.png
+.pytest_cache/
+.mypy_cache/
+_vimrc_local.vim
+venv/
+*.log
+tests/*.log
+*.egg-info
+.DS_Store
+# Allow
+!tests/test_renders/*.stl
+!tests/test_renders/*.scad
+build/
+dist/

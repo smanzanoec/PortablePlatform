@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ccad"
+version = "2.0"
+description = "Python library to render Reactionware cartridges"
+readme = "README.md"
+requires-python = ">=3.6"
+authors = [{ name = "Cronin Group", email = "croningp.pypi@gmail.com" }]
+dependencies = [
+    "numpy",
+    "scipy",
+    "solidpython",
+]
+
+[tool.setuptools.packages.find]
+include = ["ccad*"]
+
+[tool.setuptools.package-data]
+ccad = ["bin/**", "*.ccad"]

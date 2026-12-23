@@ -858,7 +858,7 @@ class FloatingFilterReactorCAD(FilterLikeReactor):
             height >= min_h2 and height <= max_h2
         ):
 
-            mes = f"Input's h {height} must be between {min_h1} and {max_h1} or "
+            mes = "Input's h must be between {min_h1} and {max_h1} or "
             mes += f"between {max_h1} and {max_h2}"
 
             raise ConstraintError(mes)
@@ -1030,8 +1030,6 @@ class FloatingFilterReactorCAD(FilterLikeReactor):
         elif real_h > max_h:
             real_h = max_h
 
-        real_h = 8 
-        
         self._addInput(name, real_h, diameter_nbr, simple_angle, external, "bottom")
 
     def addInputPercentageTop(
