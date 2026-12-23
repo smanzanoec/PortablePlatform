@@ -1,5 +1,5 @@
 # PortablePlatform
-Software used to run te portable platform (BaristaBot) using reactionware cartridges for the multi-step synthesis of organic molecules, oligopeptides and oligonucleotides (Software accompanying the publication "An autonomous portable platform for universal chemical synthesis" in Nature Chemistry.
+Software used to run te portable platform (BaristaBot) using reactionware cartridges for the multi-step synthesis of organic molecules, oligopeptides and oligonucleotides (Software accompanying the publication "An autonomous portable platform for universal chemical synthesis" in Nature Chemistry: https://www.nature.com/articles/s41557-022-01016-w).
 
 Disclaimer: All libraries included here are sufficient to reproduce the results of this paper but lag behind the official versions that will be released in the near future.
 
