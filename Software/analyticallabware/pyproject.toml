@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=64", "setuptools_scm>=8", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "AnalyticalLabware"
+dynamic = ["version"]
+description = "Analytical instruments for the Chemputer"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib",
+    "numpy",
+    "scipy",
+]
+
+[project.optional-dependencies]
+advion = ["pythonnet"]
+all = ["nmrglue", "pythonnet", "seabreeze"]
+chemputer = ["SerialLabware", "ChemputerAPI", "commanduinolabware"]
+oceanoptics = ["seabreeze"]
+spinsolve = ["nmrglue"]
+testing = ["coverage", "memory-profiler", "pytest"]
+
+[tool.uv.sources]
+SerialLabware = { path = "../SerialLabware" }
+ChemputerAPI = { path = "../chemputerapi" }
+commanduinolabware = { path = "../commanduinolabware" }
+
+[tool.setuptools.packages.find]
+include = ["AnalyticalLabware*"]
+
+[tool.black]
+target-version = [
+    "py38",
+    "py39",
+    "py310",
+    "py311",
+]
+
+[tool.isort]
+profile = "black"
+
+[tool.setuptools_scm]
+fallback_version = "2.2.1"

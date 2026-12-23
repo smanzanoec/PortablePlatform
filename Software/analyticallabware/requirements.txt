@@ -1,0 +1,5 @@
+black
+ChemputerAPI @ git+ssh://git@gitlab.com:croningroup/chemputer/chemputerapi.git
+flake8
+pre-commit
+SerialLabware @ git+ssh://git@gitlab.com:croningroup/chemputer/seriallabware.git
