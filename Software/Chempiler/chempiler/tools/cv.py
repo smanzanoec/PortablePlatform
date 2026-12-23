@@ -1,12 +1,14 @@
 """Computer vision for Chemputer"""
 
-import cv2
-import time
 import os
+import time
+from typing import Callable
+
+import cv2
 import imutils
-from skimage.metrics import structural_similarity
 import numpy as np
-from typing import Callable, Tuple
+from skimage.metrics import structural_similarity
+
 
 class SyringeBreakageDetector:
     """
@@ -31,11 +33,11 @@ class SyringeBreakageDetector:
         "mil": cv2.legacy.TrackerMIL_create,
         "tld": cv2.legacy.TrackerTLD_create,
         "medianflow": cv2.legacy.TrackerMedianFlow_create,
-        "mosse": cv2.legacy.TrackerMOSSE_create
+        "mosse": cv2.legacy.TrackerMOSSE_create,
     }
 
     #: Type of tracker to use for tracking regions of interest.
-    tracker_type: str = 'csrt'
+    tracker_type: str = "csrt"
 
     #: Look for syringe breakages every x number of frames.
     process_frame_interval: int = 30
@@ -45,7 +47,7 @@ class SyringeBreakageDetector:
         template_folder: str,
         log_folder: str,
         on_syringe_breakage: Callable = None,
-        tracker_type: str = 'csrt',
+        tracker_type: str = "csrt",
         camera_id: str = None,
     ) -> None:
         self.template_folder = template_folder
@@ -68,9 +70,10 @@ class SyringeBreakageDetector:
 
         # Load all template file paths
         self.template_file_paths = [
-            self.template_folder + f for f in os.listdir(self.template_folder)
-            if (self.template_folder + f).endswith(".PNG")]
-
+            self.template_folder + f
+            for f in os.listdir(self.template_folder)
+            if (self.template_folder + f).endswith(".PNG")
+        ]
         #: Previous frame for comparing difference between current and previous
         #: frames.
         self.prev_frame = None
@@ -97,10 +100,10 @@ class SyringeBreakageDetector:
         for template_file_path in self.template_file_paths:
             # Read image converting to grayscale (mode 0)
             template = cv2.imread(filename=template_file_path, flags=0)
+            template = cv2.rotate(template, cv2.ROTATE_90_CLOCKWISE)
             # Edge detection. After this template is masked image with
             # edges.
-            template = cv2.Canny(image=template, threshold1=100,
-                                 threshold2=200)
+            template = cv2.Canny(image=template, threshold1=100, threshold2=200)
 
             template_data.append(template)
 
@@ -109,30 +112,32 @@ class SyringeBreakageDetector:
             template_height, template_width = template.shape[:2]
             found = None
             # Loop over the scales of the image (zooming in / out)
-            for scale in np.linspace(0.2, 1.0, 20)[::-1]:
+            for scale in np.linspace(-2.0, 3.0, 50)[::-1]:
                 # Resize the image according to the scale, and keep track
                 # of the ratio of the resizing
-                resized_frame = imutils.resize(
-                    frame, width=int(frame.shape[1] * scale))
+                resized_frame = imutils.resize(frame, width=int(frame.shape[1] * scale))
                 # Get ratio of original frame to resized frame.
                 resize_ratio = frame.shape[1] / float(resized_frame.shape[1])
                 # If the resized image is smaller than the template, then
                 # break from the loop. Template is bigger than frame so no
                 # point scaling further.
-                if (resized_frame.shape[0] < template_height
-                        or resized_frame.shape[1] < template_width):
+                if (
+                    resized_frame.shape[0] < template_height
+                    or resized_frame.shape[1] < template_width
+                ):
                     break
 
                 # Detect edges in the resized, grayscale frame image and
                 # apply template matching to find the template in the
                 # image.
                 resized_frame_with_edges_detected = cv2.Canny(
-                    image=resized_frame, threshold1=100, threshold2=200)
+                    image=resized_frame, threshold1=100, threshold2=200
+                )
 
                 # Match resized frame with template
                 result = cv2.matchTemplate(
-                    resized_frame_with_edges_detected, template,
-                    cv2.TM_CCOEFF)
+                    resized_frame_with_edges_detected, template, cv2.TM_CCOEFF
+                )
 
                 # Get score of match and x, y coordinates of top left of
                 # match box.
@@ -151,33 +156,33 @@ class SyringeBreakageDetector:
             # Get bounding box top left coordinates
             bb_top_left_x, bb_top_left_y = (
                 int(match_top_left[0] * resize_ratio),
-                int(match_top_left[1] * resize_ratio)
+                int(match_top_left[1] * resize_ratio),
             )
             # Get bounding box bottom right coordinates
             bb_bottom_right_x, bb_bottom_right_y = (
                 int((match_top_left[0] + template_width) * resize_ratio),
-                int((match_top_left[1] + template_height) * resize_ratio)
+                int((match_top_left[1] + template_height) * resize_ratio),
             )
             # Append bounding box
-            self.boxes.append((
-                bb_top_left_x,
-                bb_top_left_y,
-                bb_bottom_right_x - bb_top_left_x,
-                bb_bottom_right_y - bb_top_left_y
-            ))
+            self.boxes.append(
+                (
+                    bb_top_left_x,
+                    bb_top_left_y,
+                    bb_bottom_right_x - bb_top_left_x,
+                    bb_bottom_right_y - bb_top_left_y,
+                )
+            )
         return self.boxes
 
         # Initialize a dictionary that maps strings to their corresponding
+
     def initialize_boxes(self, frame: np.ndarray):
         """Takes a current frame and find the bounding boxes
 
         Args:
             frame (numpy array): current frame from the video stream
         """
-        # Select the bounding box of the object we want to track (make
-        # sure you press ENTER or SPACE after selecting the ROI)
-        # box = cv2.selectROI("Frame", frame, fromCenter=False,
-        #     showCrosshair=True)
+        # Select the bounding box of the object using templates
         self.find_bounding_boxes(frame)
 
         # Create a new object tracker for the bounding box and add trackers
@@ -221,6 +226,17 @@ class SyringeBreakageDetector:
             font = cv2.FONT_HERSHEY_SIMPLEX
             text = "Critical Alert: Illumination adjustment needed"
 
+            # record illumination changes in a text file if any
+            root = os.path.abspath(os.path.dirname(__file__))
+            with open(
+                os.path.join(root, "illumincation_changes.txt"), "a"
+            ) as illumination_writer:
+                illumination_writer.write(
+                    "illumincation change at "
+                    + str(time.asctime(time.localtime(time.time())))
+                    + "\n"
+                )
+
             # get boundary of this text
             textsize = cv2.getTextSize(text, font, 1, 2)[0]
 
@@ -229,13 +245,9 @@ class SyringeBreakageDetector:
             textY = int((original_frame.shape[0] + textsize[1]) / 2)
 
             # add text centered on image
-            cv2.putText(original_frame, text, (textX - 280, textY), font, 2,
-                        (0, 0, 255), 2)
-            cv2.namedWindow("Frame", cv2.WINDOW_NORMAL)
-            cv2.imshow("Frame", original_frame)
-            cv2.waitKey(1)
-
-            self.frameCount = -100
+            cv2.putText(
+                original_frame, text, (textX - 280, textY), font, 2, (0, 0, 255), 2
+            )
             return
 
         # Convert frame to grayscale
@@ -246,10 +258,11 @@ class SyringeBreakageDetector:
 
             # Get name of template file associated with current bounding box
             template_file_name = os.path.splitext(
-                os.path.basename(self.template_file_paths[i]))
+                os.path.basename(self.template_file_paths[i])
+            )
 
             # Unpack position and dimensions of box
-            x, y, w, h = [int(v) for v in box]
+            x, y, w, h = (int(v) for v in box)
 
             # Define region of interest
             roi = [x, y, w, h]
@@ -257,20 +270,22 @@ class SyringeBreakageDetector:
             # Draw bounding box on video.
             cv2.rectangle(
                 img=original_frame,
-                pt1=(x, y),
+                pt1=(x, y - 70),
                 pt2=(x + w, y + h),
                 color=(0, 255, 0),
-                thickness=2)
+                thickness=2,
+            )
             # Display which template file is being matched next to the
             # bounding box.
             cv2.putText(
                 img=original_frame,
                 text=template_file_name[0],
-                org=(x, y - 10),
+                org=(x, y - 90),
                 fontFace=cv2.FONT_HERSHEY_SIMPLEX,
-                fontScale=0.9,
-                color=(36, 255, 12),
-                thickness=2)
+                fontScale=0.6,
+                color=(255, 255, 255),
+                thickness=2,
+            )
 
             # After first frame has passed.
             if self.prev_frame is not None:
@@ -281,43 +296,61 @@ class SyringeBreakageDetector:
                     # Draw bounding box on video.
                     cv2.rectangle(
                         img=original_frame,
-                        pt1=(x, y),
+                        pt1=(x, y - 70),
                         pt2=(x + w, y + h),
                         color=(0, 0, 255),
-                        thickness=2)
+                        thickness=2,
+                    )
                     # Display the syringe with anomaly in red bounding
                     # box on video.
                     cv2.putText(
                         img=original_frame,
                         text=template_file_name[0],
-                        org=(x - 15, y),
+                        org=(x, y - 90),
                         fontFace=cv2.FONT_HERSHEY_SIMPLEX,
-                        fontScale=0.7,
-                        color=(0, 0, 255),
-                        thickness=2)
+                        fontScale=0.6,
+                        color=(255, 255, 255),
+                        thickness=2,
+                    )
                     # Saving the current frame when syringe breaks
                     cv2.imwrite(
-                        os.path.join(self.log_folder, 'halting_image.jpg'),
-                        frame
+                        os.path.join(self.log_folder, "halting_image.jpg"), frame
                     )
+
+                    # record syringe breakage in a text file if any
+                    root = os.path.abspath(os.path.dirname(__file__))
+                    with open(
+                        os.path.join(root, "Syringe_changes.txt"), "a"
+                    ) as CD_writer:
+                        CD_writer.write(
+                            "Pump breakage at "
+                            + str(time.asctime(time.localtime(time.time())))
+                            + "\n"
+                        )
+
                     # Prepare and display the alert message on the video
                     font = cv2.FONT_HERSHEY_SIMPLEX
-                    text = f'Critical Alert: {template_file_name[0]}\
- needs attention'
+                    text = (
+                        "Critical Alert: " + template_file_name[0] + "needs attention"
+                    )
 
                     # get boundary of this text
                     textsize = cv2.getTextSize(text, font, 1, 2)[0]
 
                     # get coords based on boundary
-                    textX = int((original_frame.shape[1] - textsize[0])
-                                / 2)
-                    textY = int((original_frame.shape[0] + textsize[1])
-                                / 2)
+                    textX = int((original_frame.shape[1] - textsize[0]) / 2)
+                    textY = int((original_frame.shape[0] + textsize[1]) / 2)
 
                     # add text centered on image
-                    cv2.putText(original_frame, text,
-                                (textX - 280, textY - 120), font, 2,
-                                (0, 0, 255), 2)
+                    cv2.putText(
+                        original_frame,
+                        text,
+                        (textX - 280, textY - 120),
+                        font,
+                        2,
+                        (0, 0, 255),
+                        2,
+                    )
 
                     self.events.append((time.time(), template_file_name))
 
@@ -326,19 +359,17 @@ class SyringeBreakageDetector:
                         self.on_syringe_breakage(template_file_name)
 
         self.prev_frame = frame
-# =============================================================================
-#         # Display the current frame
-#         cv2.namedWindow("Frame", cv2.WINDOW_NORMAL)
-#         cv2.imshow("Frame", original_frame)
-#         cv2.waitKey(1)
-# =============================================================================
+        # Display the current frame
+        cv2.namedWindow("Frame", cv2.WINDOW_NORMAL)
+        cv2.imshow("Frame", original_frame)
+        cv2.waitKey(1)
 
     def detect_change(
         self,
         prev_frame: np.ndarray,
         current_frame: np.ndarray,
-        roi: Tuple[float],
-        threshold: float = 0.95
+        roi: tuple[float],
+        threshold: float = 0.85,
     ) -> bool:
         """Takes previous and current frames and detect if there has been a
         change in the region of interest (roi). The change detected is valid
@@ -354,11 +385,14 @@ class SyringeBreakageDetector:
             bool: True or False.
         """
         x, y, w, h = roi
-        score, diff = structural_similarity(
-            prev_frame[y:y + h, x:x + w],
-            current_frame[y:y + h, x:x + w],
-            full=True,
-            multichannel=True
-        )
-        diff = (diff * 255).astype("uint8")
+        score = 0.95
+        if prev_frame.shape == current_frame.shape:
+            score, diff = structural_similarity(
+                prev_frame[y : y + h, x : x + w],
+                current_frame[y : y + h, x : x + w],
+                full=True,
+                multichannel=True,
+            )
+        if prev_frame.shape != current_frame.shape:
+            score = 0.95
         return score < threshold

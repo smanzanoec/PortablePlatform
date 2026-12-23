@@ -7,17 +7,21 @@ just wrapping the original class methods.
 """
 
 import logging
+import time
 from time import sleep
+
+from SerialLabware.controllers import AbstractHotplate, AbstractStirringController
 
 from chempiler.tools.constants import COOLING_THRESHOLD
 
 
-class StirrerExecutioner(object):
+class StirrerExecutioner:
     """
     Class to interface with Stirrer plates
 
     TODO: add try/except statements to catch calls to unsupported methods!
     """
+
     def __init__(self, graph, simulation):
         """
         Initialiser for the StirrerExecutioner class
@@ -28,7 +32,7 @@ class StirrerExecutioner(object):
         """
         self.graph = graph
         self.simulation = simulation
-        self.logger = logging.getLogger("chempiler")
+        self.logger = logging.getLogger("main_logger.stirrer_executioner_logger")
 
     def _get_stirrer_object(self, node_name):
         """
@@ -49,15 +53,16 @@ class StirrerExecutioner(object):
         if node_name in self.graph.nodes():
             for attached_node in self.graph.predecessors(node_name):
                 node_object = self.graph.obj(attached_node)
-                # use duck-typing to decide if `node_object` is a stirrer
-                if hasattr(node_object, "start_stirrer"):
+
+                # SL2 Compatible stirrer detection. Patch by Dario Cambie
+                if isinstance(node_object, AbstractStirringController):
                     return node_object
+
             raise KeyError(
-                "ERROR: node {0} has no recognised stirrer attached!".format(
-                    node_name))
+                f"ERROR: node {node_name} has no recognised stirrer attached!"
+            )
         else:
-            raise KeyError("ERROR: node {0} is not recognised!".format(
-                node_name))
+            raise KeyError(f"ERROR: node {node_name} is not recognised!")
 
     def _get_heater_object(self, node_name):
         """
@@ -77,15 +82,14 @@ class StirrerExecutioner(object):
         if node_name in self.graph.nodes():
             for attached_node in self.graph.predecessors(node_name):
                 node_object = self.graph.obj(attached_node)
-                # use duck-typing to decide if `node_object` is a heater
-                if hasattr(node_object, "start_heater"):
+                if isinstance(node_object, AbstractHotplate):
                     return node_object
+
             raise KeyError(
-                "ERROR: node {0} has no recognised heater attached!".format(
-                    node_name))
+                f"ERROR: node {node_name} has no recognised heater attached!"
+            )
         else:
-            raise KeyError(
-                "ERROR: node {0} is not recognised!".format(node_name))
+            raise KeyError(f"ERROR: node {node_name} is not recognised!")
 
     def stir(self, node_name):
         """
@@ -94,11 +98,14 @@ class StirrerExecutioner(object):
         Args:
             node_name (str): Name of the stirrer
         """
-        self.logger.info(
-            "Starting stirring for hotplate {0}...".format(node_name))
+        self.logger.info(f"Starting stirring for hotplate {node_name}...")
         stirrer_obj = self._get_stirrer_object(node_name)
-        stirrer_obj.start_stirrer()
+        self.graph.acquire(stirrer_obj.device_name)
+
+        stirrer_obj.start_stirring()
         self.logger.info("Done.")
+
+        self.graph.release(stirrer_obj.device_name)
 
     def heat(self, node_name):
         """
@@ -107,60 +114,142 @@ class StirrerExecutioner(object):
         Args:
             node_name (str): Name of the stirrer
         """
-        self.logger.info(
-            "Starting heating for hotplate {0}...".format(node_name))
-        heater_obj =self._get_heater_object(node_name)
-        heater_obj.start_heater()
+        self.logger.info(f"Starting heating for hotplate {node_name}...")
+        heater_obj = self._get_heater_object(node_name)
+        self.graph.acquire(heater_obj.device_name)
+
+        heater_obj.start_temperature_regulation()
         self.logger.info("Done.")
 
-    def wait_for_temp(self, node_name):
+        self.graph.release(heater_obj.device_name)
+
+    def wait_for_temp(
+        self,
+        node_name,
+        final_stage_timeout: int = 600,
+        relaxed_cooling_threshold: int = 5,
+    ):
         """
         Waits for the stirrer to reach its setpoint temperature (approaching
         from either way)
 
         Args:
             node_name (str): Name of the stirrer
+            relaxed_cooling_threshold (float): Acceptable if temp within this
+                range. Still try to get to target temp but give up after
+                final_stage_timeout has elapsed since reaching within this
+                threshold. Only applies when going to RT.
+            final_stage_timeout (float): Time to wait after
+                relaxed_cooling_threshold has been reached before giving up and
+                continuing. Only applies when going to RT.
         """
+        heater_obj = self._get_heater_object(node_name)
+        sensor_name, sensor_code = self.graph.get_temp_sensor(heater_obj.name)
+
         if self.simulation:
-            self.logger.info("Waiting for temperature... Done.")
+            self.logger.info(
+                "Waiting for temperature using" f"{sensor_name} sensor... Done."
+            )
         else:
-            heater_obj =self._get_heater_object(node_name)
+            near_target_start_t = 0
+            self.graph.acquire(heater_obj.device_name)
+
             while True:
                 try:
-                    setpointfloat = float(heater_obj.temperature_sp[0])
-                    start_temp = float(heater_obj.temperature_pv[0])
+                    setpointfloat = heater_obj.get_temperature_setpoint()
+                    start_temp = heater_obj.get_temperature(sensor_code)
                     break
                 except Exception:
-                    continue
+                    self.logger.warning(
+                        f"Failed to get temperature or setpoint for {node_name}. Retrying..."
+                    )
+                    time.sleep(1)
             self.logger.info(
-                "Heater {0} waiting to reach {1}°C...".format(
-                    node_name, setpointfloat))
+                f"Heater {node_name} waiting to reach {setpointfloat} °C"
+                f"using {sensor_name} sensor..."
+            )
             if start_temp < setpointfloat:  # approach from below
                 while True:
                     try:
-                        current_temp = float(heater_obj.temperature_pv[0])
+                        current_temp = heater_obj.get_temperature(sensor_code)
+                        # Check if target temp reached.
                         if current_temp > (setpointfloat - COOLING_THRESHOLD):
                             break
+
+                        # If setpoint is RT
+                        if 18 <= setpointfloat <= 25:
+
+                            # If acceptable value near target temp reached.
+                            if current_temp > (
+                                setpointfloat - relaxed_cooling_threshold
+                            ):
+
+                                # If this is the first time the near point has
+                                # been reached start clock.
+                                if not near_target_start_t:
+                                    near_target_temp_start_t = time.time()
+
+                                # If near temp has been reached for greater than
+                                # timeout value, break.
+                                elif (
+                                    time.time() - near_target_temp_start_t
+                                    > final_stage_timeout
+                                ):
+                                    break
+
                         else:
                             self.logger.info(
-                                "Still heating... Current temperature: {0}°C".format(
-                                    current_temp))
+                                "Still heating..."
+                                f"Current temperature: {current_temp} °C"
+                                f" using {sensor_name} sensor"
+                            )
                             sleep(5)
                     except Exception:
-                        continue
+                        self.logger.warning(
+                            f"Failed to get temperature for {node_name}. Retrying..."
+                        )
+                        time.sleep(1)
             elif start_temp > setpointfloat:  # approach from above
                 while True:
                     try:
-                        current_temp = float(heater_obj.temperature_pv[0])
+                        current_temp = heater_obj.get_temperature(sensor_code)
                         if current_temp < (setpointfloat + COOLING_THRESHOLD):
                             break
+
+                        # If setpoint is RT.
+                        if 18 <= setpointfloat <= 25:
+
+                            # If acceptable value near target temp reached.
+                            if current_temp < (
+                                setpointfloat + relaxed_cooling_threshold
+                            ):
+
+                                # If this is the first time the near point has
+                                # been reached start clock.
+                                if not near_target_start_t:
+                                    near_target_start_t = time.time()
+
+                                # If near temp has been reached for greater than
+                                # timeout value, break.
+                                elif (
+                                    time.time() - near_target_start_t
+                                    > final_stage_timeout
+                                ):
+                                    break
+
                         else:
                             self.logger.info(
-                                "Still cooling... Current temperature: {0}°C".format(
-                                    current_temp))
+                                "Still cooling... Current temperature: "
+                                f"{current_temp} °C using {sensor_name} sensor"
+                            )
                             sleep(5)
                     except Exception:
-                        continue
+                        self.logger.warning(
+                            f"Failed to get temperature for {node_name}. Retrying..."
+                        )
+                        time.sleep(1)
+
+            self.graph.release(heater_obj.device_name)
 
     def stop_stir(self, node_name):
         """
@@ -169,11 +258,14 @@ class StirrerExecutioner(object):
         Args:
             node_name (str): Name of the stirrer
         """
-        self.logger.info(
-            "Stopping stirring for hotplate {0}...".format(node_name))
-        stirrer_obj =self._get_stirrer_object(node_name)
-        stirrer_obj.stop_stirrer()
+        self.logger.info(f"Stopping stirring for hotplate {node_name}...")
+        stirrer_obj = self._get_stirrer_object(node_name)
+        self.graph.acquire(stirrer_obj.device_name)
+
+        stirrer_obj.stop_stirring()
         self.logger.info("Done.")
+
+        self.graph.release(stirrer_obj.device_name)
 
     def stop_heat(self, node_name):
         """
@@ -182,11 +274,14 @@ class StirrerExecutioner(object):
         Args:
             node_name (str): Name of the stirrer
         """
-        self.logger.info(
-            "Stopping heating for hotplate {0}...".format(node_name))
-        heater_obj =self._get_heater_object(node_name)
-        heater_obj.stop_heater()
+        self.logger.info(f"Stopping heating for hotplate {node_name}...")
+        heater_obj = self._get_heater_object(node_name)
+        self.graph.acquire(heater_obj.device_name)
+
+        heater_obj.stop_temperature_regulation()
         self.logger.info("Done.")
+
+        self.graph.release(heater_obj.device_name)
 
     def set_temp(self, node_name, temp):
         """
@@ -196,12 +291,18 @@ class StirrerExecutioner(object):
             node_name (str): Name of the stirrer
             temp (float): Temperature to set
         """
+        heater_obj = self._get_heater_object(node_name)
+        sensor_name, sensor_code = self.graph.get_temp_sensor(heater_obj.device_name)
         self.logger.info(
-            "Setting temperature for hotplate {0} to {1}°C...".format(
-                node_name, temp))
-        heater_obj =self._get_heater_object(node_name)
-        heater_obj.temperature_sp = temp
+            f"Setting temperature for hotplate {node_name} to {temp} °C"
+            f"using {sensor_name} probe..."
+        )
+        self.graph.acquire(heater_obj.device_name)
+
+        heater_obj.set_temperature(temp, sensor_code)
         self.logger.info("Done.")
+
+        self.graph.release(heater_obj.device_name)
 
     def set_stir_rate(self, node_name, stir_rate):
         """
@@ -212,23 +313,14 @@ class StirrerExecutioner(object):
             stir_rate (int): Stirring rate to set
         """
         self.logger.info(
-            "Setting stir rate for hotplate {0} to {1} RPM...".format(
-                node_name, stir_rate))
-        stirrer_obj =self._get_stirrer_object(node_name)
-        stirrer_obj.stir_rate_sp = stir_rate
+            "Setting stir rate for hotplate {} to {} RPM...".format(
+                node_name, stir_rate
+            )
+        )
+        stirrer_obj = self._get_stirrer_object(node_name)
+        self.graph.acquire(stirrer_obj.device_name)
+
+        stirrer_obj.set_speed(stir_rate)
         self.logger.info("Done.")
 
-    def get_temperature(self, node_name):
-        """
-        Gets the current temperature of the stirrer
-
-        Args:
-            node_name (str): Name of the stirrer
-        """
-        heater_obj =self._get_stirrer_object(node_name)
-        current_temp = float(heater_obj.temperature_pv[0])
-        self.logger.info(
-            f"The temperature of {node_name} is {current_temp}...")
-        return current_temp
-        
-        
+        self.graph.release(stirrer_obj.device_name)

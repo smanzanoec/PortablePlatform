@@ -1,0 +1,411 @@
+{
+  "nodes": [
+    {
+      "type": "valve",
+      "x": 240,
+      "y": 120,
+      "internalId": 16,
+      "label": "valve_main",
+      "id": "valve_main",
+      "class": "ChemputerValve",
+      "name": "valve_main",
+      "address": "192.168.1.20",
+      "current_volume": 0
+    },
+    {
+      "type": "pump",
+      "x": 240,
+      "y": 0,
+      "internalId": 17,
+      "label": "pump_main",
+      "id": "pump_main",
+      "class": "ChemputerPump",
+      "name": "pump_main",
+      "address": "192.168.1.10",
+      "max_volume": 10,
+      "current_volume": 0
+    },
+    {
+      "type": "waste",
+      "x": 400,
+      "y": -80,
+      "internalId": 18,
+      "label": "waste_main",
+      "id": "waste_main",
+      "class": "ChemputerWaste",
+      "name": "waste_main",
+      "current_volume": 0,
+      "max_volume": 2000,
+      "necks": 1,
+      "can_filter": false
+    },
+    {
+      "type": "valve",
+      "x": 520,
+      "y": 120,
+      "internalId": 19,
+      "label": "valve_extruder_1",
+      "id": "valve_extruder_1",
+      "class": "ChemputerValve",
+      "name": "valve_extruder_1",
+      "address": "192.168.1.21",
+      "current_volume": 0
+    },
+    {
+      "type": "pump",
+      "x": 520,
+      "y": 0,
+      "internalId": 25,
+      "label": "pump_extruder_1",
+      "id": "pump_extruder_1",
+      "class": "ChemputerPump",
+      "name": "pump_extruder_1",
+      "address": "192.168.1.11",
+      "max_volume": 5,
+      "current_volume": 0
+    },
+    {
+      "type": "waste",
+      "x": 680,
+      "y": -80,
+      "internalId": 28,
+      "label": "waste_extruder_1",
+      "id": "waste_extruder_1",
+      "class": "ChemputerWaste",
+      "name": "waste_extruder_1",
+      "current_volume": 0,
+      "max_volume": 2000,
+      "necks": 1,
+      "can_filter": false
+    },
+    {
+      "id": "valve_extruder_2",
+      "type": "valve",
+      "x": 760,
+      "y": 120,
+      "internalId": 26,
+      "label": "valve_extruder_2",
+      "class": "ChemputerValve",
+      "name": "valve_extruder_2",
+      "address": "192.168.1.22",
+      "current_volume": 0
+    },
+    {
+      "id": "pump_extruder_2",
+      "type": "pump",
+      "x": 760,
+      "y": 0,
+      "internalId": 30,
+      "label": "pump_extruder_2",
+      "class": "ChemputerPump",
+      "name": "pump_extruder_2",
+      "address": "192.168.1.12",
+      "max_volume": 5,
+      "current_volume": 0
+    },
+    {
+      "id": "waste_extruder_2",
+      "type": "waste",
+      "x": 920,
+      "y": -80,
+      "internalId": 45,
+      "label": "waste_extruder_2",
+      "class": "ChemputerWaste",
+      "name": "waste_extruder_2",
+      "current_volume": 0,
+      "max_volume": 2000,
+      "necks": 1,
+      "can_filter": false
+    },
+    {
+      "id": "membrane_1",
+      "type": "custom",
+      "x": 640,
+      "y": 240,
+      "internalId": 0,
+      "label": "membrane_1",
+      "customProperties": {
+        "name": {
+          "name": "Name",
+          "id": "name",
+          "units": "",
+          "type": "str"
+        }
+      },
+      "class": "ChemputerCartridge",
+      "name": "membrane_1"
+    },
+    {
+      "id": "Lipid stock",
+      "type": "flask",
+      "x": 280,
+      "y": 240,
+      "internalId": 20,
+      "label": "Lipid stock",
+      "class": "ChemputerFlask",
+      "name": "Lipid stock",
+      "chemical": "lipid",
+      "current_volume": 100,
+      "max_volume": 100,
+      "can_filter": false
+    },
+    {
+      "id": "acetone_wash",
+      "type": "flask",
+      "x": 80,
+      "y": 120,
+      "internalId": 22,
+      "label": "acetone_wash",
+      "class": "ChemputerFlask",
+      "name": "acetone_wash",
+      "chemical": "acetone",
+      "current_volume": 100,
+      "max_volume": 100,
+      "can_filter": false
+    },
+    {
+      "id": "stock_x",
+      "type": "flask",
+      "x": 120,
+      "y": 240,
+      "internalId": 29,
+      "label": "stock_x",
+      "class": "ChemputerFlask",
+      "name": "stock_x",
+      "chemical": "stock_x",
+      "current_volume": 100,
+      "max_volume": 100,
+      "can_filter": false
+    },
+    {
+      "id": "Liposomes",
+      "type": "flask",
+      "x": 920,
+      "y": 120,
+      "internalId": 38,
+      "label": "Liposomes",
+      "class": "ChemputerFlask",
+      "name": "Liposomes",
+      "chemical": "Liposomes",
+      "current_volume": 100,
+      "max_volume": 100,
+      "can_filter": false
+    },
+    {
+      "id": "aqueous_wash",
+      "type": "flask",
+      "x": 120,
+      "y": 0,
+      "internalId": 47,
+      "label": "aqueous_wash",
+      "class": "ChemputerFlask",
+      "name": "aqueous_wash",
+      "chemical": "water",
+      "current_volume": 100,
+      "max_volume": 100,
+      "can_filter": false
+    }
+  ],
+  "links": [
+    {
+      "id": 34,
+      "sourceInternal": 16,
+      "targetInternal": 17,
+      "source": "valve_main",
+      "target": "pump_main",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 87,
+      "sourceInternal": 16,
+      "targetInternal": 19,
+      "source": "valve_main",
+      "target": "valve_extruder_1",
+      "port": "(1,2)"
+    },
+    {
+      "id": 96,
+      "sourceInternal": 16,
+      "targetInternal": 18,
+      "source": "valve_main",
+      "target": "waste_main",
+      "port": "(0,0)"
+    },
+    {
+      "id": 33,
+      "sourceInternal": 17,
+      "targetInternal": 16,
+      "source": "pump_main",
+      "target": "valve_main",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 36,
+      "sourceInternal": 19,
+      "targetInternal": 25,
+      "source": "valve_extruder_1",
+      "target": "pump_extruder_1",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 88,
+      "sourceInternal": 19,
+      "targetInternal": 16,
+      "source": "valve_extruder_1",
+      "target": "valve_main",
+      "port": "(2,1)"
+    },
+    {
+      "id": 97,
+      "sourceInternal": 19,
+      "targetInternal": 28,
+      "source": "valve_extruder_1",
+      "target": "waste_extruder_1",
+      "port": "(0,0)"
+    },
+    {
+      "id": 35,
+      "sourceInternal": 25,
+      "targetInternal": 19,
+      "source": "pump_extruder_1",
+      "target": "valve_extruder_1",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 31,
+      "sourceInternal": 30,
+      "targetInternal": 26,
+      "source": "pump_extruder_2",
+      "target": "valve_extruder_2",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 32,
+      "sourceInternal": 26,
+      "targetInternal": 30,
+      "source": "valve_extruder_2",
+      "target": "pump_extruder_2",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 46,
+      "sourceInternal": 26,
+      "targetInternal": 45,
+      "source": "valve_extruder_2",
+      "target": "waste_extruder_2",
+      "port": "(0,0)"
+    },
+    {
+      "id": 3,
+      "sourceInternal": 0,
+      "targetInternal": 19,
+      "source": "membrane_1",
+      "target": "valve_extruder_1",
+      "port": "(out,3)"
+    },
+    {
+      "id": 4,
+      "sourceInternal": 19,
+      "targetInternal": 0,
+      "source": "valve_extruder_1",
+      "target": "membrane_1",
+      "port": "(3,in)"
+    },
+    {
+      "id": 9,
+      "sourceInternal": 26,
+      "targetInternal": 0,
+      "source": "valve_extruder_2",
+      "target": "membrane_1",
+      "port": "(3,in)"
+    },
+    {
+      "id": 10,
+      "sourceInternal": 0,
+      "targetInternal": 26,
+      "source": "membrane_1",
+      "target": "valve_extruder_2",
+      "port": "(out,3)"
+    },
+    {
+      "id": 15,
+      "sourceInternal": 16,
+      "targetInternal": 20,
+      "source": "valve_main",
+      "target": "Lipid stock",
+      "port": "(5,0)"
+    },
+    {
+      "id": 23,
+      "sourceInternal": 20,
+      "targetInternal": 16,
+      "source": "Lipid stock",
+      "target": "valve_main",
+      "port": "(0,5)"
+    },
+    {
+      "id": 24,
+      "sourceInternal": 16,
+      "targetInternal": 22,
+      "source": "valve_main",
+      "target": "acetone_wash",
+      "port": "(3,0)"
+    },
+    {
+      "id": 27,
+      "sourceInternal": 22,
+      "targetInternal": 16,
+      "source": "acetone_wash",
+      "target": "valve_main",
+      "port": "(0,3)"
+    },
+    {
+      "id": 39,
+      "sourceInternal": 26,
+      "targetInternal": 38,
+      "source": "valve_extruder_2",
+      "target": "Liposomes",
+      "port": "(1,0)"
+    },
+    {
+      "id": 40,
+      "sourceInternal": 29,
+      "targetInternal": 16,
+      "source": "stock_x",
+      "target": "valve_main",
+      "port": "(0,4)"
+    },
+    {
+      "id": 48,
+      "sourceInternal": 47,
+      "targetInternal": 16,
+      "source": "aqueous_wash",
+      "target": "valve_main",
+      "port": "(0,2)"
+    },
+    {
+      "id": 49,
+      "sourceInternal": 16,
+      "targetInternal": 47,
+      "source": "valve_main",
+      "target": "aqueous_wash",
+      "port": "(2,0)"
+    },
+    {
+      "id": 50,
+      "sourceInternal": 19,
+      "targetInternal": 26,
+      "source": "valve_extruder_1",
+      "target": "valve_extruder_2",
+      "port": "(1,2)"
+    },
+    {
+      "id": 51,
+      "sourceInternal": 26,
+      "targetInternal": 19,
+      "source": "valve_extruder_2",
+      "target": "valve_extruder_1",
+      "port": "(2,1)"
+    }
+  ]
+}

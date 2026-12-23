@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=64", "setuptools_scm>=8"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chempiler"
+dynamic = ["version"]
+description = "Chempiler"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [
+    { name = "The Cronin Group" },
+]
+classifiers = [
+    "License :: OSI Approved :: GNU Affero General Public License v3",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+dependencies = [
+    "imutils",
+    "networkx<3.4",
+    "numpy<2.0.0",
+    "opencv-contrib-python-headless~=4.11",
+    "platformdirs~=4.3",
+    "pyserial",
+    "python-socketio",
+    "scikit-image",
+]
+
+[project.optional-dependencies]
+testing = [
+    "coverage",
+    "pytest",
+    "pytest-mock",
+]
+
+[project.urls]
+Source = "https://gitlab.com/croningroup/chemputer/personal/SMZ/chempiler"
+
+[tool.black]
+target-version = [
+    "py312",
+]
+
+[tool.isort]
+profile = "black"
+
+[tool.setuptools_scm]
+fallback_version = "2.1.0"
+
+[tool.setuptools.packages.find]
+include = ["chempiler*"]

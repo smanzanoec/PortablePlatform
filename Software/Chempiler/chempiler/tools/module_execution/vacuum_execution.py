@@ -9,6 +9,8 @@ Chemputer rig, essentially wrapping the original class methods. It also has a
 import logging
 from time import sleep
 
+from SerialLabware.controllers import AbstractPressureController
+
 from chempiler.tools.constants import ATMOSPHERIC_PRESSURE
 
 
@@ -16,6 +18,7 @@ class VacuumExecutioner:
     """
     Class to interface with the CVC3000 vacuum pump
     """
+
     def __init__(self, graph, simulation):
         """
         Initialiser for the VacuumExecutioner class.
@@ -47,29 +50,15 @@ class VacuumExecutioner:
         if node_name in self.graph.nodes():
             for attached_node in self.graph.predecessors(node_name):
                 node_object = self.graph.obj(attached_node)
-                # use duck-typing to decide if `node_object` is a vacuum pump
-                if hasattr(node_object, "vacuum_sp"):
+                if isinstance(node_object, AbstractPressureController):
                     return node_object
             raise KeyError(
-                "ERROR: node {0} has no recognised vacuum attached!".format(
-                    node_name))
+                f"ERROR: node {node_name} has no recognised vacuum attached!"
+            )
         else:
-            raise KeyError(
-                "ERROR: node {0} is not recognised!".format(node_name))
+            raise KeyError(f"ERROR: node {node_name} is not recognised!")
 
-    def initialise(self, node_name):
-        """
-        Sets up the vacuum pump, getting it ready for operation
-
-        Args:
-            node_name (str): The name of the vacuum pump
-        """
-        self.logger.info("Initialising vacuum pump {0}...".format(node_name))
-        vacuum_obj = self._get_vacuum_object(node_name)
-        vacuum_obj.initialise()
-        self.logger.info("Done.")
-
-    def get_vacuum_set_point(self, node_name):
+    def get_vacuum_set_point(self, node_name, lock=True):
         """
         Reads the set point (target) for the vacuum pump in Vac control
 
@@ -77,10 +66,19 @@ class VacuumExecutioner:
             node_name (str): The name of the vacuum pump
         """
         vacuum_obj = self._get_vacuum_object(node_name)
-        self.logger.info("Vacuum setpoint for vacuum pump {0} is {1}...".format(
-            node_name, vacuum_obj.vacuum_sp))
+        if lock:
+            self.graph.acquire(vacuum_obj.device_name)
 
-    def set_vacuum_set_point(self, node_name, vac):
+        self.logger.info(
+            "Vacuum setpoint for vacuum pump {} is {}...".format(
+                node_name, vacuum_obj.get_pressure_setpoint()
+            )
+        )
+
+        if lock:
+            self.graph.release(vacuum_obj.device_name)
+
+    def set_vacuum_set_point(self, node_name, vac, lock=True):
         """
         Sets the vacuum set point
 
@@ -88,57 +86,76 @@ class VacuumExecutioner:
             node_name (str): The name of the vacuum pump
             vac (int): Set point to set
         """
-        self.logger.info(
-            "Setting vacuum for vacuum pump  {0} to {1}mbar...".format(
-                node_name, vac))
+        self.logger.info(f"Setting vacuum for vacuum pump  {node_name} to {vac}mbar...")
         vacuum_obj = self._get_vacuum_object(node_name)
-        vacuum_obj.vacuum_sp = vac
+        if lock:
+            self.graph.acquire(vacuum_obj.device_name)
+
+        vacuum_obj.set_pressure(vac)
         self.logger.info("Done.")
 
-    def start_vacuum(self, node_name):
+        if lock:
+            self.graph.release(vacuum_obj.device_name)
+
+    def start_vacuum(self, node_name, lock=True):
         """
         Starts the vacuum pump
 
         Args:
             node_name (str): The name of the vacuum pump
         """
-        self.logger.info("Starting vacuum pump {0}...".format(node_name))
+        self.logger.info(f"Starting vacuum pump {node_name}...")
         vacuum_obj = self._get_vacuum_object(node_name)
+        if lock:
+            self.graph.acquire(vacuum_obj.device_name)
+
         vacuum_obj.start()
         self.logger.info("Done.")
 
-    def stop_vacuum(self, node_name):
+        if lock:
+            self.graph.release(vacuum_obj.device_name)
+
+    def stop_vacuum(self, node_name, lock=True):
         """
         Stops the vacuum pump
 
         Args:
             node_name (str): The name of the vacuum pump
         """
-        self.logger.info("Stopping vacuum pump {0}...".format(node_name))
+        self.logger.info(f"Stopping vacuum pump {node_name}...")
         vacuum_obj = self._get_vacuum_object(node_name)
+        if lock:
+            self.graph.acquire(vacuum_obj.device_name)
+
         vacuum_obj.stop()
         self.logger.info("Done.")
 
-    def vent_vacuum(self, node_name):
+        if lock:
+            self.graph.release(vacuum_obj.device_name)
+
+    def vent_vacuum(self, node_name, lock=True):
         """
         Vents all the way to atmospheric pressure.
 
         Args:
             node_name (str): The name of the vacuum pump
         """
-        self.logger.info("Venting vacuum pump {0}...".format(node_name))
+        self.logger.info(f"Venting vacuum pump {node_name}...")
         if self.simulation:
             self.logger.info("Pffffffffsssssshhhhhhhhhh...")
         else:
             vacuum_obj = self._get_vacuum_object(node_name)
-            vacuum_obj.vent()
+            if lock:
+                self.graph.acquire(vacuum_obj.device_name)
+
+            vacuum_obj.vent_on()
             # wait for the venting to complete
             while True:
-                pressure = vacuum_obj.vacuum_pv()
-                self.logger.debug("Current pressure is {0} {1}.".format(
-                    pressure[0], pressure[1]))
-                if float(pressure[0]) > ATMOSPHERIC_PRESSURE:
-                    vacuum_obj.vent(0)
+                pressure = vacuum_obj.get_pressure()
+                pressure_unit = vacuum_obj.unit
+                self.logger.debug(f"Current pressure is {pressure} {pressure_unit}.")
+                if float(pressure) > ATMOSPHERIC_PRESSURE:
+                    vacuum_obj.vent_off()
                     self.logger.info("Venting finished.")
                     break
                 else:
@@ -146,7 +163,10 @@ class VacuumExecutioner:
                     sleep(5)
             self.logger.info("Done.")
 
-    def get_status(self, node_name):
+            if lock:
+                self.graph.release(vacuum_obj.device_name)
+
+    def get_status(self, node_name, lock=True):
         """
         Gets the status of the vacuum pump
 
@@ -154,9 +174,15 @@ class VacuumExecutioner:
             node_name (str): The name of the vacuum pump
         """
         vacuum_obj = self._get_vacuum_object(node_name)
-        self.logger.info(vacuum_obj.query_status())
+        if lock:
+            self.graph.acquire(vacuum_obj.device_name)
 
-    def get_end_vacuum_set_point(self, node_name):
+        self.logger.info(vacuum_obj.get_status())
+
+        if lock:
+            self.graph.release(vacuum_obj.device_name)
+
+    def get_end_vacuum_set_point(self, node_name, lock=True):
         """
         Gets the set point (target) for the switch off vacuum in mode Auto
 
@@ -164,9 +190,15 @@ class VacuumExecutioner:
             node_name (str): The name of the vacuum pump
         """
         vacuum_obj = self._get_vacuum_object(node_name)
-        self.logger.info(vacuum_obj.end_vacuum_sp)
+        if lock:
+            self.graph.acquire(vacuum_obj.device_name)
 
-    def set_end_vacuum_set_point(self, node_name, vac):
+        self.logger.info(vacuum_obj.get_end_pressure_setpoint())
+
+        if lock:
+            self.graph.release(vacuum_obj.device_name)
+
+    def set_end_vacuum_set_point(self, node_name, vac, lock=True):
         """
         Sets the switch off vacuum set point
 
@@ -175,9 +207,15 @@ class VacuumExecutioner:
             vac (int): Set point value to set
         """
         vacuum_obj = self._get_vacuum_object(node_name)
-        vacuum_obj.end_vacuum_sp = vac
+        if lock:
+            self.graph.acquire(vacuum_obj.device_name)
 
-    def get_runtime_set_point(self, node_name):
+        vacuum_obj.set_end_pressure(vac)
+
+        if lock:
+            self.graph.release(vacuum_obj.device_name)
+
+    def get_runtime_set_point(self, node_name, lock=True):
         """
         Gets the set point (target) for the run time in mode Auto
 
@@ -185,9 +223,15 @@ class VacuumExecutioner:
             node_name (str): The name of the vacuum pump
         """
         vacuum_obj = self._get_vacuum_object(node_name)
-        self.logger.info(vacuum_obj.runtime_sp)
+        if lock:
+            self.graph.acquire(vacuum_obj.device_name)
 
-    def set_runtime_set_point(self, node_name, time):
+        self.logger.info(vacuum_obj.get_end_timeout())
+
+        if lock:
+            self.graph.release(vacuum_obj.device_name)
+
+    def set_runtime_set_point(self, node_name, time, lock=True):
         """
         Sets the set point for the runtime
 
@@ -196,9 +240,15 @@ class VacuumExecutioner:
             time (int): Desired runtime
         """
         vacuum_obj = self._get_vacuum_object(node_name)
-        vacuum_obj.runtime_sp = time
+        if lock:
+            self.graph.acquire(vacuum_obj.device_name)
 
-    def set_speed_set_point(self, node_name, speed):
+        vacuum_obj.set_end_timeout(time)
+
+        if lock:
+            self.graph.release(vacuum_obj.device_name)
+
+    def set_speed_set_point(self, node_name, speed, lock=True):
         """
         Sets the set point for the speed
 
@@ -206,12 +256,19 @@ class VacuumExecutioner:
             node_name (str): The name of the vacuum pump
             speed (int): Desired speed
         """
-        self.logger.info("Setting speed for vacuum pump {0} to {1}%...".format(
-            node_name, speed))
+        self.logger.info(f"Setting speed for vacuum pump {node_name} to {speed}%...")
         vacuum_obj = self._get_vacuum_object(node_name)
-        vacuum_obj.speed_sp = speed
+        if lock:
+            self.graph.acquire(vacuum_obj.device_name)
 
-    def auto_evaporation(self, node_name, auto_mode=2, vacuum_limit=1, duration=180, vent_after=True):
+        vacuum_obj.set_pump_speed(speed)
+
+        if lock:
+            self.graph.release(vacuum_obj.device_name)
+
+    def auto_evaporation(
+        self, node_name, auto_mode=2, vacuum_limit=1, duration=10800, vent_after=True
+    ):
         """
         Starts an automatic determination of the boiling vacuum
 
@@ -219,127 +276,177 @@ class VacuumExecutioner:
         ------------
         The automatic mode works correct and quite reliable for simple solvent
         mixtures and will make your evaporation routine easier. However,
-        it is not ideal, especially if set up incorrectly. Below is the quick manual:
+        it is not ideal, especially if set up incorrectly. Below is the quick
+        manual:
 
         1) Select the proper sensitivity mode for your mixture:
-            - HIGH (auto_mode=2, Default) is generally recommended for small solvent
-                quantities and will lead to longer process time
+            - HIGH (auto_mode=2, Default) is generally recommended for small
+                solvent quantities and will lead to longer process time
             - NORMAL (auto_mode=1) is what it says - "normal"
-            - LOW (auto_mode=0) is used for "uncritical" processes to reduce process time
+            - LOW (auto_mode=0) is used for "uncritical" processes to reduce
+                process time
         2) Choose the appropriate minimum vacuum point, it might set to:
-            - Specific value in mbar (vacuum_limit=value) and must be chosen with
-                respect to your solvent boiling point at room temperature, otherwise
-                you will face the situation when he solvent will start to evaporate from
-                the collecting flask and the process will never finish.
+            - Specific value in mbar (vacuum_limit=value) and must be chosen
+                with respect to your solvent boiling point at room temperature,
+                otherwiseyou will face the situation when he solvent will start
+                to evaporate from the collecting flask and the process will
+                never finish.
             - OFF (with vacuum_limit=0) however this will definitely lead to the
                 situation described above.
-            - AUTO (vacuum_limit=1) - to relay on the Vacuubrand algorithms for the
-                automatic end point determination, however it is only recommended for large amount of
-                solvent.
+            - AUTO (vacuum_limit=1) - to relay on the Vacuubrand algorithms for
+                the automatic end point determination, however it is only
+                recommended for large amount of solvent.
         3) Set the duration limit to prevent evaporation process
         from running forever. By default it is set to 3 hours which should be
         sufficient to evaporate anything on the current Chemputer scale.
-        4) If you don't want to vent you system through vacuum pump (i.e. you need to maintain
-            inert athmospere) you may select not to do it with vent_after set to False
+        4) If you don't want to vent you system through vacuum pump (i.e. you
+           need to maintain inert athmospere) you may select not to do it with
+           vent_after set to False
 
         Args:
             node_name (str): The name of the vacuum pump
-            auto_mode (int): Sensitivity parameter for the automatic boiling point
-                determination; possible values - 0: "HIGH"; 1: "NORMAL"; 2: "LOW"
+            auto_mode (int): Sensitivity parameter for the automatic boiling
+                point determination; possible values - 0: "HIGH"; 1: "NORMAL";
+                2: "LOW"
             vacuum_limit (int): Minimum pressure for the process;
-                possible values - 0: "OFF"; 1: "AUTO"; 2-1060: actual value in mbar
-            duration (float): Duration limit in minutes; maximum value: 1440.0
-            vent_after (bool): (Optional) If you want to vent the pump after evaporation finished
+                possible values - 0: "OFF"; 1: "AUTO"; 2-1060: actual value in
+                mbar
+            duration (float): Duration limit in seconds; maximum value: 86400 s
+                (1 day)
+            vent_after (bool): (Optional) If you want to vent the pump after
+                evaporation finished
         """
         # obtaining the vacuum node
         self.logger.info("Starting automatic boiling vacuum determination")
         vacuum_obj = self._get_vacuum_object(node_name)
 
         # converting duration time to proper string
-        if 0 < duration <= 1440:
+        if 0 < duration <= 86400:
             duration = int(duration)
-            duration_time = f'{duration//60:02}:{duration%60:02}'
         else:
-            raise ValueError('Please select meaningful process time: >0 and <= 1440 minutes')
+            raise ValueError(
+                "Please select meaningful process time in the  "
+                "range from 1 second to 86400 seconds (1 day)."
+            )
 
         # checking the input parameters
         if auto_mode == 0:
-            auto_mode = 'auto low'
-            self.logger.info('You have chosen low sensitivity automatic evaporation process')
+            auto_mode = 30
+            self.logger.info(
+                "You have chosen low sensitivity automatic evaporation process"
+            )
             self.logger.warning('It is only recommended for "uncritical" processes')
         elif auto_mode == 1:
-            auto_mode = 'auto normal'
-            self.logger.info('You have chosen normal sensitivity automatic evaporation process')
+            auto_mode = 31
+            self.logger.info(
+                "You have chosen normal sensitivity automatic evaporation\
+ process"
+            )
         elif auto_mode == 2:
-            auto_mode = 'auto high'
-            self.logger.info('You have chosen high sensitivity automatic evaporation process')
-            self.logger.warning('It may lead to increased process time')
+            auto_mode = 32
+            self.logger.info(
+                "You have chosen high sensitivity automatic evaporation\
+ process"
+            )
+            self.logger.warning("It may lead to increased process time")
         else:
-            raise ValueError('The selected auto mode is not valid')
+            raise ValueError("The selected auto mode is not valid")
 
         if vacuum_limit == 0:
-            self.logger.warning(f'Automatic evaporation process is going to run with NO minimum value.\nThis might lead to solvent loss, pump degradation, explosion, cancer and increased duration time up to {duration//60:02}H:{duration%60:02}M)')
+            self.logger.warning(
+                f"Automatic evaporation process is going to run with NO minimum\
+ value.\nThis might lead to solvent loss, pump degradation, explosion, cancer\
+ and increased duration time up to {duration//60:02}H:{duration % 60:02}M)"
+            )
         elif vacuum_limit == 1:
-            self.logger.info('Automatic evaporation process is going to run with AUTO minimum value')
-            self.logger.warning('It is only recommended for large solvent quantity')
+            self.logger.info(
+                "Automatic evaporation process is going to run\
+ with AUTO minimum value"
+            )
+            self.logger.warning("It is only recommended for large solvent quantity")
         elif 2 <= vacuum_limit <= 1060:
-            self.logger.info(f'Automatic evaporation process is going to run with {vacuum_limit} mbar minimum value')
+            self.logger.info(
+                f"Automatic evaporation process is going to run with\
+ {vacuum_limit} mbar minimum value"
+            )
         else:
-            raise ValueError('Select appropriate minimum vacuum point, e.g. 0 for "OFF", 1 for "AUTO, or 2-1060 for actual mbar value')
+            raise ValueError(
+                'Select appropriate minimum vacuum point, e.g. 0 for "OFF", 1\
+ for "AUTO, or 2-1060 for actual mbar value'
+            )
+
+        # Acquire lock for thread-safe operation
+        self.graph.acquire(vacuum_obj.device_name)
 
         # setting the auto mode
         vacuum_obj.set_mode(auto_mode)
 
         # setting the minimum vacuum limit
-        vacuum_obj.end_vacuum_sp = vacuum_limit
+        vacuum_obj.set_end_pressure(vacuum_limit)
 
         # setting the maximum duration period
-        self.set_runtime_set_point(node_name, duration_time)
+        self.set_runtime_set_point(node_name, duration, lock=False)
 
         # starting the vacuum pump
-        self.start_vacuum(node_name)
+        self.start_vacuum(node_name, lock=False)
 
         # monitoring pressure and status
         while True:
-            pressure = vacuum_obj.vacuum_pv()
-            status = vacuum_obj.query_status()
+            pressure = vacuum_obj.get_pressure()
+            pressure_unit = vacuum_obj.unit
+            status = vacuum_obj.get_status()
 
             # controller state is either 0 - pump is off; 1 - pumping down;
             # 2 - boiling pressure found (plateau), 3 - current pressure is
             # below the set pressure (minimum) and the pump stops
-            if not status: # For simulations
+            if not status:  # For simulations
                 controller_state = 3
             else:
-                controller_state = int(status['Controller state'])
+                controller_state = int(status[-1])
             if controller_state == 0:
-                self.logger.info('Pump shut down')
+                self.logger.info("Pump shut down")
                 break
             elif controller_state == 1:
-                self.logger.info(f'Pumping down, current pressure is {pressure[0]} {pressure[1]}')
+                self.logger.info(
+                    f"Pumping down, current pressure is {pressure}\
+ {pressure_unit}"
+                )
                 sleep(5)
             elif controller_state == 2:
-                self.logger.info(f'Boiling plateau reached, solvent evaporating.\nCurrent pressure is {pressure[0]} {pressure[1]}')
+                self.logger.info(
+                    f"Boiling plateau reached, solvent evaporating.\nCurrent\
+ pressure is {pressure} mbar."
+                )
                 sleep(5)
             elif controller_state == 3:
-                self.logger.info('Minimum pressure reached, solvent evaporated')
+                self.logger.info("Minimum pressure reached, solvent evaporated")
                 break
             else:
-                self.logger.debug('Wrong controller state, should not happen')
+                self.logger.debug("Wrong controller state, should not happen")
 
-                # if something went wrong: stop, vent and return the vacuum pump to default control mode
+                # if something went wrong: stop, vent and return the vacuum
+                # pump to default control mode
                 vacuum_obj.stop()
-                vacuum_obj.vent()
-                vacuum_obj.set_mode('vac control')
+                self.vent_vacuum(vacuum_obj, lock=False)
+                vacuum_obj.set_mode(2)  # 2 is 'VAC_CONTROL'
 
-                raise RuntimeError('Wrong controller state returned from pump, please check manually')
+                raise RuntimeError(
+                    "Wrong controller state returned from pump, please check\
+ manually"
+                )
 
         # when everything is done and the vacuum pump is switched off
         # you need to stop the process and vent the whole system if required
-        self.stop_vacuum(node_name)
+        self.stop_vacuum(node_name, lock=False)
 
         if vent_after:
-            self.vent_vacuum(node_name)
+            self.vent_vacuum(node_name, lock=False)
 
-        # setting the vac control mode and duration time back
-        vacuum_obj.set_mode('vac control')
-        self.set_runtime_set_point(node_name, '03:00')
+        # Setting the vac control mode back to default mode '2'
+        # ('VAC_CONTROL').
+        vacuum_obj.set_mode(2)  # 2 is 'VAC_CONTROL'
+        # Set the default timeout time back to 10800 s (3 h).
+        self.set_runtime_set_point(node_name, 10800, lock=False)
+
+        # Release lock
+        self.graph.release(vacuum_obj.device_name)

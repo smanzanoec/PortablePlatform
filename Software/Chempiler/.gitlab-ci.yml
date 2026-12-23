@@ -1,0 +1,46 @@
+stages:
+  - "pre-commit"
+  - "test"
+
+.before_script_configure_git: &configure_git
+  - git config --global --add safe.directory ${CI_PROJECT_DIR}
+
+.before_script_setup_credentials: &setup_credentials # Setup the credentials #
+  - command -v ssh-agent >/dev/null || (apt-get update && apt-get install openssh-client -y )
+  - eval $(ssh-agent -s)
+  - mkdir -p ~/.ssh && chmod 600 ~/.ssh
+
+.before_script_install_stack: &install_stack # Install system dependencies for OpenCV
+  - apt-get update && apt-get install -y ffmpeg libsm6 libxext6
+  # Install project and testing dependencies
+  - pip install --upgrade pip setuptools
+  - pip install ".[testing]"
+
+.test:
+  before_script:
+    - *configure_git
+    - *setup_credentials
+    - *install_stack
+
+  script:
+    - coverage run --source=chempiler -m pytest tests -x -rf
+    - coverage report -m --fail-under=70
+
+test-python:3.12:
+  tags:
+    - docker
+  extends: ".test"
+  stage: "test"
+  image: "python:3.12"
+
+pre-commit:
+  tags:
+    - docker
+  stage: "pre-commit"
+  image: "python:3.12"
+  before_script:
+    - *configure_git
+    - *setup_credentials
+  script:
+    - pip install pre-commit
+    - pre-commit run --all-files

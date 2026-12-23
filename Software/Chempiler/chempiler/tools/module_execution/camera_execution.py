@@ -13,17 +13,18 @@ this level.
 import logging
 
 
-class CameraExecutioner(object):
+class CameraExecutioner:
     """
     Class to change camera recording speed
 
     TODO: add try/except statements to catch calls to unsupported methods!
     """
+
     def __init__(self):
         """
         Initialiser for the CameraExecutioner class
         """
-        self.logger = logging.getLogger("chempiler_video")
+        self.logger = logging.getLogger("chempiler")
         self.logger.setLevel(5)
 
     def change_recording_speed(self, recording_speed):

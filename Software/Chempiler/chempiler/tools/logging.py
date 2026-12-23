@@ -1,10 +1,10 @@
 """Tools for initializing Chempiler logging, and for parsing log files."""
 
-from typing import List, Tuple
 import logging
 import os
 import re
 from datetime import datetime
+
 
 def xdl_log_asctime_to_timestamp(xdl_log_line: str) -> float:
     """Convert asctime in XDL logs to timestamp in seconds since epoch.
@@ -18,7 +18,7 @@ def xdl_log_asctime_to_timestamp(xdl_log_line: str) -> float:
         XDL log file.
     """
     # Can't use datetime.fromisoformat as not compatible with Python 3.6.
-    time_str = xdl_log_line.split(';')[0].split(',')[0]
+    time_str = xdl_log_line.split(";")[0].split(",")[0]
     year = int(time_str[:4])
     month = int(time_str[5:7])
     day = int(time_str[8:10])
@@ -35,7 +35,8 @@ def xdl_log_asctime_to_timestamp(xdl_log_line: str) -> float:
     )
     return dt.timestamp()
 
-def parse_xdl_step_times_from_logs(info_log_file) -> List[Tuple]:
+
+def parse_xdl_step_times_from_logs(info_log_file) -> list[tuple]:
     """Parse info log file and extract start and finish times of all
     executed steps.
 
@@ -69,8 +70,8 @@ def parse_xdl_step_times_from_logs(info_log_file) -> List[Tuple]:
     step_times = []
 
     # Initialize patterns for reading file
-    start_step_index_pattern = r'Executing step ([0-9\.]+)'
-    end_step_pattern = r'Finished executing step ([0-9\.]+) ([A-Za-z]+)'
+    start_step_index_pattern = r"Executing step ([0-9\.]+)"
+    end_step_pattern = r"Finished executing step ([0-9\.]+) ([A-Za-z]+)"
 
     # Dict to store step details so that they can be combined with end
     # times at a later point in the file.
@@ -78,16 +79,13 @@ def parse_xdl_step_times_from_logs(info_log_file) -> List[Tuple]:
 
     # Read XDL logs from file
     with open(info_log_file) as fd:
-        lines = [
-            line.strip()
-            for line in fd.readlines()
-        ]
+        lines = [line.strip() for line in fd.readlines()]
 
     # Go through XDL lines in log file.
     for i, line in enumerate(lines):
 
         # Step start
-        if '; XDL ; Executing step' in line:
+        if "; XDL ; Executing step" in line:
             # Extract step details
             step_index_str = re.search(start_step_index_pattern, line)[1]
             step_start_time = xdl_log_asctime_to_timestamp(line)
@@ -97,60 +95,66 @@ def parse_xdl_step_times_from_logs(info_log_file) -> List[Tuple]:
             # Store details of step for combining with end of step later in
             # file.
             open_steps[step_index_str] = {
-                'name': step_name,
-                'human_readable': human_readable,
-                'start_time': step_start_time
+                "name": step_name,
+                "human_readable": human_readable,
+                "start_time": step_start_time,
             }
 
         # Step end
-        elif '; XDL ; Finished executing step' in line:
+        elif "; XDL ; Finished executing step" in line:
             # Get step index and end time
             search = re.search(end_step_pattern, line)
             step_index_str = search[1]
-            step_indexes = [int(i) - 1 for i in step_index_str.split('.')]
+            step_indexes = [int(i) - 1 for i in step_index_str.split(".")]
             step_name = search[2]
             step_end_time = xdl_log_asctime_to_timestamp(line)
 
             # Get details from start of step
             open_step_details = open_steps[step_index_str]
-            step_start_time = open_step_details['start_time']
-            step_human_readable = open_step_details['human_readable']
+            step_start_time = open_step_details["start_time"]
+            step_human_readable = open_step_details["human_readable"]
 
             # Combine all data and add to `step_times`
-            step_times.append((
-                step_name,
-                step_indexes,
-                step_human_readable,
-                step_start_time,
-                step_end_time
-            ))
+            step_times.append(
+                (
+                    step_name,
+                    step_indexes,
+                    step_human_readable,
+                    step_start_time,
+                    step_end_time,
+                )
+            )
 
             # Remove open step from dict as it has been closed.
             del open_steps[step_index_str]
 
     return step_times
 
+
 class XDLFileFormatter(logging.Formatter):
     """Formatter to remove ANSI codes introduced by user of ``termcolor``.
 
     Necessary for saving logs to file.
     """
-    ansi_re = re.compile(r'\x1b\[[0-9;]*m')
 
-    def format(self, record):
-        record.msg = re.sub(self.ansi_re, '', record.msg)
-        return logging.Formatter('%(asctime)s ; XDL ; %(msg)s').format(record)
+    ansi_re = re.compile(r"\x1b\[[0-9;]*m")
+
+    def format(self, record):  # noqa: A003
+        record.msg = re.sub(self.ansi_re, "", record.msg)
+        return logging.Formatter("%(asctime)s ; XDL ; %(msg)s").format(record)
+
 
 def console_filter(record):
     """Filter for XDL logging. Stops step duration logs being added to the INFO
     and DEBUG logs.
     """
-    if record.funcName == 'log_duration':
+    if record.funcName == "log_duration":
         return False
     return True
 
+
 def duration_filter(record):
-    if record.funcName != 'log_duration':
+    if record.funcName != "log_duration":
         return False
     return True
 
@@ -166,6 +170,11 @@ xdl_duration_fh: logging.FileHandler = None
 # Reasons similar to above for XDL handlers
 pylabware_info_fh: logging.FileHandler = None
 pylabware_debug_fh: logging.FileHandler = None
+
+# # ChemputerAPI Log Handlers
+# chemputerapi_info_fh: logging.FileHandler = None
+# chemputerapi_debug_fh: logging.FileHandler = None
+
 
 def get_logger(exp_name, output_dir, logging_level=logging.INFO):
     logger = logging.getLogger("chempiler")
@@ -184,7 +193,7 @@ def get_logger(exp_name, output_dir, logging_level=logging.INFO):
         logger.addHandler(get_debug_file_handler(log_folder, exp_name))
 
         # Add XDL logging handlers so XDL logs get included in files.
-        xdl_logger = logging.getLogger('xdl')
+        xdl_logger = logging.getLogger("xdl")
 
         # Initialize XDL handlers if not already initialized
         if not xdl_debug_fh:
@@ -204,6 +213,13 @@ def get_logger(exp_name, output_dir, logging_level=logging.INFO):
 
         # Get he PyLabware Logger
         pylabware_logger = logging.getLogger("SerialLabware")
+        # pylabware_logger.setLevel(logging.DEBUG)
+        
+        # # Get he ChemputerAPI Logger
+        # chemputerapi_logger = logging.getLogger("ChemputerAPI")
+        # chemputerapi_logger.setLevel(logging.DEBUG)
+        # main_logger = logging.getLogger("main_logger")
+        # main_logger.setLevel(logging.DEBUG)
 
         # Set ahndlers if not set already
         if not pylabware_debug_fh:
@@ -216,14 +232,28 @@ def get_logger(exp_name, output_dir, logging_level=logging.INFO):
             pylabware_logger.addHandler(pylabware_debug_fh)
         if pylabware_info_fh:
             pylabware_logger.addHandler(pylabware_info_fh)
+        
+        # # Set ahndlers if not set already
+        # if not chemputerapi_debug_fh:
+        #     initialize_debug_chemputerapi_handler(log_folder, exp_name)
+        # if not chemputerapi_info_fh:
+        #     initialize_info_chemputerapi_handler(log_folder, exp_name)
+
+        # # Attach handlers
+        # if chemputerapi_debug_fh:
+        #     chemputerapi_logger.addHandler(chemputerapi_debug_fh)
+        #     main_logger.addHandler(chemputerapi_debug_fh)
+        # if chemputerapi_info_fh:
+        #     chemputerapi_logger.addHandler(chemputerapi_info_fh)
+        #     main_logger.addHandler(chemputerapi_info_fh)
 
     logger.addHandler(get_console_handler(logging_level))
 
     return logger
 
+
 def get_video_logger(exp_name, output_dir):
-    
-    logger = logging.getLogger("chempiler_video")
+    logger = logging.getLogger("chempiler")
     logger.setLevel(5)  # Has to be below DEBUG for video handler
     # remove any default handlers, e.g. from Jupyter
     # see https://github.com/ipython/ipython/issues/8282
@@ -233,18 +263,21 @@ def get_video_logger(exp_name, output_dir):
         # create file handler which logs all messages
         log_folder = os.path.join(output_dir, "log_files")
         os.makedirs(log_folder, exist_ok=True)
-        logger.handlers.append(
-            get_debug_file_handler(log_folder, exp_name, level=5))
+        logger.handlers.append(get_debug_file_handler(log_folder, exp_name, level=5))
 
-    return logger
+        return logger
+
 
 def get_file_formatter():
     return logging.Formatter(
         "%(asctime)s ; %(levelname)s ; %(module)s ; %(threadName)s ;\
- %(message)s")
+ %(message)s"
+    )
+
 
 def get_pylabware_file_formatter():
-    return logging.Formatter('%(asctime)s ; PyLabware ; %(message)s')
+    return logging.Formatter("%(asctime)s ; PyLabware ; %(message)s")
+
 
 def initialize_info_xdl_file_handler(log_folder, exp_name):
     """Initialize handler for XDL info level logs. Reason for using global
@@ -253,11 +286,13 @@ def initialize_info_xdl_file_handler(log_folder, exp_name):
     """
     global xdl_info_fh
     xdl_info_fh = logging.FileHandler(
-        filename=os.path.join(log_folder, "{0}_info.log".format(
-            exp_name)), encoding='utf-8')
+        filename=os.path.join(log_folder, f"{exp_name}_info.log"),
+        encoding="utf-8",
+    )
     xdl_info_fh.setLevel(logging.INFO)
     xdl_info_fh.setFormatter(XDLFileFormatter())
     xdl_info_fh.addFilter(console_filter)
+
 
 def initialize_debug_xdl_file_handler(log_folder, exp_name):
     """Initialize handler for XDL debug level logs. Reason for using global
@@ -266,11 +301,13 @@ def initialize_debug_xdl_file_handler(log_folder, exp_name):
     """
     global xdl_debug_fh
     xdl_debug_fh = logging.FileHandler(
-        filename=os.path.join(log_folder, "{0}_debug.log".format(
-            exp_name)), encoding='utf-8')
+        filename=os.path.join(log_folder, f"{exp_name}_debug.log"),
+        encoding="utf-8",
+    )
     xdl_debug_fh.setLevel(logging.DEBUG)
     xdl_debug_fh.setFormatter(XDLFileFormatter())
     xdl_debug_fh.addFilter(console_filter)
+
 
 def initialize_duration_xdl_file_handler(log_folder, exp_name):
     """Initialize handler for XDL duration level logs. Reason for using global
@@ -279,11 +316,13 @@ def initialize_duration_xdl_file_handler(log_folder, exp_name):
     """
     global xdl_duration_fh
     xdl_duration_fh = logging.FileHandler(
-        filename=os.path.join(log_folder, "{0}_step_durations.tsv".format(
-            exp_name)), encoding='utf-8')
+        filename=os.path.join(log_folder, f"{exp_name}_step_durations.tsv"),
+        encoding="utf-8",
+    )
     xdl_duration_fh.setLevel(logging.INFO)
-    xdl_duration_fh.setFormatter(logging.Formatter('%(message)s'))
+    xdl_duration_fh.setFormatter(logging.Formatter("%(message)s"))
     xdl_duration_fh.addFilter(duration_filter)
+
 
 def initialize_info_pylabware_handler(log_folder, exp_name):
     """Initialize handler for PyLwabware Info level logs. Reason for using global
@@ -292,14 +331,14 @@ def initialize_info_pylabware_handler(log_folder, exp_name):
     """
     global pylabware_info_fh
     pylabware_info_fh = logging.FileHandler(
-        filename=os.path.join(log_folder, "{}_info.log".format(
-            exp_name
-        )), encoding='utf-8'
+        filename=os.path.join(log_folder, f"{exp_name}_info.log"),
+        encoding="utf-8",
     )
 
     pylabware_info_fh.setLevel(logging.INFO)
     pylabware_info_fh.setFormatter(get_pylabware_file_formatter())
     pylabware_info_fh.addFilter(console_filter)
+
 
 def initialize_debug_pylabware_handler(log_folder, exp_name):
     """Initialize handler for PyLwabware debug level logs. Reason for using global
@@ -308,14 +347,45 @@ def initialize_debug_pylabware_handler(log_folder, exp_name):
     """
     global pylabware_debug_fh
     pylabware_debug_fh = logging.FileHandler(
-        filename=os.path.join(log_folder, "{}_debug.log".format(
-            exp_name
-        )), encoding='utf-8'
+        filename=os.path.join(log_folder, f"{exp_name}_debug.log"),
+        encoding="utf-8",
     )
 
     pylabware_debug_fh.setLevel(logging.DEBUG)
     pylabware_debug_fh.setFormatter(get_pylabware_file_formatter())
     pylabware_debug_fh.addFilter(console_filter)
+
+
+# def initialize_info_chemputerapi_handler(log_folder, exp_name):
+#     """Initialize handler for ChemputerAPI Info level logs. Reason for using global
+#     variable is so that the handler doesn't get readded to the ChemputerAPI logger
+#     with repeated calls to logger.addHandler.
+#     """
+#     global chemputerapi_info_fh
+#     chemputerapi_info_fh = logging.FileHandler(
+#         filename=os.path.join(log_folder, f"{exp_name}_info.log"),
+#         encoding="utf-8",
+#     )
+
+#     chemputerapi_info_fh.setLevel(logging.INFO)
+#     chemputerapi_info_fh.setFormatter(get_file_formatter())
+#     chemputerapi_info_fh.addFilter(console_filter)
+
+
+# def initialize_debug_chemputerapi_handler(log_folder, exp_name):
+#     """Initialize handler for ChemputerAPI debug level logs. Reason for using global
+#     variable is so that the handler doesn't get readded to the ChemputerAPI logger
+#     with repeated calls to logger.addHandler.
+#     """
+#     global chemputerapi_debug_fh
+#     chemputerapi_debug_fh = logging.FileHandler(
+#         filename=os.path.join(log_folder, f"{exp_name}_debug.log"),
+#         encoding="utf-8",
+#     )
+
+#     chemputerapi_debug_fh.setLevel(logging.DEBUG)
+#     chemputerapi_debug_fh.setFormatter(get_file_formatter())
+#     chemputerapi_debug_fh.addFilter(console_filter)
 
 def get_console_handler(logging_level):
     # create console handler which logs all messages
@@ -323,23 +393,26 @@ def get_console_handler(logging_level):
     ch.setLevel(logging_level)
 
     # create formatter and add it to the handlers
-    console_formatter = logging.Formatter(
-        "%(asctime)s ; %(module)s ; %(message)s")
+    console_formatter = logging.Formatter("%(asctime)s ; %(module)s ; %(message)s")
     ch.setFormatter(console_formatter)
     return ch
 
+
 def get_info_file_handler(log_folder, exp_name):
     info_fh = logging.FileHandler(
-        filename=os.path.join(log_folder, "{0}_info.log".format(
-            exp_name)), encoding='utf-8')
+        filename=os.path.join(log_folder, f"{exp_name}_info.log"),
+        encoding="utf-8",
+    )
     info_fh.setLevel(logging.INFO)
     info_fh.setFormatter(get_file_formatter())
     return info_fh
 
+
 def get_debug_file_handler(log_folder, exp_name, level=logging.DEBUG):
     debug_fh = logging.FileHandler(
-        filename=os.path.join(log_folder, "{0}_debug.log".format(
-            exp_name)), encoding='utf-8')
+        filename=os.path.join(log_folder, f"{exp_name}_debug.log"),
+        encoding="utf-8",
+    )
     debug_fh.setLevel(level)
     debug_fh.setFormatter(get_file_formatter())
     return debug_fh

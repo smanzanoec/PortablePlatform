@@ -1,0 +1,485 @@
+{
+  "nodes": [
+    {
+      "id": "Valve_B",
+      "type": "valve",
+      "x": 280,
+      "y": 280,
+      "internalId": 0,
+      "label": "Valve_B",
+      "class": "ChemputerValve",
+      "name": "Valve_B",
+      "address": "192.168.1.31",
+      "current_volume": 0
+    },
+    {
+      "id": "Valve_C",
+      "type": "valve",
+      "x": 400,
+      "y": 280,
+      "internalId": 1,
+      "label": "Valve_C",
+      "class": "ChemputerValve",
+      "name": "Valve_C",
+      "address": "192.168.1.32",
+      "current_volume": 0
+    },
+    {
+      "id": "Valve_D",
+      "type": "valve",
+      "x": 520,
+      "y": 280,
+      "internalId": 2,
+      "label": "Valve_D",
+      "class": "ChemputerValve",
+      "name": "Valve_D",
+      "address": "192.168.1.33",
+      "current_volume": 0
+    },
+    {
+      "id": "Valve_E",
+      "type": "valve",
+      "x": 640,
+      "y": 280,
+      "internalId": 3,
+      "label": "Valve_E",
+      "class": "ChemputerValve",
+      "name": "Valve_E",
+      "address": "192.168.1.34",
+      "current_volume": 0
+    },
+    {
+      "id": "Valve_A",
+      "type": "valve",
+      "x": 160,
+      "y": 280,
+      "internalId": 6,
+      "label": "Valve_A",
+      "class": "ChemputerValve",
+      "name": "Valve_A",
+      "address": "192.168.1.30",
+      "current_volume": 0
+    },
+    {
+      "id": "Pump_A",
+      "type": "pump",
+      "x": 160,
+      "y": 160,
+      "internalId": 19,
+      "label": "Pump_A",
+      "class": "ChemputerPump",
+      "name": "Pump_A",
+      "address": "192.168.1.20",
+      "max_volume": 10,
+      "current_volume": 0
+    },
+    {
+      "id": "Pump_B",
+      "type": "pump",
+      "x": 280,
+      "y": 160,
+      "internalId": 20,
+      "label": "Pump_B",
+      "class": "ChemputerPump",
+      "name": "Pump_B",
+      "address": "192.168.1.21",
+      "max_volume": 10,
+      "current_volume": 0
+    },
+    {
+      "id": "Pump_C",
+      "type": "pump",
+      "x": 400,
+      "y": 160,
+      "internalId": 21,
+      "label": "Pump_C",
+      "class": "ChemputerPump",
+      "name": "Pump_C",
+      "address": "192.168.1.22",
+      "max_volume": 10,
+      "current_volume": 0
+    },
+    {
+      "id": "Pump_D",
+      "type": "pump",
+      "x": 520,
+      "y": 160,
+      "internalId": 22,
+      "label": "Pump_D",
+      "class": "ChemputerPump",
+      "name": "Pump_D",
+      "address": "192.168.1.23",
+      "max_volume": 10,
+      "current_volume": 0
+    },
+    {
+      "id": "Pump_E",
+      "type": "pump",
+      "x": 640,
+      "y": 160,
+      "internalId": 23,
+      "label": "Pump_E",
+      "class": "ChemputerPump",
+      "name": "Pump_E",
+      "address": "192.168.1.24",
+      "max_volume": 10,
+      "current_volume": 0
+    },
+    {
+      "id": "Waste_A",
+      "type": "waste",
+      "x": 200,
+      "y": 200,
+      "internalId": 46,
+      "label": "Waste_A",
+      "class": "ChemputerWaste",
+      "name": "Waste_A",
+      "current_volume": 0,
+      "max_volume": 1000,
+      "necks": 1,
+      "can_filter": false
+    },
+    {
+      "id": "Waste_B",
+      "type": "waste",
+      "x": 320,
+      "y": 200,
+      "internalId": 47,
+      "label": "Waste_B",
+      "class": "ChemputerWaste",
+      "name": "Waste_B",
+      "current_volume": 0,
+      "max_volume": 1000,
+      "necks": 1,
+      "can_filter": false
+    },
+    {
+      "id": "Waste_C",
+      "type": "waste",
+      "x": 440,
+      "y": 200,
+      "internalId": 48,
+      "label": "Waste_C",
+      "class": "ChemputerWaste",
+      "name": "Waste_C",
+      "current_volume": 0,
+      "max_volume": 1000,
+      "necks": 1,
+      "can_filter": false
+    },
+    {
+      "id": "Waste_D",
+      "type": "waste",
+      "x": 560,
+      "y": 200,
+      "internalId": 49,
+      "label": "Waste_D",
+      "class": "ChemputerWaste",
+      "name": "Waste_D",
+      "current_volume": 0,
+      "max_volume": 1000,
+      "necks": 1,
+      "can_filter": false
+    },
+    {
+      "id": "Waste_E",
+      "type": "waste",
+      "x": 680,
+      "y": 200,
+      "internalId": 50,
+      "label": "Waste_E",
+      "class": "ChemputerWaste",
+      "name": "Waste_E",
+      "current_volume": 0,
+      "max_volume": 1000,
+      "necks": 1,
+      "can_filter": false
+    },
+    {
+      "id": "acetone",
+      "type": "flask",
+      "x": 40,
+      "y": 280,
+      "port_start": "a",
+      "port_end": "d",
+      "internalId": 64,
+      "label": "acetone",
+      "class": "ChemputerFlask",
+      "name": "acetone",
+      "chemical": "acetone",
+      "current_volume": 1000,
+      "max_volume": 1000,
+      "can_filter": false
+    },
+    {
+      "id": "reactor",
+      "type": "reactor",
+      "x": 400,
+      "y": 480,
+      "internalId": 74,
+      "label": "reactor",
+      "class": "ChemputerReactor",
+      "name": "reactor",
+      "current_volume": 0,
+      "max_volume": 250,
+      "necks": 1,
+      "can_filter": false
+    },
+    {
+      "id": "hotplate",
+      "type": "heater",
+      "x": 400,
+      "y": 600,
+      "internalId": 75,
+      "label": "hotplate",
+      "class": "RCTDigitalHotplate",
+      "name": "hotplate",
+      "port": 5000,
+      "address": "192.168.1.55",
+      "connection_mode": "tcpip",
+      "temp_sensor": "external"
+    }
+  ],
+  "links": [
+    {
+      "id": 8,
+      "sourceInternal": 6,
+      "targetInternal": 0,
+      "source": "Valve_A",
+      "target": "Valve_B",
+      "port": "(1,2)"
+    },
+    {
+      "id": 10,
+      "sourceInternal": 1,
+      "targetInternal": 0,
+      "source": "Valve_C",
+      "target": "Valve_B",
+      "port": "(2,1)"
+    },
+    {
+      "id": 11,
+      "sourceInternal": 1,
+      "targetInternal": 2,
+      "source": "Valve_C",
+      "target": "Valve_D",
+      "port": "(1,2)"
+    },
+    {
+      "id": 12,
+      "sourceInternal": 2,
+      "targetInternal": 1,
+      "source": "Valve_D",
+      "target": "Valve_C",
+      "port": "(2,1)"
+    },
+    {
+      "id": 14,
+      "sourceInternal": 3,
+      "targetInternal": 2,
+      "source": "Valve_E",
+      "target": "Valve_D",
+      "port": "(2,1)"
+    },
+    {
+      "id": 26,
+      "sourceInternal": 6,
+      "targetInternal": 19,
+      "source": "Valve_A",
+      "target": "Pump_A",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 27,
+      "sourceInternal": 19,
+      "targetInternal": 6,
+      "source": "Pump_A",
+      "target": "Valve_A",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 28,
+      "sourceInternal": 0,
+      "targetInternal": 20,
+      "source": "Valve_B",
+      "target": "Pump_B",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 29,
+      "sourceInternal": 20,
+      "targetInternal": 0,
+      "source": "Pump_B",
+      "target": "Valve_B",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 30,
+      "sourceInternal": 1,
+      "targetInternal": 21,
+      "source": "Valve_C",
+      "target": "Pump_C",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 31,
+      "sourceInternal": 21,
+      "targetInternal": 1,
+      "source": "Pump_C",
+      "target": "Valve_C",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 32,
+      "sourceInternal": 2,
+      "targetInternal": 22,
+      "source": "Valve_D",
+      "target": "Pump_D",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 33,
+      "sourceInternal": 22,
+      "targetInternal": 2,
+      "source": "Pump_D",
+      "target": "Valve_D",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 34,
+      "sourceInternal": 3,
+      "targetInternal": 23,
+      "source": "Valve_E",
+      "target": "Pump_E",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 35,
+      "sourceInternal": 23,
+      "targetInternal": 3,
+      "source": "Pump_E",
+      "target": "Valve_E",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 54,
+      "sourceInternal": 6,
+      "targetInternal": 46,
+      "source": "Valve_A",
+      "target": "Waste_A",
+      "port": "(0,0)"
+    },
+    {
+      "id": 55,
+      "sourceInternal": 0,
+      "targetInternal": 47,
+      "source": "Valve_B",
+      "target": "Waste_B",
+      "port": "(0,0)"
+    },
+    {
+      "id": 56,
+      "sourceInternal": 1,
+      "targetInternal": 48,
+      "source": "Valve_C",
+      "target": "Waste_C",
+      "port": "(0,0)"
+    },
+    {
+      "id": 57,
+      "sourceInternal": 2,
+      "targetInternal": 49,
+      "source": "Valve_D",
+      "target": "Waste_D",
+      "port": "(0,0)"
+    },
+    {
+      "id": 58,
+      "sourceInternal": 3,
+      "targetInternal": 50,
+      "source": "Valve_E",
+      "target": "Waste_E",
+      "port": "(0,0)"
+    },
+    {
+      "id": 7,
+      "sourceInternal": 0,
+      "targetInternal": 1,
+      "source": "Valve_B",
+      "target": "Valve_C",
+      "port": "(1,2)"
+    },
+    {
+      "id": 9,
+      "sourceInternal": 0,
+      "targetInternal": 6,
+      "source": "Valve_B",
+      "target": "Valve_A",
+      "port": "(2,1)"
+    },
+    {
+      "id": 13,
+      "sourceInternal": 2,
+      "targetInternal": 3,
+      "source": "Valve_D",
+      "target": "Valve_E",
+      "port": "(1,2)"
+    },
+    {
+      "id": 67,
+      "sourceInternal": 64,
+      "targetInternal": 6,
+      "source": "acetone",
+      "target": "Valve_A",
+      "port": "(0,5)"
+    },
+    {
+      "id": 76,
+      "sourceInternal": 75,
+      "targetInternal": 74,
+      "source": "hotplate",
+      "target": "reactor",
+      "port": "(,)"
+    },
+    {
+      "id": 77,
+      "sourceInternal": 74,
+      "targetInternal": 2,
+      "source": "reactor",
+      "target": "Valve_D",
+      "port": "(0,5)"
+    },
+    {
+      "id": 78,
+      "sourceInternal": 2,
+      "targetInternal": 74,
+      "source": "Valve_D",
+      "target": "reactor",
+      "port": "(5,0)"
+    },
+    {
+      "id": 150,
+      "sourceInternal": 47,
+      "targetInternal": 0,
+      "source": "Waste_B",
+      "target": "Valve_B",
+      "port": "(0,0)"
+    },
+    {
+      "id": 114,
+      "sourceInternal": 74,
+      "targetInternal": 6,
+      "source": "reactor",
+      "target": "Valve_A",
+      "port": "(0,4)"
+    },
+    {
+      "id": 117,
+      "sourceInternal": 6,
+      "targetInternal": 74,
+      "source": "Valve_A",
+      "target": "reactor",
+      "port": "(4,0)"
+    }
+  ]
+}

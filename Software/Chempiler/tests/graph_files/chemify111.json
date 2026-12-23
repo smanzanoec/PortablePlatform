@@ -1,0 +1,855 @@
+{
+  "nodes": [
+    {
+      "type": "separator",
+      "x": 960,
+      "y": 240,
+      "internalId": 11,
+      "label": "separator",
+      "id": "separator",
+      "class": "ChemputerSeparator",
+      "name": "separator",
+      "current_volume": 0,
+      "max_volume": 300,
+      "necks": 1,
+      "dead_volume": 3
+    },
+    {
+      "type": "rotavap",
+      "x": 1160,
+      "y": 280,
+      "internalId": 12,
+      "label": "rotavap",
+      "id": "rotavap",
+      "mode": "ethernet",
+      "class": "RV10Rotovap",
+      "name": "rotavap",
+      "address": "192.168.1.120",
+      "current_volume": 0,
+      "max_volume": 250
+    },
+    {
+      "type": "pump",
+      "x": 160,
+      "y": 0,
+      "internalId": 14,
+      "label": "pump_Z",
+      "id": "pump_Z",
+      "class": "ChemputerPump",
+      "name": "pump_Z",
+      "address": "192.168.1.115",
+      "max_volume": 25,
+      "current_volume": 0
+    },
+    {
+      "type": "waste",
+      "x": 240,
+      "y": 40,
+      "internalId": 15,
+      "label": "waste_Z",
+      "id": "waste_Z",
+      "class": "ChemputerWaste",
+      "name": "waste_Z",
+      "current_volume": 0,
+      "max_volume": 2000,
+      "necks": 1
+    },
+    {
+      "type": "valve",
+      "x": 400,
+      "y": 120,
+      "internalId": 16,
+      "label": "valve_H",
+      "id": "valve_H",
+      "class": "ChemputerValve",
+      "name": "valve_H",
+      "address": "192.168.1.160"
+    },
+    {
+      "type": "pump",
+      "x": 400,
+      "y": 0,
+      "internalId": 17,
+      "label": "pump_H",
+      "id": "pump_H",
+      "class": "ChemputerPump",
+      "name": "pump_H",
+      "address": "192.168.1.111",
+      "max_volume": 25,
+      "current_volume": 0
+    },
+    {
+      "type": "waste",
+      "x": 480,
+      "y": 40,
+      "internalId": 18,
+      "label": "waste_H",
+      "id": "waste_H",
+      "class": "ChemputerWaste",
+      "name": "waste_H",
+      "current_volume": 0,
+      "max_volume": 2000,
+      "necks": 1
+    },
+    {
+      "type": "valve",
+      "x": 680,
+      "y": 120,
+      "internalId": 19,
+      "label": "valve_G",
+      "id": "valve_G",
+      "class": "ChemputerValve",
+      "name": "valve_G",
+      "address": "192.168.1.118"
+    },
+    {
+      "type": "valve",
+      "x": 960,
+      "y": 120,
+      "internalId": 23,
+      "label": "valve_Y",
+      "id": "valve_Y",
+      "class": "ChemputerValve",
+      "name": "valve_Y",
+      "address": "192.168.1.181"
+    },
+    {
+      "type": "valve",
+      "x": 1160,
+      "y": 120,
+      "internalId": 24,
+      "label": "valve_K",
+      "id": "valve_K",
+      "class": "ChemputerValve",
+      "name": "valve_K",
+      "address": "192.168.1.119"
+    },
+    {
+      "type": "pump",
+      "x": 680,
+      "y": 0,
+      "internalId": 25,
+      "label": "pump_G",
+      "id": "pump_G",
+      "class": "ChemputerPump",
+      "name": "pump_G",
+      "address": "192.168.1.112",
+      "max_volume": 25,
+      "current_volume": 0
+    },
+    {
+      "type": "pump",
+      "x": 960,
+      "y": 0,
+      "internalId": 26,
+      "label": "pump_Y",
+      "id": "pump_Y",
+      "class": "ChemputerPump",
+      "name": "pump_Y",
+      "address": "192.168.1.113",
+      "max_volume": 25,
+      "current_volume": 0
+    },
+    {
+      "type": "pump",
+      "x": 1160,
+      "y": 0,
+      "internalId": 27,
+      "label": "pump_K",
+      "id": "pump_K",
+      "class": "ChemputerPump",
+      "name": "pump_K",
+      "address": "192.168.1.114",
+      "max_volume": 50,
+      "current_volume": 0
+    },
+    {
+      "type": "waste",
+      "x": 760,
+      "y": 40,
+      "internalId": 28,
+      "label": "waste_G",
+      "id": "waste_G",
+      "class": "ChemputerWaste",
+      "name": "waste_G",
+      "current_volume": 0,
+      "max_volume": 2000,
+      "necks": 1
+    },
+    {
+      "type": "waste",
+      "x": 1040,
+      "y": 40,
+      "internalId": 29,
+      "label": "waste_Y",
+      "id": "waste_Y",
+      "class": "ChemputerWaste",
+      "name": "waste_Y",
+      "current_volume": 0,
+      "max_volume": 2000,
+      "necks": 1
+    },
+    {
+      "type": "waste",
+      "x": 1240,
+      "y": 40,
+      "internalId": 30,
+      "label": "waste_K",
+      "id": "waste_K",
+      "class": "ChemputerWaste",
+      "name": "waste_K",
+      "current_volume": 0,
+      "max_volume": 2000,
+      "necks": 1
+    },
+    {
+      "type": "vacuum",
+      "x": 320,
+      "y": 400,
+      "internalId": 72,
+      "label": "vacuum_filter",
+      "id": "vacuum_filter",
+      "mode": "ethernet",
+      "class": "ChemputerVacuum",
+      "name": "vacuum_filter",
+      "address": ""
+    },
+    {
+      "type": "vacuum",
+      "x": 1160,
+      "y": 400,
+      "internalId": 75,
+      "label": "vacuum_pump",
+      "id": "vacuum_pump",
+      "mode": "ethernet",
+      "class": "CVC3000VacuumPump",
+      "name": "vacuum_pump",
+      "address": "192.168.1.110"
+    },
+    {
+      "type": "filter",
+      "x": 160,
+      "y": 240,
+      "internalId": 0,
+      "label": "filter",
+      "id": "filter",
+      "class": "ChemputerFilter",
+      "name": "filter",
+      "current_volume": 0,
+      "max_volume": 100,
+      "dead_volume": 10
+    },
+    {
+      "type": "valve",
+      "x": 320,
+      "y": 240,
+      "internalId": 6,
+      "label": "valve_vacuum",
+      "id": "valve_vacuum",
+      "class": "ChemputerValve",
+      "name": "valve_vacuum",
+      "address": "192.168.1.121",
+      "current_volume": 0
+    },
+    {
+      "type": "stirrer",
+      "x": 80,
+      "y": 240,
+      "internalId": 20,
+      "label": "stirrer_filter",
+      "id": "stirrer_filter",
+      "class": "Microstar75Stirrer",
+      "name": "stirrer_filter",
+      "port": "COM5",
+      "address": "",
+      "mode": "serial"
+    },
+    {
+      "type": "chiller",
+      "x": 160,
+      "y": 320,
+      "internalId": 3,
+      "label": "chiller_filter",
+      "id": "chiller_filter",
+      "class": "CF41Chiller",
+      "name": "chiller_filter",
+      "min_temp": -40,
+      "max_temp": 140,
+      "port": "COM6",
+      "address": "",
+      "mode": "serial"
+    },
+    {
+      "type": "flask",
+      "x": 240,
+      "y": 200,
+      "label": "flask_cyclohexylamine",
+      "id": "flask_cyclohexylamine",
+      "internalId": 9,
+      "max_volume": 100,
+      "current_volume": 0,
+      "class": "ChemputerFlask",
+      "chemical": "cyclohexylamine",
+      "name": "flask_cyclohexylamine"
+    },
+    {
+      "id": "flask_CH2Cl2",
+      "type": "flask",
+      "x": 480,
+      "y": 240,
+      "internalId": 22,
+      "label": "flask_CH2Cl2",
+      "class": "ChemputerFlask",
+      "name": "flask_CH2Cl2",
+      "chemical": "CH2Cl2",
+      "current_volume": 300,
+      "max_volume": 300,
+      "can_filter": false
+    },
+    {
+      "id": "flask_aqueous NaHCO3",
+      "type": "flask",
+      "x": 760,
+      "y": 200,
+      "internalId": 44,
+      "label": "flask_aqueous NaHCO3",
+      "class": "ChemputerFlask",
+      "name": "flask_aqueous NaHCO3",
+      "chemical": "aqueous NaHCO3",
+      "current_volume": 50,
+      "max_volume": 50,
+      "can_filter": false
+    },
+    {
+      "id": "flask_TBTU",
+      "type": "flask",
+      "x": 680,
+      "y": 280,
+      "internalId": 5,
+      "label": "flask_TBTU",
+      "class": "ChemputerFlask",
+      "name": "flask_TBTU",
+      "chemical": "TBTU",
+      "current_volume": 100,
+      "max_volume": 100,
+      "can_filter": false
+    },
+    {
+      "id": "flask_DIPEA",
+      "type": "flask",
+      "x": 600,
+      "y": 200,
+      "internalId": 52,
+      "label": "flask_DIPEA",
+      "class": "ChemputerFlask",
+      "name": "flask_DIPEA",
+      "chemical": "DIPEA",
+      "current_volume": 100,
+      "max_volume": 100,
+      "can_filter": false
+    },
+    {
+      "id": "valve_Z",
+      "type": "valve",
+      "x": 160,
+      "y": 120,
+      "internalId": 1,
+      "label": "valve_Z",
+      "class": "ChemputerValve",
+      "name": "valve_Z",
+      "address": "192.168.1.161",
+      "current_volume": 0
+    },
+    {
+      "id": "stirrer_separator",
+      "type": "stirrer",
+      "x": 880,
+      "y": 240,
+      "internalId": 66,
+      "label": "stirrer_separator",
+      "class": "Microstar75Stirrer",
+      "name": "stirrer_separator",
+      "port": "COM7",
+      "address": "",
+      "mode": "serial"
+    },
+    {
+      "id": "sensor_separator",
+      "type": "conductivity_sensor",
+      "x": 960,
+      "y": 360,
+      "internalId": 70,
+      "label": "sensor_separator",
+      "class": "ConductivitySensor",
+      "name": "sensor_separator",
+      "port": "COM4",
+      "address": ""
+    },
+    {
+      "id": "H2O",
+      "type": "flask",
+      "x": 1280,
+      "y": 200,
+      "internalId": 74,
+      "label": "H2O",
+      "class": "ChemputerFlask",
+      "name": "H2O",
+      "chemical": "H2O",
+      "current_volume": 250,
+      "max_volume": 250,
+      "can_filter": false
+    },
+    {
+      "id": "flask_nitrogen",
+      "type": "flask",
+      "x": 400,
+      "y": 320,
+      "class": "ChemputerFlask",
+      "name": "flask_nitrogen",
+      "chemical": "nitrogen",
+      "current_volume": 100,
+      "max_volume": 100,
+      "can_filter": false,
+      "internalId": 54,
+      "label": "flask_nitrogen"
+    },
+    {
+      "id": "2-furanylboronic acid",
+      "type": "flask",
+      "x": 40,
+      "y": 120,
+      "class": "ChemputerFlask",
+      "name": "2-furanylboronic acid",
+      "chemical": "2-furanylboronic acid",
+      "current_volume": 100,
+      "max_volume": 100,
+      "can_filter": false,
+      "internalId": 55,
+      "label": "2-furanylboronic acid"
+    },
+    {
+      "id": "buffer_flask",
+      "type": "flask",
+      "x": 1080,
+      "y": 200,
+      "class": "ChemputerFlask",
+      "name": "buffer_flask",
+      "chemical": "",
+      "current_volume": 250,
+      "max_volume": 250,
+      "can_filter": false,
+      "internalId": 47,
+      "label": "buffer_flask"
+    }
+  ],
+  "links": [
+    {
+      "id": 58,
+      "sourceInternal": 11,
+      "targetInternal": 23,
+      "source": "separator",
+      "target": "valve_Y",
+      "port": "(bottom,4)"
+    },
+    {
+      "id": 34,
+      "sourceInternal": 16,
+      "targetInternal": 17,
+      "source": "valve_H",
+      "target": "pump_H",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 87,
+      "sourceInternal": 16,
+      "targetInternal": 19,
+      "source": "valve_H",
+      "target": "valve_G",
+      "port": "(1,2)"
+    },
+    {
+      "id": 96,
+      "sourceInternal": 16,
+      "targetInternal": 18,
+      "source": "valve_H",
+      "target": "waste_H",
+      "port": "(0,0)"
+    },
+    {
+      "id": 43,
+      "sourceInternal": 16,
+      "targetInternal": 6,
+      "source": "valve_H",
+      "target": "valve_vacuum",
+      "port": "(3,2)"
+    },
+    {
+      "id": 33,
+      "sourceInternal": 17,
+      "targetInternal": 16,
+      "source": "pump_H",
+      "target": "valve_H",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 36,
+      "sourceInternal": 19,
+      "targetInternal": 25,
+      "source": "valve_G",
+      "target": "pump_G",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 88,
+      "sourceInternal": 19,
+      "targetInternal": 16,
+      "source": "valve_G",
+      "target": "valve_H",
+      "port": "(2,1)"
+    },
+    {
+      "id": 89,
+      "sourceInternal": 19,
+      "targetInternal": 23,
+      "source": "valve_G",
+      "target": "valve_Y",
+      "port": "(1,2)"
+    },
+    {
+      "id": 97,
+      "sourceInternal": 19,
+      "targetInternal": 28,
+      "source": "valve_G",
+      "target": "waste_G",
+      "port": "(0,0)"
+    },
+    {
+      "id": 38,
+      "sourceInternal": 23,
+      "targetInternal": 26,
+      "source": "valve_Y",
+      "target": "pump_Y",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 59,
+      "sourceInternal": 23,
+      "targetInternal": 11,
+      "source": "valve_Y",
+      "target": "separator",
+      "port": "(4,bottom)"
+    },
+    {
+      "id": 42,
+      "sourceInternal": 23,
+      "targetInternal": 11,
+      "source": "valve_Y",
+      "target": "separator",
+      "port": "(3,top)"
+    },
+    {
+      "id": 90,
+      "sourceInternal": 23,
+      "targetInternal": 19,
+      "source": "valve_Y",
+      "target": "valve_G",
+      "port": "(2,1)"
+    },
+    {
+      "id": 91,
+      "sourceInternal": 23,
+      "targetInternal": 24,
+      "source": "valve_Y",
+      "target": "valve_K",
+      "port": "(1,2)"
+    },
+    {
+      "id": 98,
+      "sourceInternal": 23,
+      "targetInternal": 29,
+      "source": "valve_Y",
+      "target": "waste_Y",
+      "port": "(0,0)"
+    },
+    {
+      "id": 40,
+      "sourceInternal": 24,
+      "targetInternal": 27,
+      "source": "valve_K",
+      "target": "pump_K",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 92,
+      "sourceInternal": 24,
+      "targetInternal": 23,
+      "source": "valve_K",
+      "target": "valve_Y",
+      "port": "(2,1)"
+    },
+    {
+      "id": 99,
+      "sourceInternal": 24,
+      "targetInternal": 30,
+      "source": "valve_K",
+      "target": "waste_K",
+      "port": "(0,0)"
+    },
+    {
+      "id": 35,
+      "sourceInternal": 25,
+      "targetInternal": 19,
+      "source": "pump_G",
+      "target": "valve_G",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 37,
+      "sourceInternal": 26,
+      "targetInternal": 23,
+      "source": "pump_Y",
+      "target": "valve_Y",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 39,
+      "sourceInternal": 27,
+      "targetInternal": 24,
+      "source": "pump_K",
+      "target": "valve_K",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 76,
+      "sourceInternal": 75,
+      "targetInternal": 12,
+      "source": "vacuum_pump",
+      "target": "rotavap",
+      "port": "(,)"
+    },
+    {
+      "id": 8,
+      "sourceInternal": 0,
+      "targetInternal": 6,
+      "source": "filter",
+      "target": "valve_vacuum",
+      "port": "(bottom,-1)"
+    },
+    {
+      "id": 7,
+      "sourceInternal": 6,
+      "targetInternal": 0,
+      "source": "valve_vacuum",
+      "target": "filter",
+      "port": "(-1,bottom)"
+    },
+    {
+      "id": 4,
+      "sourceInternal": 6,
+      "targetInternal": 72,
+      "source": "valve_vacuum",
+      "target": "vacuum_filter",
+      "port": "(1,0)"
+    },
+    {
+      "id": 2,
+      "sourceInternal": 6,
+      "targetInternal": 16,
+      "source": "valve_vacuum",
+      "target": "valve_H",
+      "port": "(2,3)"
+    },
+    {
+      "id": 21,
+      "sourceInternal": 20,
+      "targetInternal": 0,
+      "source": "stirrer_filter",
+      "target": "filter",
+      "port": "(,)"
+    },
+    {
+      "id": 41,
+      "sourceInternal": 3,
+      "targetInternal": 0,
+      "source": "chiller_filter",
+      "target": "filter",
+      "port": "(,)"
+    },
+    {
+      "id": 51,
+      "sourceInternal": 22,
+      "targetInternal": 16,
+      "source": "flask_CH2Cl2",
+      "target": "valve_H",
+      "port": "(0,5)"
+    },
+    {
+      "id": 10,
+      "sourceInternal": 5,
+      "targetInternal": 19,
+      "source": "flask_TBTU",
+      "target": "valve_G",
+      "port": "(0,4)"
+    },
+    {
+      "id": 53,
+      "sourceInternal": 52,
+      "targetInternal": 19,
+      "source": "flask_DIPEA",
+      "target": "valve_G",
+      "port": "(0,3)"
+    },
+    {
+      "id": 46,
+      "sourceInternal": 44,
+      "targetInternal": 19,
+      "source": "flask_aqueous NaHCO3",
+      "target": "valve_G",
+      "port": "(0,5)"
+    },
+    {
+      "id": 13,
+      "sourceInternal": 14,
+      "targetInternal": 1,
+      "source": "pump_Z",
+      "target": "valve_Z",
+      "port": "(0,-1)"
+    },
+    {
+      "id": 31,
+      "sourceInternal": 1,
+      "targetInternal": 14,
+      "source": "valve_Z",
+      "target": "pump_Z",
+      "port": "(-1,0)"
+    },
+    {
+      "id": 32,
+      "sourceInternal": 1,
+      "targetInternal": 15,
+      "source": "valve_Z",
+      "target": "waste_Z",
+      "port": "(0,0)"
+    },
+    {
+      "id": 48,
+      "sourceInternal": 9,
+      "targetInternal": 1,
+      "source": "flask_cyclohexylamine",
+      "target": "valve_Z",
+      "port": "(0,5)"
+    },
+    {
+      "id": 56,
+      "sourceInternal": 1,
+      "targetInternal": 16,
+      "source": "valve_Z",
+      "target": "valve_H",
+      "port": "(1,2)"
+    },
+    {
+      "id": 57,
+      "sourceInternal": 16,
+      "targetInternal": 1,
+      "source": "valve_H",
+      "target": "valve_Z",
+      "port": "(2,1)"
+    },
+    {
+      "id": 65,
+      "sourceInternal": 1,
+      "targetInternal": 0,
+      "source": "valve_Z",
+      "target": "filter",
+      "port": "(4,top)"
+    },
+    {
+      "id": 67,
+      "sourceInternal": 66,
+      "targetInternal": 11,
+      "source": "stirrer_separator",
+      "target": "separator",
+      "port": "(,)"
+    },
+    {
+      "id": 71,
+      "sourceInternal": 70,
+      "targetInternal": 11,
+      "source": "sensor_separator",
+      "target": "separator",
+      "port": "(,)"
+    },
+    {
+      "id": 73,
+      "sourceInternal": 75,
+      "targetInternal": 72,
+      "source": "vacuum_pump",
+      "target": "vacuum_filter",
+      "port": "(,)"
+    },
+    {
+      "id": 50,
+      "sourceInternal": 12,
+      "targetInternal": 24,
+      "source": "rotavap",
+      "target": "valve_K",
+      "port": "(collect,5)"
+    },
+    {
+      "id": 45,
+      "sourceInternal": 12,
+      "targetInternal": 16,
+      "source": "rotavap",
+      "target": "valve_H",
+      "port": "(evaporate,4)"
+    },
+    {
+      "id": 49,
+      "sourceInternal": 16,
+      "targetInternal": 12,
+      "source": "valve_H",
+      "target": "rotavap",
+      "port": "(4,evaporate)"
+    },
+    {
+      "id": 60,
+      "sourceInternal": 54,
+      "targetInternal": 6,
+      "source": "flask_nitrogen",
+      "target": "valve_vacuum",
+      "port": "(0,3)"
+    },
+    {
+      "id": 68,
+      "sourceInternal": 74,
+      "targetInternal": 24,
+      "source": "H2O",
+      "target": "valve_K",
+      "port": "(0,3)"
+    },
+    {
+      "id": 69,
+      "sourceInternal": 55,
+      "targetInternal": 1,
+      "source": "2-furanylboronic acid",
+      "target": "valve_Z",
+      "port": "(0,2)"
+    },
+    {
+      "id": 61,
+      "sourceInternal": 47,
+      "targetInternal": 23,
+      "source": "buffer_flask",
+      "target": "valve_Y",
+      "port": "(0,5)"
+    },
+    {
+      "id": 62,
+      "sourceInternal": 23,
+      "targetInternal": 47,
+      "source": "valve_Y",
+      "target": "buffer_flask",
+      "port": "(5,0)"
+    }
+  ]
+}

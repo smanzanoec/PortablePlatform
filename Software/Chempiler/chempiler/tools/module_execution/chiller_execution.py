@@ -6,18 +6,20 @@ the Chemputer rig, essentially just wrapping the original class methods.
 """
 
 import logging
-from time import sleep
 import time
+from time import sleep
 
 from chempiler.tools.constants import COOLING_THRESHOLD
-from ..errors import ChempilerError
+
 from ..constants import CHILLER_CLASSES
+from ..errors import ChempilerError
 
 
-class ChillerExecutioner(object):
+class ChillerExecutioner:
     """
     Class for interfacing with the Chiller objects
     """
+
     def __init__(self, graph, simulation):
         """
         Initialiser for the ChillerExecutioner class
@@ -28,8 +30,7 @@ class ChillerExecutioner(object):
         """
         self.graph = graph
         self.simulation = simulation
-        self.logger = logging.getLogger(
-            "main_logger.chiller_executioner_logger")
+        self.logger = logging.getLogger("main_logger.chiller_executioner_logger")
 
     def _get_chiller_object(self, node_name):
         """
@@ -54,11 +55,10 @@ class ChillerExecutioner(object):
                 if node_object.__class__.__name__ in CHILLER_CLASSES:
                     return node_object
             raise KeyError(
-                "ERROR: node {0} has no recognised chiller attached!".format(
-                    node_name))
+                f"ERROR: node {node_name} has no recognised chiller attached!"
+            )
         else:
-            raise KeyError(
-                "ERROR: node {0} is not recognised!".format(node_name))
+            raise KeyError(f"ERROR: node {node_name} is not recognised!")
 
     def start_chiller(self, node_name):
         """
@@ -67,7 +67,7 @@ class ChillerExecutioner(object):
         Args:
             node_name (str): Name of the chiller
         """
-        self.logger.info("Starting chiller {0}...".format(node_name))
+        self.logger.info(f"Starting chiller {node_name}...")
         chiller_obj = self._get_chiller_object(node_name)
         self.graph.acquire(chiller_obj.device_name)
 
@@ -83,7 +83,7 @@ class ChillerExecutioner(object):
         Args:
             node_name (str): Name of the chiller
         """
-        self.logger.info("Stopping chiller {0}...".format(node_name))
+        self.logger.info(f"Stopping chiller {node_name}...")
         chiller_obj = self._get_chiller_object(node_name)
         self.graph.acquire(chiller_obj.device_name)
 
@@ -101,12 +101,11 @@ class ChillerExecutioner(object):
             temp (float): Temperature to set
         """
         chiller_obj = self._get_chiller_object(node_name)
-        sensor_name, sensor_code = self.graph.get_temp_sensor(
-            chiller_obj.device_name)
+        sensor_name, sensor_code = self.graph.get_temp_sensor(chiller_obj.device_name)
 
         self.logger.info(
-            f'Setting temperature for chiller {node_name} to {temp} °C '
-            f'using {sensor_name} probe.'
+            f"Setting temperature for chiller {node_name} to {temp} °C "
+            f"using {sensor_name} probe."
         )
         self.graph.acquire(chiller_obj.device_name)
 
@@ -124,18 +123,21 @@ class ChillerExecutioner(object):
             cooling_power (int): Cooling power in % (range 0..100)
         """
         self.logger.info(
-            "Setting cooling power for chiller {0} to {1}%...".format(
-                node_name, cooling_power))
+            "Setting cooling power for chiller {} to {}%...".format(
+                node_name, cooling_power
+            )
+        )
         chiller_obj = self._get_chiller_object(node_name)
         self.graph.acquire(chiller_obj.device_name)
 
         # Check chiller_obj has `set_cooling_power` method
-        if hasattr(chiller_obj, 'set_cooling_power'):
+        if hasattr(chiller_obj, "set_cooling_power"):
             chiller_obj.set_cooling_power(cooling_power=cooling_power)
         else:
             self.graph.release(chiller_obj.device_name)
             raise ChempilerError(
-                f'Chiller "{node_name}" has no method `set_cooling_power`')
+                f'Chiller "{node_name}" has no method `set_cooling_power`'
+            )
         self.logger.info("Done.")
 
         self.graph.release(chiller_obj.device_name)
@@ -152,17 +154,21 @@ class ChillerExecutioner(object):
         """
         self.logger.warning("This may fail depending on your type of Chiller!")
         self.logger.info(
-            "Chiller {0}: Setting ramp duration to {1}s and temperature to\
- {2}°C...".format(node_name, ramp_duration, temp))
+            "Chiller {}: Setting ramp duration to {}s and temperature to\
+ {}°C...".format(
+                node_name, ramp_duration, temp
+            )
+        )
         chiller_obj = self._get_chiller_object(node_name)
         self.graph.acquire(chiller_obj.device_name)
 
-        if hasattr(chiller_obj, 'ramp_temperature'):
+        if hasattr(chiller_obj, "ramp_temperature"):
             chiller_obj.ramp_temperature(temp, ramp_duration)
         else:
             self.graph.release(chiller_obj.device_name)
             raise ChempilerError(
-                f'Chiller "{node_name}" has no method `set_cooling_power`')
+                f'Chiller "{node_name}" has no method `set_cooling_power`'
+            )
         self.logger.info("Done.")
 
         self.graph.release(chiller_obj.device_name)
@@ -188,31 +194,37 @@ class ChillerExecutioner(object):
                 continuing. Only applies when going to RT.
         """
         chiller_obj = self._get_chiller_object(node_name)
-        sensor_name, sensor_code = self.graph.get_temp_sensor(
-            chiller_obj.device_name)
+        sensor_name, sensor_code = self.graph.get_temp_sensor(chiller_obj.device_name)
 
         if self.simulation:
             self.logger.info(
-                f"Waiting for temperature using sensor {sensor_name}... Done.")
+                f"Waiting for temperature using sensor {sensor_name}... Done."
+            )
         else:
             near_target_start_t = 0
             sensor_name, sensor_code = self.graph.get_temp_sensor(node_name)
             self.graph.acquire(chiller_obj.device_name)
 
             setpoint = chiller_obj.get_temperature_setpoint()
-            self.logger.info(f"Chiller {node_name} waiting to reach "
-                             f"{setpoint} °C at {sensor_name} sensor...")
+            self.logger.info(
+                f"Chiller {node_name} waiting to reach "
+                f"{setpoint} °C at {sensor_name} sensor..."
+            )
             if chiller_obj.get_temperature(sensor_code) < setpoint:
                 # approach from below
-                while (abs(chiller_obj.get_temperature(sensor_code) - setpoint)
-                       > COOLING_THRESHOLD):
+                while (
+                    abs(chiller_obj.get_temperature(sensor_code) - setpoint)
+                    > COOLING_THRESHOLD
+                ):
 
                     # If setpoint is RT
                     if 18 <= setpoint <= 25:
 
                         # If acceptable value RT reached.
-                        if (chiller_obj.get_temperature(sensor_code)
-                                > setpoint - relaxed_cooling_threshold):
+                        if (
+                            chiller_obj.get_temperature(sensor_code)
+                            > setpoint - relaxed_cooling_threshold
+                        ):
 
                             # If this is the first time the near point has been
                             # reached start clock.
@@ -221,25 +233,32 @@ class ChillerExecutioner(object):
 
                             # If near temp has been reached for greater than
                             # timeout value, break.
-                            elif (time.time() - near_target_start_t
-                                    > final_stage_timeout):
+                            elif (
+                                time.time() - near_target_start_t > final_stage_timeout
+                            ):
                                 break
 
                     self.logger.info(
-                        "Still heating... Current temperature: {0}°C".format(
-                            chiller_obj.get_temperature(sensor_code)))
+                        "Still heating... Current temperature: {}°C".format(
+                            chiller_obj.get_temperature(sensor_code)
+                        )
+                    )
                     sleep(5)
             # approach from above
             elif chiller_obj.get_temperature(sensor_code) > setpoint:
-                while (abs(chiller_obj.get_temperature(sensor_code) - setpoint)
-                       > COOLING_THRESHOLD):
+                while (
+                    abs(chiller_obj.get_temperature(sensor_code) - setpoint)
+                    > COOLING_THRESHOLD
+                ):
 
                     # If setpoint is RT
                     if 18 <= setpoint <= 25:
 
                         # If acceptable value near target temp reached.
-                        if (chiller_obj.get_temperature(sensor_code)
-                                < setpoint + relaxed_cooling_threshold):
+                        if (
+                            chiller_obj.get_temperature(sensor_code)
+                            < setpoint + relaxed_cooling_threshold
+                        ):
 
                             # If this is the first time the near point has been
                             # reached start clock.
@@ -248,13 +267,16 @@ class ChillerExecutioner(object):
 
                             # If near temp has been reached for greater than
                             # timeout value, break.
-                            elif (time.time() - near_target_start_t
-                                    > final_stage_timeout):
+                            elif (
+                                time.time() - near_target_start_t > final_stage_timeout
+                            ):
                                 break
 
                     self.logger.info(
-                        "Still cooling... Current temperature: {0}°C".format(
-                            chiller_obj.get_temperature(sensor_code)))
+                        "Still cooling... Current temperature: {}°C".format(
+                            chiller_obj.get_temperature(sensor_code)
+                        )
+                    )
                     sleep(5)
 
             self.graph.release(chiller_obj.device_name)

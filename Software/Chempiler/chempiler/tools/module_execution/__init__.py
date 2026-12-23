@@ -5,6 +5,9 @@
 .. package:: module_execution
    :platform: Windows
    :synopsis: Collection of hardware simulation classes
+   :license: BSD 3-clause
+.. packageauthor:: Graham Keenan <Graham.Keenan@glasgow.ac.uk>
+.. packageauthor:: Sebastian Steiner <s.steiner.1@research.gla.ac.uk>
 
 (c) 2018 The Cronin Group, University of Glasgow
 

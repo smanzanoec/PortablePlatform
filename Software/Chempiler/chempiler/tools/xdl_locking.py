@@ -1,5 +1,6 @@
 from .errors import ChempilerError
 
+
 class ChempilerXDLLockReleaseError(ChempilerError):
     def __init__(self, node, locked_pid, released_pid):
         self.node = node
@@ -7,10 +8,9 @@ class ChempilerXDLLockReleaseError(ChempilerError):
         self.released_pid = released_pid
 
     def __str__(self):
-        return (
-            f'Node {self.node} trying to release lock with PID {self.released_pid},\
-when lock was acquired with PID {self.locked_pid}.'
-        )
+        return f"Node {self.node} trying to release lock with PID {self.released_pid},\
+when lock was acquired with PID {self.locked_pid}."
+
 
 class XDLLock:
     """The following class holds the current lock state for a given

@@ -1,74 +1,78 @@
-# The Chempiler
+# Chempiler
 
-This repo contains the Chempiler library, which is the base layer for operating
-the Chemputer platform. It maps platform graphs to device drivers, and provides
-a platform controller for ChemputerXDL to execute steps with.
+Chempiler is the base layer for operating the Chemputer and BaristaBot platforms. It maps a platform graph onto device drivers and provides the controller that XDL uses to execute steps.
 
-### Contributors
+## Authors
 
 - Graham Keenan - Graham.Keenan@glasgow.ac.uk
 - Sebastian Steiner - s.steiner.1@research.gla.ac.uk
 - Hessam Mehr - hessam.mehr@glasgow.ac.uk
 - Matthew Craven - matthew.craven@glasgow.ac.uk
-- Sebastian Manzano - sebastian.manzano@glasgow.ac.uk
+- J. Sebastián Manzano - sebastian.manzano@glasgow.ac.uk
 
-### Prerequisites
+## Requirements
 
-- Python 3.7+
-- networkx
-- pyserial
-- OpenCV
+- Python 3.12
+- [uv](https://docs.astral.sh/uv/)
+- networkx, numpy, pyserial, and OpenCV
 
-### Usage
+## Install
+
+PortablePlatform installs this package from `Software/wheels`:
+
+```bash
+./install.sh
+```
+
+To rebuild the wheel from this folder:
+
+```bash
+uv build --out-dir ../wheels
+```
+
+To install this source tree into the PortablePlatform virtualenv:
+
+```bash
+uv pip install --python ../../.venv/bin/python -e .
+```
+
+## Usage
 
 ```python
 from chempiler import Chempiler
 import ChemputerAPI
+import SerialLabware
 
 c = Chempiler(
     experiment_code="my-experiment",
-    output_dir="experiments/my-experiment",
     graph_file="my-graph.json",
-    simulation=False,
-    device_modules=[ChemputerAPI]
+    output_dir="experiments/my-experiment",
+    simulation=True,
+    device_modules=[ChemputerAPI, SerialLabware],
 )
 ```
 
-### Run Tests
+`graph_file` is the JSON graph of pumps, valves, vessels, and sensors. `device_modules` lists the packages that provide those device classes. BaristaBot runs pass both `ChemputerAPI` and `SerialLabware`. Set `simulation=True` to run without hardware.
 
-To run the test suite and make sure your installation is working correctly:
+XDL uses this controller after a procedure is prepared:
 
 ```python
-pytest tests -rf
+from xdl import XDL
+from baristabotxdl import BaristabotPlatform
+
+xdl = XDL(xdl="nardil.xdl", platform=BaristabotPlatform)
+xdl.prepare_for_execution(graph_file="nardil.json", testing=True)
+xdl.execute(c)
 ```
 
-### Developing
-
-The following instructions are intended for Chempiler developers (as opposed to Chempiler users).
-
-To make enhancements to the Chempiler, you will want to install it in development mode. By doing this, you `chempiler` package is kept up-to-date with the changes that you make to the code so you won't have to re-install the package to make your changes visible.
+## Tests
 
 ```bash
-git clone <git URL for this repo>
-cd Chempiler
-pip install -r requirements.txt
-pip install -e .
+../../.venv/bin/python -m pytest tests -rf
 ```
 
-To run the unit tests that come with the Chempiler, you will need to install the `ChemputerAPI` and `SerialLabware` packages as well.
+The tests also need `ChemputerAPI` and `SerialLabware`.
 
-## Project structure
+## License
 
-This repository contains the following subfolders and files in the `chempiler` folder.
-
-NOTE: A lot of the functionality in this repo (especially `tools.module_execution`) has been duplicated in ChemputerXDL and is no longer used. For now,
-it has not been removed for legacy reasons. However, sometimes it leads to duplication of effort when making updates.
-In the future it would be good to trim down this repo, so that Chempiler and ChemputerXDL have well-defined unique
-purposes, and do not do each other's jobs.
-
-Known duplicate functionality:
-
-- Separate phases
-- Wait for temp
-- Set temperature
-- Vent vacuum
+AGPL-3.0. See `LICENSE.txt`.

@@ -6,31 +6,31 @@ useful in organic chemical synthesis. Notably, it exposes the `separate_phases`
 function, which is a fairly robust phase separation procedure based on
 conductivtiy measurements, currently tied to `SerialLabware.ConductivitySensor`.
 """
-from typing import Callable, List, Union, Tuple, Dict, Any
-import logging
-import json
-import time
-import copy
-import math
-from typing import Sequence
 
-import numpy as np
-from networkx import MultiDiGraph
+import copy
+import json
+import logging
+import math
+import statistics
+import time
+from collections.abc import Sequence
+from typing import Any, Callable, Union
+
+from networkx import MultiDiGraph, NetworkXNoPath
 
 from .. import constants
 from ..errors import ChempilerError, ChempilerInvalidPortError
 from ..graph import ChempilerPathStep
 
-from threading import Thread
 
-class PumpExecutioner(object):
-
+class PumpExecutioner:
     """
     Executes the Pump movements around the platform_server
     """
 
     def __init__(
-        self, graph: MultiDiGraph,
+        self,
+        graph: MultiDiGraph,
         simulation: bool,
         crash_dump: str,
     ) -> None:
@@ -71,18 +71,17 @@ class PumpExecutioner(object):
         dump = {}
         for node in self.graph.nodes:
             node_crash_dump = {}
-            class_node = self.graph[node]["class"]
-            if (class_node == "ChemputerPump"
-                    or class_node == "ChemputerValve"):
+            class_node = self.graph.nodes[node]["class"]
+            if class_node == "ChemputerPump" or class_node == "ChemputerValve":
                 continue
-            for key, value in self.graph[node].items():
+            for key, value in self.graph.nodes[node].items():
                 if key in self.crash_dump_keys:  # if we want to save the item
                     node_crash_dump[key] = value
 
             dump[node] = node_crash_dump
         self._crash_dump_json(dump)
 
-    def _crash_dump_json(self, data: Dict):
+    def _crash_dump_json(self, data: dict):
         """
         Dumps the dictionary to file
         """
@@ -96,10 +95,7 @@ class PumpExecutioner(object):
 
     @staticmethod
     def default_discriminant(
-        positive_edge=False,
-        negative_edge=False,
-        sensitivity=5,
-        min_points=6
+        positive_edge=False, negative_edge=False, sensitivity=5, min_points=6
     ) -> Callable[[Sequence[float]], bool]:
         """
         Factory method to return a customized discriminant function with the
@@ -140,12 +136,14 @@ class PumpExecutioner(object):
             if len(points) < min_points:
                 return False
             # maximum standard deviation in the absence of a phase change
-            std = max(np.std(points[-min_points:-1]), 5.0)
-            delta = points[-1] - np.mean(points[-min_points:-1])
-            if ((delta > sensitivity * std and positive_edge)
-                    or (-delta > sensitivity * std and negative_edge)):
+            std = max(statistics.pstdev(points[-min_points:-1]), 5.0)
+            delta = points[-1] - statistics.mean(points[-min_points:-1])
+            if (delta > sensitivity * std and positive_edge) or (
+                -delta > sensitivity * std and negative_edge
+            ):
                 return True
             return False
+
         return discriminant
 
     def attached_conductivity_sensor(self, node_name: str):
@@ -166,11 +164,9 @@ class PumpExecutioner(object):
         """
         for node in self.graph.predecessors(node_name):
             node_object = self.graph.obj(node)
-            if hasattr(node_object, "conductivity"):
+            if node_object.__class__.__name__ == "ConductivitySensor":
                 return node_object
-        raise KeyError(
-            "ERROR: node {0} has no conductivity sensor attached!".format(
-                node_name))
+        raise KeyError(f"ERROR: node {node_name} has no conductivity sensor attached!")
 
     def separate_phases(
         self,
@@ -241,43 +237,44 @@ class PumpExecutioner(object):
             mid_pump_speed=constants.SEPARATION_DEFAULT_MID_PUMP_SPEED,
             end_pump_speed=constants.SEPARATION_DEFAULT_END_PUMP_SPEED,
             dest_port=lower_phase_port,
-            through_nodes=lower_phase_through
+            through_nodes=lower_phase_through,
         )
 
         readings = []
         # make an initial reading
         if not self.simulation:
             readings.append(sensor_device.conductivity)
-            self.logger.info(
-                "Initial sensor reading is {0:.2f}.".format(readings[0]))
+            self.logger.info(f"Initial sensor reading is {readings[0]:.2f}.")
 
         # start separation by repeatedly withdrawing some of the lower phase
         # until the ratio between current and initial readings is outside the
         # range `threshold`, `1/threshold`
         separator_pump = None
-        for neighbor in self.graph.graph.neighbors(separator_flask):
+        for neighbor in self.graph.neighbors(separator_flask):
             if self.graph.node_can_route(neighbor):
-                for valve_neighbor in self.graph.graph.neighbors(neighbor):
+                for valve_neighbor in self.graph.neighbors(neighbor):
                     if self.graph.node_can_pump(valve_neighbor):
                         separator_pump = valve_neighbor
         if not separator_pump:
-            raise ChempilerError(f'No pump found attached to {separator_flask}')
+            raise ChempilerError(f"No pump found attached to {separator_flask}")
 
         initial_pump_speed = constants.SEPARATION_DEFAULT_INITIAL_PUMP_SPEED
 
         while True:
-            if (not (self.graph[separator_pump]['current_volume']
-                     + step_size_milliliters
-                     < self.graph[separator_pump]['max_volume'])):
+            if not (
+                self.graph.nodes[separator_pump]["current_volume"]
+                + step_size_milliliters
+                < self.graph.nodes[separator_pump]["max_volume"]
+            ):
                 self.move(
                     src=separator_pump,
                     dest=lower_phase_target,
                     dest_port=lower_phase_port,
-                    volume=self.graph[separator_pump]['current_volume'],
+                    volume=self.graph.nodes[separator_pump]["current_volume"],
                     initial_pump_speed=initial_pump_speed,
                     mid_pump_speed=constants.SEPARATION_DEFAULT_MID_PUMP_SPEED,
                     end_pump_speed=constants.SEPARATION_DEFAULT_END_PUMP_SPEED,
-                    through_nodes=lower_phase_through
+                    through_nodes=lower_phase_through,
                 )
             self.move(
                 src=separator_flask,
@@ -293,29 +290,29 @@ class PumpExecutioner(object):
                 break
             else:
                 readings.append(sensor_device.conductivity)
-                self.logger.info("Sensor reading is {0}.".format(readings[-1]))
+                self.logger.info(f"Sensor reading is {readings[-1]}.")
                 if not discriminant(readings):
                     self.logger.info("Nope still the same phase.")
                 else:
                     self.logger.info("Phase changed! Hurrah!")
                     break
 
-        if self.graph[separator_pump]['current_volume']:
+        if self.graph.nodes[separator_pump]["current_volume"]:
             self.move(
                 src=separator_pump,
                 dest=lower_phase_target,
                 dest_port=lower_phase_port,
-                volume=self.graph[separator_pump]['current_volume'],
+                volume=self.graph.nodes[separator_pump]["current_volume"],
                 initial_pump_speed=initial_pump_speed,
                 mid_pump_speed=constants.SEPARATION_DEFAULT_MID_PUMP_SPEED,
                 end_pump_speed=constants.SEPARATION_DEFAULT_END_PUMP_SPEED,
-                through_nodes=lower_phase_through
+                through_nodes=lower_phase_through,
             )
         if dead_volume_target and dead_volume_target != separator_flask:
             # If dead volume in graph use it
             dead_volume = constants.SEPARATION_DEAD_VOLUME
-            if 'dead_volume' in self.graph[separator_flask]:
-                dead_volume = self.graph[separator_flask]['dead_volume']
+            if "dead_volume" in self.graph.nodes[separator_flask]:
+                dead_volume = self.graph.nodes[separator_flask]["dead_volume"]
 
             # withdraw separator dead volume
             self.logger.info("Now withdrawing dead volume...")
@@ -327,7 +324,7 @@ class PumpExecutioner(object):
                 mid_pump_speed=constants.SEPARATION_DEFAULT_MID_PUMP_SPEED,
                 end_pump_speed=constants.SEPARATION_DEFAULT_END_PUMP_SPEED,
                 dest_port=dead_volume_port,
-                through_nodes=dead_volume_through
+                through_nodes=dead_volume_through,
             )
 
         if upper_phase_target == separator_flask:  # i.e. keep the stuff
@@ -336,7 +333,7 @@ class PumpExecutioner(object):
         else:
             # transfer the upper layer to its destination
             self.logger.info("Done. Now transferring the upper layer...")
-            volume = self.graph[separator_flask]["max_volume"]
+            volume = self.graph.nodes[separator_flask]["max_volume"]
             self.move(
                 src=separator_flask,
                 dest=upper_phase_target,
@@ -345,7 +342,7 @@ class PumpExecutioner(object):
                 mid_pump_speed=constants.SEPARATION_DEFAULT_MID_PUMP_SPEED,
                 end_pump_speed=constants.SEPARATION_DEFAULT_END_PUMP_SPEED,
                 dest_port=upper_phase_port,
-                through_nodes=upper_phase_through
+                through_nodes=upper_phase_through,
             )
             self.logger.info("Done.")
 
@@ -353,31 +350,37 @@ class PumpExecutioner(object):
     # Connect #
     ###########
 
-    def connect_valve(self, valve: str, src_port: int, dest_port: int, volume: int, speed: int): #Triconts
+    # Triconts added volume and speed
+    def connect_valve(
+        self, valve: str, src_port: int, dest_port: int, volume: int, speed: int
+    ):
         """Turns the valve to a port
 
         Arguments:
             valve {str} -- Name of the valve
             port {int} -- Port to turn to
         """
-        if (("route", src_port, dest_port)
-                in self.graph[valve]["obj"].capabilities):
+        if ("route", src_port, dest_port) in self.graph.nodes[valve][
+            "obj"
+        ].capabilities:
             valve_obj = self.graph.obj(valve)
             valve_obj.execute(**{"cmd": ("route", src_port, dest_port)})
             self.logger.info(
-                f"Switched valve {valve} routing {src_port} to {dest_port}")
+                f"Switched valve {valve} routing {src_port} to {dest_port}"
+            )
 
         else:
             raise ValueError(
                 f'("route", {src_port}, {dest_port}) is an invalid command for\
- {valve}')
+ {valve}'
+            )
 
     def connect_nodes(
         self,
         src: str,
         dest: str,
-        volume: int, #Triconts
-        speed: int, #Triconts
+        volume: int,  # Triconts
+        speed: int,  # Triconts
         src_port: Union[str, int] = "",
         dest_port: Union[str, int] = "",
     ) -> None:
@@ -389,11 +392,7 @@ class PumpExecutioner(object):
             src_port (int): Source Port
             dest_port (int): Destination Port
         """
-        src_port, dest_port = self.assign_default_ports(
-            src, dest, src_port, dest_port, connect=True)
-
-        # Backbone can't be used for connections as pumps is attached to
-        # valve -1 port
+        # Find optimal path in case no path exists using default ports
         path = self.graph.find_path(
             src=src,
             dest=dest,
@@ -403,16 +402,55 @@ class PumpExecutioner(object):
             connect=True,
         )
 
+        # Assign default ports if no ports given.
+        sp, dp = self.assign_default_ports(src, dest, src_port, dest_port, connect=True)
+
+        try:
+            # Attempt path finding using default ports
+            # Backbone can't be used for connections as pumps is attached to
+            # valve -1 port
+            path = self.graph.find_path(
+                src=src,
+                dest=dest,
+                src_port=sp,
+                dest_port=dp,
+                use_backbone=False,
+                connect=True,
+            )
+
+            # Assign default ports if pathfinding successful
+            src_port, dest_port = sp, dp
+        except NetworkXNoPath:
+            self.logger.debug(
+                f"Cannot find path from {src} to {dest} using\
+default ports {src_port} => {dest_port}; using optimal path instead."
+            )
+
+        # Acquire device locks
+        devices_to_lock = [
+            step.src for step in path if self.graph.node_is_valve(step.src)
+        ]
+        for device in devices_to_lock:
+            self.graph.acquire(device)
+
         # Operations returned for testing purposes
         operations = []
         prev_step = None
         for step in path:
             if self.graph.node_is_valve(step.src):
                 operations.append(
-                    (step.src, ('route', prev_step.dest_port, step.src_port)))
-                self.connect_valve(step.src, prev_step.dest_port, step.src_port, volume, speed) #Triconts
+                    (step.src, ("route", prev_step.dest_port, step.src_port))
+                )
+                # Triconts
+                self.connect_valve(
+                    step.src, prev_step.dest_port, step.src_port, volume, speed
+                )
 
             prev_step = step
+
+        # Release device locks
+        for device in devices_to_lock:
+            self.graph.release(device)
 
         return operations
 
@@ -430,15 +468,20 @@ class PumpExecutioner(object):
             ChemputerPump -- ChemputerPump object
         """
 
+        valve_class = self.graph.nodes[valve_name]["class"]
+
+        # Triconts
+        if valve_class == constants.CHEMPUTER_TRICONT:
+            return self.graph.nodes[valve_name]["obj"]
+
         # Should only ever return 1 pump, else the topology is broken
         pump = [
-            n for n in self.graph.neighbors(valve_name)
-            if self.graph.node_can_pump(n)
+            n for n in self.graph.neighbors(valve_name) if self.graph.node_can_pump(n)
         ]
 
         if pump:
             # Return first pump object
-            return self.graph[pump[0]]["obj"]
+            return self.graph.nodes[pump[0]]["obj"]
         return None
 
     def get_max_syringe_volume(self) -> float:
@@ -450,16 +493,13 @@ class PumpExecutioner(object):
         """
 
         # Get all pumps in the graph
-        pumps = [
-            p for p in self.graph.nodes
-            if self.graph.node_can_pump(p)
-        ]
+        pumps = [p for p in self.graph.nodes if self.graph.node_can_pump(p)]
         if pumps:
             # Returns the smallest maximum volume of the pumps
-            return min([self.graph[p]["max_volume"] for p in pumps])
+            return min([self.graph.nodes[p]["max_volume"] for p in pumps])
         return None
 
-    def routing_nodes(self, full_path: list) -> (list, list):
+    def routing_nodes(self, full_path: list) -> tuple[Union[list, list]]:
         """Finds all nodes and valves that aren't concerned with pumps
         These nodes just route liquid from one place to another
 
@@ -499,7 +539,10 @@ class PumpExecutioner(object):
         # Return unique lists of each
         return list(set(route_nodes)), list(set(route_valves))
 
-    def connect_routing_valve_cmds(self, valves: list, full_path: list, volume: int, speed: int):
+    # Triconts needed volume and speed
+    def connect_routing_valve_cmds(
+        self, valves: list, full_path: list, volume: int, speed: int
+    ):
         """Connects all valves that just route liquid
 
         Arguments:
@@ -511,9 +554,15 @@ class PumpExecutioner(object):
         for step in full_path:
             # Either source or dest can be not connected to -1
             if step.src in valves and prev_step:
-
-                cmds.append((self.graph.obj(step.src), self.connect_valve_cmd(
-                    step.src, prev_step.dest_port, step.src_port, volume, speed)))
+                # Triconts
+                cmds.append(
+                    (
+                        self.graph.obj(step.src),
+                        self.connect_valve_cmd(
+                            step.src, prev_step.dest_port, step.src_port, volume, speed
+                        ),
+                    )
+                )
 
             prev_step = step
         return cmds
@@ -529,17 +578,13 @@ class PumpExecutioner(object):
         Returns:
             list -- Path with steps pruned
         """
-
         # Remove full routing steps
         path = self.remove_full_routing_steps(path, routing_nodes)
-
         # Combine steps containing routes
         path = self.combine_steps_with_routes(path, routing_nodes)
-
         return path
 
-    def remove_full_routing_steps(
-            self, path: list, routing_nodes: list) -> list:
+    def remove_full_routing_steps(self, path: list, routing_nodes: list) -> list:
         """Removes steps from the path that are purely routing
         E.g [cartridge1, cartridge2], [cartridge2, cartridge3] etc.
 
@@ -558,10 +603,8 @@ class PumpExecutioner(object):
         return path
 
     def combine_steps_with_routes(
-        self,
-        path: List[List[Union[str, str, Tuple]]],
-        routing_nodes: List[str]
-    ) -> List[List[Union[str, str, Tuple]]]:
+        self, path: list[list[Union[str, str, tuple]]], routing_nodes: list[str]
+    ) -> list[list[Union[str, str, tuple]]]:
         """Combines steps that contain a pump and route together
         E.g. [valve1, cartridge1], [cartridge1, valve2] would become
              [valve1, valve2]
@@ -587,15 +630,14 @@ class PumpExecutioner(object):
             # Current step dest and next step src are routing nodes
             if step.dest in routing_nodes and next_step.src in routing_nodes:
                 # Build replacement, logging the position in the list
-                replacements.append((
-                    pos,
-                    ChempilerPathStep(
-                        step.src,
-                        next_step.dest,
-                        step.src_port,
-                        next_step.dest_port
+                replacements.append(
+                    (
+                        pos,
+                        ChempilerPathStep(
+                            step.src, next_step.dest, step.src_port, next_step.dest_port
+                        ),
                     )
-                ))
+                )
 
         # Remove both steps and replace with combined step
         for iteration, rep in enumerate(replacements):
@@ -606,28 +648,27 @@ class PumpExecutioner(object):
 
         return path
 
-    def assign_default_ports(
-            self, src, dest, src_port, dest_port, connect=False):
+    def assign_default_ports(self, src, dest, src_port, dest_port, connect=False):
         """If no port is given assign default port for that node class."""
-        src_class = self.graph[src]['class']
-        dest_class = self.graph[dest]['class']
+        src_class = self.graph.nodes[src]["class"]
+        dest_class = self.graph.nodes[dest]["class"]
         if connect:
             DEFAULT_PORTS = constants.DEFAULT_CONNECT_PORTS
         else:
             DEFAULT_PORTS = constants.DEFAULT_PORTS
 
-        if src_port in [None, '']:
+        if src_port in [None, ""]:
             if src_class in DEFAULT_PORTS:
-                src_port = DEFAULT_PORTS[src_class]['src']
+                src_port = DEFAULT_PORTS[src_class]["src"]
         else:
             try:
                 src_port = int(src_port)
             except ValueError:
                 pass
 
-        if dest_port in [None, '']:
+        if dest_port in [None, ""]:
             if dest_class in DEFAULT_PORTS:
-                dest_port = DEFAULT_PORTS[dest_class]['dest']
+                dest_port = DEFAULT_PORTS[dest_class]["dest"]
         else:
             try:
                 dest_port = int(dest_port)
@@ -646,23 +687,23 @@ class PumpExecutioner(object):
             if step.src in passed_nodes:
                 final_node = split_path[-1][-1].dest
                 if self.graph.node_can_route(final_node):
-                    final_node_pump = self.get_pump_from_valve_name(
-                        final_node).name
+                    final_node_pump = self.get_pump_from_valve_name(final_node).name
                     split_path[-1].append(
                         ChempilerPathStep(
-                            final_node,
-                            final_node_pump,
-                            src_port=-1,
-                            dest_port=0
+                            final_node, final_node_pump, src_port=-1, dest_port=0
                         )
                     )
 
-                    split_path.append([ChempilerPathStep(
-                        final_node_pump,
-                        step.src,
-                        src_port=0,
-                        dest_port=-1,
-                    )])
+                    split_path.append(
+                        [
+                            ChempilerPathStep(
+                                final_node_pump,
+                                step.src,
+                                src_port=0,
+                                dest_port=-1,
+                            )
+                        ]
+                    )
                 else:
                     split_path.append([])
                 passed_nodes = []
@@ -685,14 +726,15 @@ class PumpExecutioner(object):
         initial_pump_speed: float = constants.DEFAULT_INITIAL_PUMP_SPEED,
         mid_pump_speed: float = constants.DEFAULT_MID_PUMP_SPEED,
         end_pump_speed: float = constants.DEFAULT_END_PUMP_SPEED,
-        through_nodes: Union[str, List] = "",
+        through_nodes: Union[str, list] = "",
         use_backbone: bool = True,
         repeats: int = 1,
     ):
         """Given move method args, get pipelined steps."""
         if volume <= 0:
             self.logger.info(
-                f'Trying to move volume <= 0 ({volume}). Not doing anything...')
+                f"Trying to move volume <= 0 ({volume}). Not doing anything..."
+            )
             return []
 
         if speed:
@@ -715,26 +757,41 @@ class PumpExecutioner(object):
             use_backbone=use_backbone,
         )
 
+        # Find optimal path in case no path exists using default ports
+        try:
+            movement_path = self.graph.find_path(
+                src, dest, src_port, dest_port, through_nodes, use_backbone
+            )
+        except NetworkXNoPath as e:
+            raise ChempilerError(e)
+
         # Assign default ports if no ports given.
-        src_port, dest_port = self.assign_default_ports(
-            src, dest, src_port, dest_port)
+        sp, dp = self.assign_default_ports(src, dest, src_port, dest_port)
+        try:
+            # Attempt path finding using default ports
+            movement_path = self.graph.find_path(
+                src, dest, sp, dp, through_nodes, use_backbone
+            )
+
+            # Assign default ports if pathfinding successful
+            src_port, dest_port = sp, dp
+        except NetworkXNoPath:
+            self.logger.debug(
+                f"Cannot find path from {src} to {dest} using\
+default ports {src_port} => {dest_port}; using optimal path instead."
+            )
 
         pipelined_steps = []
 
-        # Get path from src to dest
-        movement_path = self.graph.find_path(
-            src, dest, src_port, dest_port, through_nodes, use_backbone
-        )
-
         # Alt path is a list of paths, but a normal path is just a single path
         # so put it in a list so that it can be used in for loop below.
-        if type(movement_path[0]) != list:
+        if not isinstance(movement_path[0], list):
             movement_path = [movement_path]
 
         if len(movement_path) == 1:
             movement_path = self.split_movement_path(movement_path[0])
 
-        self.logger.debug(f'Movement path: {movement_path}')
+        self.logger.debug(f"Movement path: {movement_path}")
 
         # Alternative paths
         if len(movement_path) > 1:
@@ -744,7 +801,8 @@ class PumpExecutioner(object):
             except KeyError:
                 raise KeyError(
                     f'Node "{movement_path[0][-1].dest}" has no max volume\
- attribute.')
+ attribute.'
+                )
 
             while vol_added < volume:
                 vol_to_add = min(pump_max_volume, volume - vol_added)
@@ -755,7 +813,7 @@ class PumpExecutioner(object):
                         vol_to_add,
                         initial_pump_speed,
                         mid_pump_speed,
-                        end_pump_speed
+                        end_pump_speed,
                     )
 
                 # Get most efficient offset
@@ -764,7 +822,8 @@ class PumpExecutioner(object):
                 while len(pipelined_steps) - offset >= 0:
                     test_steps = self.copy_pipelined_steps(pipelined_steps)
                     test_steps = self.insert_steps(
-                        test_steps, new_pipelined_steps, offset)
+                        test_steps, new_pipelined_steps, offset
+                    )
                     try:
                         self.validate_one_command_per_group_per_node(test_steps)
                     except ChempilerError:
@@ -774,17 +833,20 @@ class PumpExecutioner(object):
 
                 # Add pipelined steps at offset
                 pipelined_steps = self.insert_steps(
-                    pipelined_steps, new_pipelined_steps, offset)
+                    pipelined_steps, new_pipelined_steps, offset
+                )
                 vol_added += vol_to_add
 
         else:
-            pipelined_steps.extend(self.pipeline_path(
-                movement_path[0],
-                volume,
-                initial_pump_speed,
-                mid_pump_speed,
-                end_pump_speed
-            ))
+            pipelined_steps.extend(
+                self.pipeline_path(
+                    movement_path[0],
+                    volume,
+                    initial_pump_speed,
+                    mid_pump_speed,
+                    end_pump_speed,
+                )
+            )
 
         if repeats > 1:
             self.pipeline_repeated_steps(pipelined_steps, repeats)
@@ -798,16 +860,13 @@ class PumpExecutioner(object):
         """
         # Make copies
         original_pipelined_steps = self.copy_pipelined_steps(pipelined_steps)
-        new_pipelined_steps = self.copy_pipelined_steps(
-            original_pipelined_steps
-        )
+        new_pipelined_steps = self.copy_pipelined_steps(original_pipelined_steps)
 
         # Get most efficient offset
         offset = 1
         while len(pipelined_steps) - offset >= 0:
             test_steps = self.copy_pipelined_steps(pipelined_steps)
-            test_steps = self.insert_steps(
-                test_steps, new_pipelined_steps, offset)
+            test_steps = self.insert_steps(test_steps, new_pipelined_steps, offset)
             try:
                 self.validate_one_command_per_group_per_node(test_steps)
             except ChempilerError:
@@ -820,7 +879,7 @@ class PumpExecutioner(object):
             pipelined_steps = self.insert_steps(
                 pipelined_steps,
                 self.copy_pipelined_steps(original_pipelined_steps),
-                offset
+                offset,
             )
 
         return pipelined_steps
@@ -859,33 +918,40 @@ class PumpExecutioner(object):
 
         # Connect all valves that act as routes
         connect_routing_valve_cmds = self.connect_routing_valve_cmds(
-            route_valves, path, volume, mid_pump_speed) #Triconts
+            route_valves, path, volume, mid_pump_speed
+        )  # Triconts
 
         # If moving to a pump, remove the last step as it is causes the valve to
         # try and route from -1 to -1 and the pump to dispense the liquid that
         # has already been moved to it.
-        if self.graph.node_can_pump(path[-1].dest): # Comented in Mixing
-            if not self.graph[path[-1].dest]["class"] == constants.CHEMPUTER_TRICONT: # Triconts
+        if self.graph.node_can_pump(path[-1].dest):
+            node_class = self.graph.nodes[path[-1].dest]["class"]
+            # Triconts
+            if node_class != constants.CHEMPUTER_TRICONT:
                 path.pop()
 
-        # elif self.graph.node_can_pump(path[0].src): # Comented in Mixing
-        #     path.pop(0)
+        # Commented for mixing
+        if self.graph.node_can_pump(path[0].src):
+            node_class = self.graph.nodes[path[0].src]["class"]
+            if node_class != constants.CHEMPUTER_TRICONT:
+                path.pop(0)
 
         # No path, just return or raise Exception
         if not path:
-            self.logger.info(
-                f"No valid path found for {path_src} -- {path_dest}")
+            self.logger.info(f"No valid path found for {path_src} -- {path_dest}")
             return
 
-        path_s = f'Using path: {path[0].src} -> {path[0].dest}'
+        path_s = f"Using path: {path[0].src} -> {path[0].dest}"
         if len(path) > 1:
             for item in path[1:]:
-                path_s += f' -> {item.src}'
-            path_s += f' -> {path[-1].dest}'
+                path_s += f" -> {item.src}"
+            path_s += f" -> {path[-1].dest}"
         self.logger.debug(path_s)
 
         # Clean up the steps, ensuring only pump steps remain
-        if not self.graph[path_src]["class"] == constants.CHEMPUTER_TRICONT: # Triconts
+        # Triconts
+        node_class = self.graph.nodes[path_src]["class"]
+        if node_class != constants.CHEMPUTER_TRICONT:
             path = self.prune_steps(path, route_nodes)
 
         pipelined_step_list = self.pipeline_step_list(
@@ -895,14 +961,14 @@ class PumpExecutioner(object):
             volume,
             initial_pump_speed,
             mid_pump_speed,
-            end_pump_speed
+            end_pump_speed,
         )
 
         pipelined_step_list[0].extend(connect_routing_valve_cmds)
 
         return pipelined_step_list
 
-    def get_step_list_min_pump_volume(self, step_list: List[Tuple]) -> float:
+    def get_step_list_min_pump_volume(self, step_list: list[tuple]) -> float:
         """Get the minimum pump volume of all pumps associated with the given
         step list.
 
@@ -917,39 +983,37 @@ class PumpExecutioner(object):
         for step in step_list:
             src = step.src
             dest = step.dest
-            src_node = self.graph[src]
-            dest_node = self.graph[dest]
-            src_class = src_node['class']
-            dest_class = dest_node['class']
+            src_node = self.graph.nodes[src]
+            dest_node = self.graph.nodes[dest]
+            src_class = src_node["class"]
+            dest_class = dest_node["class"]
 
             # Src is pump, update min volume
-            if src_class == constants.CHEMPUTER_PUMP \
-                or src_class == constants.CHEMPUTER_TRICONT:
-                min_volume = min(min_volume, src_node['max_volume'])
+            if src_class in constants.VALID_PUMPS:
+                min_volume = min(min_volume, src_node["max_volume"])
 
             # Dest is pump, update min volume
-            if dest_class == constants.CHEMPUTER_PUMP \
-                or src_class == constants.CHEMPUTER_TRICONT:
-                min_volume = min(min_volume, dest_node['max_volume'])
+            if dest_class in constants.VALID_PUMPS:
+                min_volume = min(min_volume, dest_node["max_volume"])
 
             # Src is valve, look for pump to update min volume
-            if src_class == constants.CHEMPUTER_VALVE \
-                or src_class == constants.CHEMPUTER_TRICONT:
+            if src_class == constants.CHEMPUTER_VALVE:
                 src_pump = self.graph.get_pump_from_valve_name(src)
                 if src_pump:
                     min_volume = min(
-                        min_volume, self.graph[src_pump.name]['max_volume'])
+                        min_volume, self.graph.nodes[src_pump.name]["max_volume"]
+                    )
 
             # Dest is valve, look for pump to update min volume
-            if dest_class == constants.CHEMPUTER_VALVE \
-                or src_class == constants.CHEMPUTER_TRICONT:
+            if dest_class == constants.CHEMPUTER_VALVE:
                 dest_pump = self.graph.get_pump_from_valve_name(dest)
                 if dest_pump:
                     min_volume = min(
-                        min_volume, self.graph[dest_pump.name]['max_volume'])
+                        min_volume, self.graph.nodes[dest_pump.name]["max_volume"]
+                    )
 
         return min_volume
-        
+
     def pipeline_step_list(
         self,
         src,
@@ -958,7 +1022,7 @@ class PumpExecutioner(object):
         volume,
         initial_pump_speed,
         mid_pump_speed,
-        end_pump_speed
+        end_pump_speed,
     ):
         pipelined_step_list = []
         pipeline_pos = 0
@@ -985,8 +1049,9 @@ class PumpExecutioner(object):
 
             if pos == 0:
                 # First step, src pump
-                if self.graph[src]['class'] == constants.CHEMPUTER_PUMP \
-                    or self.graph[src]['class'] == constants.CHEMPUTER_TRICONT: #Triconts
+                # Triconts
+                node_class = self.graph.nodes[src]["class"]
+                if node_class in constants.VALID_PUMPS:
                     speed = mid_pump_speed
                 # First step, src not pump
                 else:
@@ -997,8 +1062,9 @@ class PumpExecutioner(object):
                 speed = end_pump_speed
 
                 # Last step, moving to pump
-                if self.graph[dest]['class'] == constants.CHEMPUTER_PUMP \
-                    or self.graph[src]['class'] == constants.CHEMPUTER_TRICONT: #Triconts
+                # Triconts
+                node_class = self.graph.nodes[dest]["class"]
+                if node_class in constants.VALID_PUMPS:
                     speed = initial_pump_speed
 
             # Start pumping again if the first 2 steps are cleared
@@ -1012,7 +1078,7 @@ class PumpExecutioner(object):
                     volume,
                     initial_pump_speed,
                     mid_pump_speed,
-                    end_pump_speed
+                    end_pump_speed,
                 )
                 recursive = True
                 for i in range(len(next_step_list)):
@@ -1043,7 +1109,7 @@ class PumpExecutioner(object):
                 volume,
                 initial_pump_speed,
                 mid_pump_speed,
-                end_pump_speed
+                end_pump_speed,
             )
             for i in range(len(next_step_list)):
                 actual_i = pipeline_pos + i
@@ -1073,14 +1139,14 @@ class PumpExecutioner(object):
         return new_pipelined_steps
 
     def print_pipelined_step_list(self, pipelined_step_list):
-        self.logger.debug('[')
-        indent = '    '
+        self.logger.debug("[")
+        indent = "    "
         for step_group in pipelined_step_list:
-            self.logger.debug(indent + '[')
+            self.logger.debug(indent + "[")
             for device, cmd in step_group:
                 self.logger.debug(f'{indent*2}("{device.name}", {cmd}),')
-            self.logger.debug(indent + '],')
-        self.logger.debug(']')
+            self.logger.debug(indent + "],")
+        self.logger.debug("]")
 
     ########
     # Move #
@@ -1097,7 +1163,7 @@ class PumpExecutioner(object):
         initial_pump_speed: float = constants.DEFAULT_INITIAL_PUMP_SPEED,
         mid_pump_speed: float = constants.DEFAULT_MID_PUMP_SPEED,
         end_pump_speed: float = constants.DEFAULT_END_PUMP_SPEED,
-        through_nodes: Union[str, List] = "",
+        through_nodes: Union[str, list] = "",
         use_backbone: bool = True,
         repeats: int = 1,
     ):
@@ -1124,11 +1190,25 @@ class PumpExecutioner(object):
                 efficient than using repeats=3 as repeats=3 means everything
                 is pipelined.
         """
+        volume_to_move = volume
+        volume_to_move_for_tracking = volume
+        if volume == "all":
+            current_volume = self.graph.nodes[src]["current_volume"]
+            # Add current volume to little extra just to make sure transfer
+            # is complete.
+            volume_to_move = current_volume + max(
+                constants.MOVE_ALL_MIN_EXCESS,
+                current_volume * constants.MOVE_ALL_EXCESS_FACTOR,
+            )
+
+            # Don't include excess when updating current_volumes in the graph.
+            volume_to_move_for_tracking = current_volume
+
         # Get pipelined steps
         pipelined_steps = self.get_pipelined_steps(
             src=src,
             dest=dest,
-            volume=volume,
+            volume=volume_to_move,
             src_port=src_port,
             dest_port=dest_port,
             speed=speed,
@@ -1137,7 +1217,7 @@ class PumpExecutioner(object):
             end_pump_speed=end_pump_speed,
             through_nodes=through_nodes,
             use_backbone=use_backbone,
-            repeats=repeats
+            repeats=repeats,
         )
 
         if not pipelined_steps:
@@ -1146,27 +1226,87 @@ class PumpExecutioner(object):
         # Logging
         self.print_pipelined_step_list(pipelined_steps)
 
-        self.logger.info(self.move_log_message(
-            volume=volume, src=src, dest=dest, src_port=src_port,
-            dest_port=dest_port, initial_pump_speed=initial_pump_speed,
-            mid_pump_speed=mid_pump_speed, end_pump_speed=end_pump_speed,
-            through_nodes=through_nodes, use_backbone=use_backbone
-        ))
+        self.logger.info(
+            self.move_log_message(
+                volume=volume_to_move,
+                src=src,
+                dest=dest,
+                src_port=src_port,
+                dest_port=dest_port,
+                initial_pump_speed=initial_pump_speed,
+                mid_pump_speed=mid_pump_speed,
+                end_pump_speed=end_pump_speed,
+                through_nodes=through_nodes,
+                use_backbone=use_backbone,
+            )
+        )
 
         # Execute piplined steps
         self.execute_pipelined_steps(pipelined_steps)
-        self.graph[src]['current_volume'] -= volume
-        if self.graph[src]['current_volume'] < 0:
-            self.logger.warning(
-                f'Negative flask volume: {src}\
- {self.graph[src]["current_volume"]} mL. Setting to 0.')
-            self.graph[src]['current_volume'] = 0
-        self.graph[dest]['current_volume'] += volume
 
-        # Dump graph in case user needs to reload volumes and resume execution.
+        self.update_volume_tracking(
+            volume_to_move_for_tracking, src, dest, src_port, dest_port
+        )
+
         self._dump_graph()
 
         return pipelined_steps
+
+    def update_volume_tracking(self, volume, src, dest, src_port, dest_port):
+        src_node = self.graph.nodes[src]
+
+        # Don't update volume tracking when moving inert gas
+        if self.node_is_inert_gas(src):
+            return
+
+        # Don't update volume tracking when moving inert gas in a split
+        # src -> pump + pump -> dest double move command. This works because
+        # the first move will not update the pump current volume as inert gas
+        # is being moved. So can check for that here, and make sure no update
+        # is made when the gas is moved from the pump to the dest.
+        elif src_node["class"] == constants.VALID_PUMPS:
+            if src_node["current_volume"] == 0:
+                return
+
+        # Update src volume, ignoring collection flask of rotavap
+        if src_port != "collect":
+            # Don't track volumes in rotary evporator collection flask
+            src_node["current_volume"] -= volume
+            if src_node["current_volume"] < 0:
+                self.logger.warning(
+                    f'Negative flask volume: {src}\
+{src_node["current_volume"]} mL. Setting to 0.'
+                )
+                src_node["current_volume"] = 0
+
+        # Update dest volume, ignoring collection flask of rotavap
+        if dest_port != "collect":
+            dest_node = self.graph.nodes[dest]
+            dest_node["current_volume"] += volume
+            current_volume = dest_node["current_volume"]
+
+            # Check if 'max_volume' given in graph. For modular wheel it is
+            # not given.
+            if "max_volume" in dest_node:
+                max_volume = dest_node["max_volume"]
+                if current_volume > max_volume:
+                    self.logger.warning(
+                        f"Overfilled flask volume: {dest}\
+    {current_volume} mL exceeds {dest} max volume {max_volume} mL. Setting\
+    current_volume to {max_volume} mL."
+                    )
+                    dest_node["current_volume"] = max_volume
+
+    def node_is_inert_gas(self, node: str) -> bool:
+        """Return ``True`` if node is inert gas flask otherwise return
+        ``False``.
+        """
+        node_data = self.graph.nodes[node]
+        if node_data["class"] == constants.CHEMPUTER_FLASK:
+            if "chemical" in node_data:
+                if node_data["chemical"].lower() in constants.INERT_GAS_NAMES:
+                    return True
+        return False
 
     def move_duration(
         self,
@@ -1179,7 +1319,7 @@ class PumpExecutioner(object):
         initial_pump_speed: float = constants.DEFAULT_INITIAL_PUMP_SPEED,
         mid_pump_speed: float = constants.DEFAULT_MID_PUMP_SPEED,
         end_pump_speed: float = constants.DEFAULT_END_PUMP_SPEED,
-        through_nodes: Union[str, List] = "",
+        through_nodes: Union[str, list] = "",
         use_backbone: bool = True,
         repeats: int = 1,
     ):
@@ -1198,7 +1338,7 @@ class PumpExecutioner(object):
             end_pump_speed=end_pump_speed,
             through_nodes=through_nodes,
             use_backbone=use_backbone,
-            repeats=repeats
+            repeats=repeats,
         )
 
         total_duration = 0
@@ -1215,14 +1355,14 @@ class PumpExecutioner(object):
 
         return total_duration
 
-    def cmd_duration(self, cmd: Dict[str, Any]):
+    def cmd_duration(self, cmd: dict[str, Any]):
         """Get estimated duration of given cmd.
 
         Args:
             cmd (Dict[str, Any]): Command to get estimated duration from.
         """
-        if 'volume' in cmd and 'speed' in cmd:
-            return (cmd['volume'] / cmd['speed']) * 60
+        if "volume" in cmd and "speed" in cmd:
+            return (cmd["volume"] / cmd["speed"]) * 60
         return 1
 
     def move_locks(
@@ -1236,13 +1376,18 @@ class PumpExecutioner(object):
         initial_pump_speed: float = constants.DEFAULT_INITIAL_PUMP_SPEED,
         mid_pump_speed: float = constants.DEFAULT_MID_PUMP_SPEED,
         end_pump_speed: float = constants.DEFAULT_END_PUMP_SPEED,
-        through_nodes: Union[str, List] = "",
+        through_nodes: Union[str, list] = "",
         use_backbone: bool = True,
         repeats: int = 1,
     ):
         """Get locks associated with move command corresponding to the given
         params.
         """
+        # Use arbitrary volume if 'all' keyword used. Volume doesn't matter
+        # here.
+        if volume == "all":
+            volume = 10
+
         pipelined_steps = self.get_pipelined_steps(
             src=src,
             dest=dest,
@@ -1255,7 +1400,7 @@ class PumpExecutioner(object):
             end_pump_speed=end_pump_speed,
             through_nodes=through_nodes,
             use_backbone=use_backbone,
-            repeats=repeats
+            repeats=repeats,
         )
         locks = []
 
@@ -1263,13 +1408,12 @@ class PumpExecutioner(object):
         for step_group in pipelined_steps:
             for device, _ in step_group:
                 locks.append(device.name)
-        src_node = self.graph[src]
+        src_node = self.graph.nodes[src]
 
         # Don't add reagent flasks to locks as they can be used by multiple
         # processes at once as long as different pumps/valves are being used to
         # withdraw the reagent.
-        if (src_node['class'] == constants.CHEMPUTER_FLASK
-                and src_node['chemical']):
+        if src_node["class"] == constants.CHEMPUTER_FLASK and src_node.get("chemical"):
             pass
         else:
             locks.append(src)
@@ -1292,14 +1436,14 @@ class PumpExecutioner(object):
         through_nodes,
         use_backbone,
     ):
-        msg = f'Moving {volume} mL from {src} ({src_port}) to {dest}\
- ({dest_port})'
+        msg = f"Moving {volume} mL from {src} ({src_port}) to {dest}\
+ ({dest_port})"
         if through_nodes:
-            if type(through_nodes) == str:
+            if isinstance(through_nodes, str):
                 through_nodes = [through_nodes]
             msg += f' through {", ".join(through_nodes)}'
-        msg += f'. (Speed - Initial: {initial_pump_speed}, Mid:\
- {mid_pump_speed}, End: {end_pump_speed})'
+        msg += f". (Speed - Initial: {initial_pump_speed}, Mid:\
+ {mid_pump_speed}, End: {end_pump_speed})"
         return msg
 
     ##############
@@ -1317,8 +1461,8 @@ class PumpExecutioner(object):
         initial_pump_speed: float = constants.DEFAULT_INITIAL_PUMP_SPEED,
         mid_pump_speed: float = constants.DEFAULT_MID_PUMP_SPEED,
         end_pump_speed: float = constants.DEFAULT_END_PUMP_SPEED,
-        through_nodes: Union[str, List] = "",
-        use_backbone: bool = True
+        through_nodes: Union[str, list] = "",
+        use_backbone: bool = True,
     ):
         """Sanity check move command args."""
 
@@ -1327,18 +1471,21 @@ class PumpExecutioner(object):
 
         # Check not trying to move greater than max volume.
         if self.graph.node_can_pump(src):
-            pump_max_volume = self.graph[src]['max_volume']
+            pump_max_volume = self.graph.nodes[src]["max_volume"]
             if volume > pump_max_volume:
                 raise ChempilerError(
                     f"Trying to pump {volume} from pump with max volume\
- {pump_max_volume}")
+ {pump_max_volume}"
+                )
 
         # Check dest has max volume and it is not less than move volume
         if self.graph.node_can_pump(dest):
-            dest_max_volume = self.graph[dest]['max_volume']
+            dest_max_volume = self.graph.nodes[dest]["max_volume"]
             if volume > dest_max_volume:
-                raise ChempilerError(f"Trying to pump {volume} to pump with\
- max volume {dest_max_volume}")
+                raise ChempilerError(
+                    f"Trying to pump {volume} to pump with\
+ max volume {dest_max_volume}"
+                )
 
         # Check speeds are all legal
         for speed in [initial_pump_speed, mid_pump_speed, end_pump_speed]:
@@ -1346,28 +1493,21 @@ class PumpExecutioner(object):
                 raise ChempilerError("Move speeds must be greater than 0.")
 
             elif speed > 200:
-                raise ChempilerError(
-                    "Move speed too high. Max speed 200 mL/min.")
+                raise ChempilerError("Move speed too high. Max speed 200 mL/min.")
 
-        # # Check src/dest are different # Commented in Mixing
-        # if src == dest and not through_nodes:
-        #     raise ChempilerError(f"Trying to move to/from same node ({src}).")
+        # Check src/dest are different # Commented in Mixing
+        if src == dest and not through_nodes:
+            raise ChempilerError(f"Trying to move to/from same node ({src}).")
 
     def validate_port(self, node, port):
-        if node and port not in [None, '']:
-            node_class = self.graph[node]['class']
+        if node and port not in [None, ""]:
+            node_class = self.graph.nodes[node]["class"]
             valid_ports = constants.VALID_PORTS[node_class]
             if port not in valid_ports:
                 raise ChempilerInvalidPortError(node, node_class, port)
 
     def validate_len_pipeline(
-        self,
-        step_list,
-        pipelined_step_list,
-        volume,
-        pump_max_volume,
-        src,
-        dest
+        self, step_list, pipelined_step_list, volume, pump_max_volume, src, dest
     ):
 
         # Change backbone to any valve with a pump attached
@@ -1384,7 +1524,7 @@ class PumpExecutioner(object):
         for step_group in pipelined_step_list:
             pump_step_group = False
             for step in step_group:
-                if not step[1]['cmd'][0] == "route": #Triconts
+                if not step[1]["cmd"][0] == "route":  # Triconts
                     if self.graph.node_can_pump(step[0].name):
                         pump_step_group = True
             if pump_step_group:
@@ -1392,24 +1532,20 @@ class PumpExecutioner(object):
 
         n_pump_volumes = math.ceil(volume / pump_max_volume)
 
-        try:
-            expected_n_pump_step_groups = self.expected_n_pump_step_groups(
-                target_valves, n_pump_volumes, src, dest
-            )
-            assert n_pump_step_groups == expected_n_pump_step_groups
-        except AssertionError:
+        expected_n_pump_step_groups = self.expected_n_pump_step_groups(
+            target_valves, n_pump_volumes, src, dest
+        )
+
+        if n_pump_step_groups != expected_n_pump_step_groups:
             self.print_pipelined_step_list(pipelined_step_list)
             raise ChempilerError(
-                f'Potential Chempiler Bug: Suspicious pipelined step list\
- length found.\n\
- Found pump groups: {n_pump_step_groups}\n\
- Expected pump groups: {expected_n_pump_step_groups}\n\
- Likely is a pipelining error.'
+                f"Potential Chempiler Bug: Suspicious pipelined step list length found.\n"
+                f"Found pump groups: {n_pump_step_groups}\n"
+                f"Expected pump groups: {expected_n_pump_step_groups}\n"
+                f"Likely is a pipelining error."
             )
 
-    def validate_src_dest_volumes(
-        self, src, dest, pipelined_step_list, volume
-    ):
+    def validate_src_dest_volumes(self, src, dest, pipelined_step_list, volume):
         src_step, dest_step = (), ()
         src_volume, dest_volume = 0, 0
         src_is_pump = self.graph.node_can_pump(src)
@@ -1419,71 +1555,76 @@ class PumpExecutioner(object):
         for step_group in pipelined_step_list:
             for step in step_group:
                 if not src_step:
-                    if (src_is_pump
-                            and step[1]['cmd'][0] == 'source'
-                            and self.graph.node_can_pump(step[0].name)):
+                    if (
+                        src_is_pump
+                        and step[1]["cmd"][0] == "source"
+                        and self.graph.node_can_pump(step[0].name)
+                    ):
                         src_step = step
-                    elif (self.graph.node_can_pump(step[0].name)
-                          and step[1]['cmd'][0] == 'sink'):
+                    elif (
+                        self.graph.node_can_pump(step[0].name)
+                        and step[1]["cmd"][0] == "sink"
+                    ):
                         src_step = step
                     if src_step:
-                        src_volume += step[1]['volume']
+                        src_volume += step[1]["volume"]
 
                 else:
-                    if (step[0].name == src_step[0].name
-                            and step[1]['cmd'][0] == src_step[1]['cmd'][0]):
-                        src_volume += step[1]['volume']
+                    if (
+                        step[0].name == src_step[0].name
+                        and step[1]["cmd"][0] == src_step[1]["cmd"][0]
+                    ):
+                        src_volume += step[1]["volume"]
 
                 if not dest_step:
-                    if (dest_is_pump
-                            and step[1]['cmd'][0] == 'sink'
-                            and self.graph.node_can_pump(step[0].name)):
+                    if (
+                        dest_is_pump
+                        and step[1]["cmd"][0] == "sink"
+                        and self.graph.node_can_pump(step[0].name)
+                    ):
                         dest_step = step
-                    elif (self.graph.node_can_pump(step[0].name)
-                          and step[1]['cmd'][0] == 'source'):
+                    elif (
+                        self.graph.node_can_pump(step[0].name)
+                        and step[1]["cmd"][0] == "source"
+                    ):
                         dest_step = step
                     if dest_step:
-                        dest_volume += step[1]['volume']
+                        dest_volume += step[1]["volume"]
 
                 else:
-                    if (step[0].name == dest_step[0].name
-                            and step[1]['cmd'][0] == dest_step[1]['cmd'][0]):
-                        dest_volume += step[1]['volume']
+                    if (
+                        step[0].name == dest_step[0].name
+                        and step[1]["cmd"][0] == dest_step[1]["cmd"][0]
+                    ):
+                        dest_volume += step[1]["volume"]
 
-        self.logger.debug(f'Validating src volume {src_step} {src_volume}')
-        self.logger.debug(f'Validating dest volume {dest_step} {dest_volume}')
-        try:
-            assert src_volume == dest_volume == volume
-        except AssertionError:
+        self.logger.debug(f"Validating src volume {src_step} {src_volume}")
+        self.logger.debug(f"Validating dest volume {dest_step} {dest_volume}")
+        if not (src_volume == dest_volume == volume):
             self.print_pipelined_step_list(pipelined_step_list)
             raise ChempilerError(
-                f'Fatal error: Volume leaving src ({src}) != volume arriving at\
- dest ({dest}) != target volume')
+                f"Fatal error: Volume leaving src ({src}) != volume arriving at dest ({dest}) != target volume"
+            )
 
     def validate_one_command_per_group_per_node(self, pipelined_step_list):
         """Validate that nodes are only given one command per step group."""
         for step_group in pipelined_step_list:
             nodes_used = [step[0].name for step in step_group]
-            try:
-                assert len(nodes_used) == len(set(nodes_used))
-            except AssertionError:
+            if len(nodes_used) != len(set(nodes_used)):
                 raise ChempilerError(
-                    'Fatal error: Same node used multiple times in step group.')
-                # self.print_pipelined_step_list(pipelined_step_list)
-            try:
-                valves_used = [
-                    item
-                    for item in nodes_used
-                    if self.graph.node_can_route(item)
-                ]
-                for valve in valves_used:
-                    valve_pump = self.get_pump_from_valve_name(valve)
-                    if valve_pump:
-                        assert self.get_pump_from_valve_name(
-                            valve).name not in nodes_used
-            except AssertionError:
-                raise ChempilerError(
-                    'Fatal error: Pump valves switched during pump step group.')
+                    "Fatal error: Same node used multiple times in step group."
+                )
+
+            valves_used = [
+                item for item in nodes_used if self.graph.node_can_route(item)
+            ]
+            for valve in valves_used:
+                valve_pump = self.get_pump_from_valve_name(valve)
+                if valve_pump:
+                    if self.get_pump_from_valve_name(valve).name in nodes_used:
+                        raise ChempilerError(
+                            "Fatal error: Pump valves switched during pump step group."
+                        )
 
     def validate_pump_moves(self, pipelined_step_list, src, dest):
         """Validate that no pump moves put the pump volume above its max or below
@@ -1492,33 +1633,35 @@ class PumpExecutioner(object):
         pump_volumes = {}
         for step_group in pipelined_step_list:
             for step in step_group:
-                if (self.graph.node_can_pump(step[0].name)
-                        and not step[0].name in [src, dest]):
+                if self.graph.node_can_pump(step[0].name) and not step[0].name in [
+                    src,
+                    dest,
+                ]:
                     pump = step[0].name
-                    cmd = step[1]['cmd'][0]
-                    volume = step[1]['volume']
+                    cmd = step[1]["cmd"][0]
+                    volume = step[1]["volume"]
 
                     if pump not in pump_volumes:
                         pump_volumes[pump] = 0
 
-                    if cmd == 'sink':
+                    if cmd == "sink":
                         pump_volumes[pump] += volume
-                    elif cmd == 'source':
+                    elif cmd == "source":
                         pump_volumes[pump] -= volume
-                    elif cmd == 'route': #Triconts
+                    elif cmd == "route":  # Triconts
                         pass
                     else:
                         raise ChempilerError(
                             'Invalid command given to pump. Valid commands:\
- "sink", "source"')
+ "sink", "source"'
+                        )
 
-                    try:
-                        assert 0 <= pump_volumes[pump] <= self.graph[
-                            pump]['max_volume']
-                    except AssertionError as e:
-                        # print(pump_volumes[pump], step)
-                        # self.print_pipelined_step_list(pipelined_step_list)
-                        raise e
+                    if not (
+                        0 <= pump_volumes[pump] <= self.graph.nodes[pump]["max_volume"]
+                    ):
+                        raise ChempilerError(
+                            f"Fatal error: Pump {pump} volume out of bounds: {pump_volumes[pump]}"
+                        )
 
     def validate_valve_switches(self, pipelined_step_list):
         """
@@ -1527,17 +1670,22 @@ class PumpExecutioner(object):
         """
         for step_group in pipelined_step_list:
             for step in step_group:
-                if self.graph[step[0].name]['class'] == 'ChemputerValve':
-                    assert (step[1]['cmd'][1]
-                            in constants.VALID_PORTS['ChemputerValve'])
-                    assert (step[1]['cmd'][1]
-                            in constants.VALID_PORTS['ChemputerValve'])
-                elif self.graph[step[0].name]['class'] == constants.CHEMPUTER_TRICONT:
-                    assert (step[1]['cmd'][1]
-                            in constants.VALID_PORTS[constants.CHEMPUTER_TRICONT])
-                    assert (step[1]['cmd'][1]
-                            in constants.VALID_PORTS[constants.CHEMPUTER_TRICONT])
-
+                node_class = self.graph.nodes[step[0].name]["class"]
+                if node_class == "ChemputerValve":
+                    if step[1]["cmd"][1] not in constants.VALID_PORTS["ChemputerValve"]:
+                        raise ChempilerInvalidPortError(
+                            f"Invalid port {step[1]['cmd'][1]} for ChemputerValve. "
+                            f"Valid ports: {constants.VALID_PORTS['ChemputerValve']}"
+                        )
+                elif node_class == constants.CHEMPUTER_TRICONT:
+                    if (
+                        step[1]["cmd"][1]
+                        not in constants.VALID_PORTS["ChemputerTricontC3000"]
+                    ):
+                        raise ChempilerInvalidPortError(
+                            f"Invalid port {step[1]['cmd'][1]} for ChemputerTricontC3000. "
+                            f"Valid ports: {constants.VALID_PORTS['ChemputerTricontC3000']}"
+                        )
 
     def validate_pipelined_step_list(
         self,
@@ -1555,11 +1703,20 @@ class PumpExecutioner(object):
         TODO:
         * Validate all valve switches -1 <-> (0...5)
         """
+        # If src is a valve then the actual src is a pump
+        if self.graph.nodes[src]["class"] == constants.CHEMPUTER_VALVE:
+            src = self.graph.get_pump_from_valve_name(src).name
+
+        # If dest is a valve then the actual dest is a pump
+        if self.graph.nodes[dest]["class"] == constants.CHEMPUTER_VALVE:
+            dest = self.graph.get_pump_from_valve_name(dest).name
+
         self.validate_len_pipeline(
-            step_list, pipelined_step_list, volume, pump_max_volume, src, dest)
-        self.validate_src_dest_volumes(
-            src, dest, pipelined_step_list, volume)
-        # self.validate_one_command_per_group_per_node(pipelined_step_list) #Triconts
+            step_list, pipelined_step_list, volume, pump_max_volume, src, dest
+        )
+        self.validate_src_dest_volumes(src, dest, pipelined_step_list, volume)
+        # Triconts
+        # self.validate_one_command_per_group_per_node(pipelined_step_list)
         self.validate_pump_moves(pipelined_step_list, src, dest)
         self.validate_valve_switches(pipelined_step_list)
 
@@ -1567,40 +1724,35 @@ class PumpExecutioner(object):
         self,
         pipelined_steps,
     ):
+        # Acquire device locks
+        devices_to_lock = {
+            device.name for step_group in pipelined_steps for device, _ in step_group
+        }
+        for device in devices_to_lock:
+            self.graph.acquire(device)
+
         # Execute pipelined steps
         for step_group in pipelined_steps:
             # Blank log to separate command groups in log.
-            self.logger.debug('')
+            self.logger.debug("")
             devices = []
 
             # Sinks should be performed first, otherwise it can create excessive
             # pressure which can cause leaks.
-            # Creating threads to avoid slow comunication witn triconts SMZ
-            if len(step_group) > 1:
-                threads = [Thread(target=self.execute_cmd, args=(device, cmd,)) for device, cmd in step_group]
-                for t in threads: t.start()
-                for t in threads: t.join()
-            else:            
-                sinks = [
-                    (device, cmd)
-                    for device, cmd in step_group
-                    if cmd["cmd"][0] == "sink"
-                ]
-                sources = [
-                    (device, cmd)
-                    for device, cmd in step_group
-                    if cmd["cmd"][0] == "source"
-                ]
-                routes = [
-                    (device, cmd)
-                    for device, cmd in step_group
-                    if cmd["cmd"][0] == "route"
-                ]
+            sinks = [
+                (device, cmd) for device, cmd in step_group if cmd["cmd"][0] == "sink"
+            ]
+            sources = [
+                (device, cmd) for device, cmd in step_group if cmd["cmd"][0] == "source"
+            ]
+            routes = [
+                (device, cmd) for device, cmd in step_group if cmd["cmd"][0] == "route"
+            ]
 
-                for cmd_list in [routes, sinks, sources]:
-                    for device, cmd in cmd_list:
-                        self.execute_cmd(device, cmd)
-                        devices.append(device)
+            for cmd_list in [routes, sinks, sources]:
+                for device, cmd in cmd_list:
+                    self.execute_cmd(device, cmd)
+                    devices.append(device)
 
             # Wait until all commands have finished executing
             for device in devices:
@@ -1610,11 +1762,13 @@ class PumpExecutioner(object):
             if not self.simulation and sinks:
                 time.sleep(constants.AFTER_ASPIRATION_WAIT)
 
-    def expected_n_pump_step_groups(
-        self, backbone_valves, n_pump_volumes, src, dest
-    ):
-        expected_n_pump_step_groups = (
-            (len(backbone_valves) + 1) + (2 * (n_pump_volumes - 1))
+        # Release locks on all devices used
+        for device in devices_to_lock:
+            self.graph.release(device)
+
+    def expected_n_pump_step_groups(self, backbone_valves, n_pump_volumes, src, dest):
+        expected_n_pump_step_groups = (len(backbone_valves) + 1) + (
+            2 * (n_pump_volumes - 1)
         )
         if self.graph.node_can_pump(src):
             expected_n_pump_step_groups -= 1
@@ -1637,26 +1791,24 @@ class PumpExecutioner(object):
         if cmd["cmd"][0] == "sink":
             self.logger.debug(
                 f"Pumping {cmd['volume']} mL (Speed: {cmd['speed']})\
- Pump::{device.name}")
+ Pump::{device.name}"
+            )
 
         elif cmd["cmd"][0] == "source":
             self.logger.debug(
                 f"Dispensing {cmd['volume']} mL (Speed: {cmd['speed']})\
- Pump::{device.name}")
+ Pump::{device.name}"
+            )
 
         elif cmd["cmd"][0] == "route":
             self.logger.debug(
                 f"Switched valve {device.name} routing {cmd['cmd'][1]} to\
- {cmd['cmd'][2]}")
+ {cmd['cmd'][2]}"
+            )
 
         device.execute(**cmd)
 
-    def execute_step(
-        self,
-        step: list,
-        volume: float,
-        speed: float
-    ):
+    def execute_step(self, step: list, volume: float, speed: float):
         """Executes a single step of liquid movement
 
         Arguments:
@@ -1693,15 +1845,11 @@ class PumpExecutioner(object):
 
         # Src and Dest are different valves, move both pumps @ same time
         else:
-            if (self.get_pump_from_valve_name(step.src)
-                    and self.get_pump_from_valve_name(step.dest)):
+            if self.get_pump_from_valve_name(
+                step.src
+            ) and self.get_pump_from_valve_name(step.dest):
                 devices, cmds = self.dual_pump_valve_combo(
-                    step.src,
-                    step.dest,
-                    step.src_port,
-                    step.dest_port,
-                    volume,
-                    speed
+                    step.src, step.dest, step.src_port, step.dest_port, volume, speed
                 )
             elif self.get_pump_from_valve_name(step.src):
                 devices, cmds = self.single_pump_valve_combo(
@@ -1717,17 +1865,23 @@ class PumpExecutioner(object):
         return devices, cmds
 
     def connect_valve_cmd(self, valve, src_port, dest_port, volume, speed):
-        if (("route", src_port, dest_port)
-                in self.graph[valve]["obj"].capabilities):
-            if self.graph[valve]["class"] == constants.CHEMPUTER_TRICONT:
-                return {"cmd": ("route", src_port, dest_port), "volume": volume, "speed": speed}
+        if ("route", src_port, dest_port) in self.graph.nodes[valve][
+            "obj"
+        ].capabilities:
+            if self.graph.nodes[valve]["class"] == constants.CHEMPUTER_TRICONT:
+                return {
+                    "cmd": ("route", src_port, dest_port),
+                    "volume": volume,
+                    "speed": speed,
+                }
             else:
                 return {"cmd": ("route", src_port, dest_port)}
 
         else:
             raise ValueError(
                 f'("route", {src_port}, {dest_port}) is an invalid command for\
- {valve}')
+ {valve}'
+            )
 
     def single_pump_valve_combo(
         self,
@@ -1735,7 +1889,7 @@ class PumpExecutioner(object):
         cmd_type: str,
         port: Union[int, str],
         volume: float,
-        speed: float
+        speed: float,
     ) -> None:
         """Sets a single valve and a single pump movement
 
@@ -1748,19 +1902,20 @@ class PumpExecutioner(object):
         """
         # Get pump and valve object
         valve_obj = self.graph.obj(valve_name)
-        if self.graph.node_can_pump(valve_name): #Triconts
+        if self.graph.node_can_pump(valve_name):  # Triconts
             pump_obj = self.graph.obj(valve_name)
         else:
             pump_obj = self.get_pump_from_valve_name(valve_name)
 
         cmds = [
-            [self.connect_valve_cmd(valve_name, port, constants.PUMP_PORT, volume, speed)], #Triconts
-            [{"cmd": (cmd_type, 0), "volume": volume, "speed": speed}]
+            [
+                self.connect_valve_cmd(
+                    valve_name, port, constants.PUMP_PORT, volume, speed
+                )
+            ],  # Triconts
+            [{"cmd": (cmd_type, 0), "volume": volume, "speed": speed}],
         ]
-        devices = [
-            [valve_obj],
-            [pump_obj]
-        ]
+        devices = [[valve_obj], [pump_obj]]
         return devices, cmds
 
     def dual_pump_valve_combo(
@@ -1770,7 +1925,7 @@ class PumpExecutioner(object):
         from_port: Union[int, str],
         to_port: Union[int, str],
         volume: float,
-        mid_pump_speed: float
+        mid_pump_speed: float,
     ) -> None:
         """Sets two valves and moves two pumps simultaneously
 
@@ -1784,41 +1939,32 @@ class PumpExecutioner(object):
         """
         # Get both pump and valve objects
         src_valve, dest_valve = self.graph.obj(src), self.graph.obj(dest)
-        if self.graph[src]["class"] == constants.CHEMPUTER_TRICONT:  #Triconts
-            src_pump = self.graph[src]["obj"]
+        # Triconts
+        if self.graph.nodes[src]["class"] == constants.CHEMPUTER_TRICONT:
+            src_pump = self.graph.nodes[src]["obj"]
         else:
             src_pump = self.get_pump_from_valve_name(src)
-            
-        if self.graph[dest]["class"] == constants.CHEMPUTER_TRICONT:  #Triconts
-            dest_pump = self.graph[dest]["obj"]
+
+        # Triconts
+        if self.graph.nodes[dest]["class"] == constants.CHEMPUTER_TRICONT:
+            dest_pump = self.graph.nodes[dest]["obj"]
         else:
             dest_pump = self.get_pump_from_valve_name(dest)
 
         # Set valves
+        # Triconts
         src_connect_cmd = self.connect_valve_cmd(
-            src, from_port, constants.PUMP_PORT, volume, mid_pump_speed) #Triconts
+            src, from_port, constants.PUMP_PORT, volume, mid_pump_speed
+        )
         dest_connect_cmd = self.connect_valve_cmd(
-            dest, to_port, constants.PUMP_PORT, volume, mid_pump_speed) #Triconts
+            dest, to_port, constants.PUMP_PORT, volume, mid_pump_speed
+        )
 
         # Execute movement
-        src_pump_cmd = {
-            "cmd": ("source", 0),
-            "volume": volume,
-            "speed": mid_pump_speed
-        }
-        dest_pump_cmd = {
-            "cmd": ("sink", 0),
-            "volume": volume,
-            "speed": mid_pump_speed
-        }
+        src_pump_cmd = {"cmd": ("source", 0), "volume": volume, "speed": mid_pump_speed}
+        dest_pump_cmd = {"cmd": ("sink", 0), "volume": volume, "speed": mid_pump_speed}
 
-        cmds = [
-            [src_connect_cmd, dest_connect_cmd],
-            [src_pump_cmd, dest_pump_cmd]
-        ]
-        devices = [
-            [src_valve, dest_valve],
-            [src_pump, dest_pump]
-        ]
+        cmds = [[src_connect_cmd, dest_connect_cmd], [src_pump_cmd, dest_pump_cmd]]
+        devices = [[src_valve, dest_valve], [src_pump, dest_pump]]
 
         return devices, cmds

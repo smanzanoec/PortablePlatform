@@ -1,0 +1,54 @@
+{
+  "nodes": [
+    {
+      "id": "cond_sensor1",
+      "type": "conductivity_sensor",
+      "x": 1080,
+      "y": 560,
+      "internalId": 51,
+      "label": "cond_sensor1",
+      "connection_mode": "tcpip",
+      "class": "ConductivitySensor",
+      "name": "cond_sensor1",
+      "port": "COM8",
+      "address": ""
+    },
+    {
+      "id": "cond_sensor2",
+      "type": "conductivity_sensor",
+      "x": 960,
+      "y": 560,
+      "class": "ConductivitySensor",
+      "name": "cond_sensor2",
+      "port": "",
+      "address": "",
+      "internalId": 0,
+      "label": "cond_sensor2"
+    },
+    {
+      "id": "cond_sensor3",
+      "type": "conductivity_sensor",
+      "x": 800,
+      "y": 560,
+      "class": "ConductivitySensor",
+      "name": "cond_sensor3",
+      "port": "",
+      "address": "",
+      "internalId": 1,
+      "label": "cond_sensor3"
+    },
+    {
+      "id": "cond_sensor4",
+      "type": "conductivity_sensor",
+      "x": 680,
+      "y": 560,
+      "class": "ConductivitySensor",
+      "name": "cond_sensor4",
+      "port": "",
+      "address": "",
+      "internalId": 2,
+      "label": "cond_sensor4"
+    }
+  ],
+  "links": []
+}

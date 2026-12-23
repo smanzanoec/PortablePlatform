@@ -1,35 +1,40 @@
-from chempiler.tools.xdl_locking import XDLLock
-import json
 import copy
-import threading
-import os
-from ChemputerAPI.pump_valve_api import ChemputerValve
-import networkx as nx
-from . import constants
-from .errors import (
-    ChempilerError, ChempilerInvalidPortError, ChempilerInvalidTempSensorError)
 import inspect
+import json
 import logging
+import os
+import threading
+import time
+from collections.abc import Iterable
 from itertools import chain
+from types import ModuleType
+from typing import Any, Optional, Union
+
+import networkx as nx
+from ChemputerAPI import ChemputerDevice, ChemputerPump
+from ChemputerAPI.pump_valve_api import ChemputerValve
 from networkx import MultiDiGraph
+from networkx.algorithms.shortest_paths import shortest_path_length
 from networkx.exception import NetworkXNoPath
 from networkx.readwrite.json_graph import node_link_graph
-from networkx.algorithms.shortest_paths import shortest_path_length
-from typing import (
-    Dict, Any, Optional, Union, List, Iterable, Tuple, Generator
+
+from chempiler.tools.xdl_locking import XDLLock
+
+from . import constants
+from .errors import (
+    ChempilerError,
+    ChempilerInvalidPortError,
+    ChempilerInvalidTempSensorError,
 )
-from types import ModuleType
-from ChemputerAPI import ChemputerDevice, ChemputerPump
-import time 
-from threading import Thread
 
 ##########################
 # Loading networkx graph #
 ##########################
 
+
 def load_graph(
-    graph_file: Union[str, Dict[str, List[Dict[str, Any]]]],
-    graph_type: Optional[str] = None
+    graph_file: Union[str, dict[str, list[dict[str, Any]]]],
+    graph_type: Optional[str] = None,
 ) -> nx.MultiDiGraph:
     """
     Load graph containing Chemputer devices. Discards unnecessary
@@ -55,7 +60,7 @@ def load_graph(
             graph = node_link_graph(graph_file, directed=True, multigraph=True)
 
         elif isinstance(graph_file, MultiDiGraph):
-            return copy.deepcopy(graph_file)
+            return copy.copy(graph_file)
 
         # If file path is supplied.
         elif isinstance(graph_file, str):
@@ -69,20 +74,23 @@ def load_graph(
 
             # Load JSON to dict, and create graph from dict.
             if graph_type == "json":
-                with open(graph_file, "r") as fileobj:
+                with open(graph_file) as fileobj:
                     json_graph_dict = json.load(fileobj)
 
                     # Check no duplicate names
                     used_names = []
-                    for node in json_graph_dict['nodes']:
-                        name = node['name']
+                    for node in json_graph_dict["nodes"]:
+                        name = node["name"]
                         if name in used_names:
-                            raise ChempilerError(f'Cannot use same name for two\
- different node: "{name}"')
+                            raise ChempilerError(
+                                f'Cannot use same name for two\
+ different node: "{name}"'
+                            )
                         used_names.append(name)
 
                     graph = node_link_graph(
-                        json_graph_dict, directed=True, multigraph=True)
+                        json_graph_dict, directed=True, multigraph=True
+                    )
 
             # Directly load graphML.
             elif graph_type == "graphml":
@@ -92,7 +100,8 @@ def load_graph(
             else:
                 raise ValueError(
                     'Invalid graph file supplied. Accepted file extensions are\
-    ".graphml" and ".json".')
+    ".graphml" and ".json".'
+                )
 
     # No graph supplied.
     else:
@@ -106,7 +115,7 @@ def port_parse(port_name: str) -> Union[int, str]:
     Tries to parse `port_name` as an integer. Return `port_name` unchanged
     if that fails.
     """
-    if type(port_name) == str:
+    if isinstance(port_name, str):
         port_name = port_name.strip()
     try:
         return int(port_name)
@@ -114,12 +123,12 @@ def port_parse(port_name: str) -> Union[int, str]:
         return port_name
 
 
-def edge_parse(edge_text: str) -> Tuple[Union[int, str]]:
+def edge_parse(edge_text: str) -> tuple[Union[int, str]]:
     """
     parses input/output ports described by a graph edge: (src_port, dst_port)
     """
     # remove surrounding space and parens
-    if type(edge_text) == str:
+    if isinstance(edge_text, str):
         t = edge_text.strip()[1:-1]
         src_port, dst_port = t.split(",")
 
@@ -130,7 +139,8 @@ def edge_parse(edge_text: str) -> Tuple[Union[int, str]]:
         src_port, dst_port = edge_text
         return (port_parse(src_port), port_parse(dst_port))
 
-def sanitise_graph(graph: Dict) -> nx.MultiDiGraph:
+
+def sanitise_graph(graph: dict) -> nx.MultiDiGraph:
     """Sanitises the graph by removing unnecessary params and renaming others
 
     Arguments:
@@ -143,18 +153,15 @@ def sanitise_graph(graph: Dict) -> nx.MultiDiGraph:
     # Rename label attribute to name.
     mapping = {}
     for node in graph.nodes():
-        label = str(graph.nodes[node].pop("label", "NaN"))
-        graph.nodes[node]["name"] = label
-        mapping[node] = label
-    graph = nx.relabel_nodes(graph, mapping)
+        if "label" in graph.nodes[node]:
+            label = str(graph.nodes[node].pop("label"))
+            graph.nodes[node]["name"] = label
+            mapping[node] = label
+    graph = nx.relabel_nodes(graph, mapping, copy=False)
 
     for node in graph.nodes():
-        # Remove irrelevant attributes x and y.
-        graph.nodes[node].pop("x", None)
-        graph.nodes[node].pop("y", None)
-
         # Add default None lock status
-        graph.nodes[node]['lock'] = None
+        graph.nodes[node]["lock"] = None
 
     # Process edge attrs, parses '(0, 1)' port strings to determine edge source
     # and destination ports.
@@ -165,32 +172,30 @@ def sanitise_graph(graph: Dict) -> nx.MultiDiGraph:
 
     return graph
 
+
 def validate_ports(graph, src, dest, port_data):
     # Validate ports
     src_port, dest_port = port_data
-    src_class = graph.nodes[src]['class']
-    dest_class = graph.nodes[dest]['class']
+    src_class = graph.nodes[src]["class"]
+    dest_class = graph.nodes[dest]["class"]
     if src_class in constants.VALID_PORTS:
         if dest_class in constants.VALID_PORTS:
             # Both src and dest need validation
             if src_port not in constants.VALID_PORTS[src_class]:
-                raise ChempilerInvalidPortError(
-                    src, src_class, src_port)
+                raise ChempilerInvalidPortError(src, src_class, src_port)
             if dest_port not in constants.VALID_PORTS[dest_class]:
-                raise ChempilerInvalidPortError(
-                    dest, dest_class, dest_port)
+                raise ChempilerInvalidPortError(dest, dest_class, dest_port)
         # Only src needs validation, if port is specified
-        elif src_port != '':
+        elif src_port != "":
             if src_port not in constants.VALID_PORTS[src_class]:
-                raise ChempilerInvalidPortError(
-                    src, src_class, src_port)
+                raise ChempilerInvalidPortError(src, src_class, src_port)
     # Only dest needs validation, if port is specified
-    elif dest_class in constants.VALID_PORTS and dest_port != '':
+    elif dest_class in constants.VALID_PORTS and dest_port != "":
         if dest_port not in constants.VALID_PORTS[dest_class]:
-            raise ChempilerInvalidPortError(
-                dest, dest_class, dest_port)
+            raise ChempilerInvalidPortError(dest, dest_class, dest_port)
 
-def devices(modules: Iterable[ModuleType], simulation: bool) -> Dict[str, type]:
+
+def devices(modules: Iterable[ModuleType], simulation: bool) -> dict[str, type]:
     """
     Given a set of modules, each containing device classes, return a
     dictionary of { device_class_name: DeviceClass }.
@@ -235,7 +240,8 @@ def devices(modules: Iterable[ModuleType], simulation: bool) -> Dict[str, type]:
 # ChempilerGraph #
 ##################
 
-class ChempilerPathStep(object):
+
+class ChempilerPathStep:
     """Convenience class for steps in a path through the graph.
 
     Args:
@@ -244,12 +250,13 @@ class ChempilerPathStep(object):
         src_port (Optional[Union[int, str]]): Source port in step.
         dest_port (Optional[Union[int, str]]): Destination port in step.
     """
+
     def __init__(
         self,
         src: str,
         dest: str,
         src_port: Optional[Union[int, str]] = None,
-        dest_port: Optional[Union[int, str]] = None
+        dest_port: Optional[Union[int, str]] = None,
     ) -> None:
 
         self.src = src
@@ -265,7 +272,7 @@ class ChempilerPathStep(object):
 
 
 # Long ago when man was King, his heart did speak of a Stained Class...
-class ChempilerGraph:
+class ChempilerGraph(nx.MultiDiGraph):
     """Class to represent the Chemputer topology.
     Wrapper around the NetworkX definition with Chemputer additions
 
@@ -283,12 +290,14 @@ class ChempilerGraph:
         self,
         filename: str,
         logger: logging.Logger,
-        device_modules: List[ModuleType],
-        simulation: bool = False
+        device_modules: list[ModuleType],
+        simulation: bool = False,
     ):
         # Load up the graph file into NetworkX
-        self.graph = load_graph(filename)
-        self.graph = sanitise_graph(self.graph)
+        graph = load_graph(filename)
+        if not isinstance(graph, ChempilerGraph):
+            graph = sanitise_graph(graph)
+        super().__init__(graph)
 
         # Logging
         self.logger = logger
@@ -303,64 +312,88 @@ class ChempilerGraph:
         # Find the backbone topology
         self.backbone = self.find_backbone()
 
-        # Nodes wrapper
-        self.nodes = self.graph.nodes
-
-        # Edge wrapper
-        self.edges = self.graph.edges
-
     def node_can_route(self, node, ports=()):
-        obj = self.graph.nodes[node]["obj"]
+        obj = self.nodes[node]["obj"]
         if hasattr(obj, "capabilities"):
             capabilities = obj.capabilities
             if ports:
                 return ("route", ports[0], ports[1]) in capabilities
 
-            return any([item[0] == "route" for item in capabilities])
+            return [item for item in capabilities if item[0] == "route"]
         return False
 
     def node_can_pump(self, node):
-        obj = self.graph.nodes[node]["obj"]
+        obj = self.nodes[node]["obj"]
         if hasattr(obj, "capabilities"):
             return "pump" in obj.capabilities
         return False
 
     def node_is_valve(self, node):
-        return self[node]["class"] == "ChemputerValve" \
-            or self[node]["class"] == constants.CHEMPUTER_TRICONT #Triconts
+        return self.nodes[node]["class"] in constants.VALID_VALVES  # Triconts
 
-    def find_valves_with_pumps(self) -> List[str]:
-        valves = [
-            n for n in self.graph.nodes
-            if self.node_can_route(n)
-        ]
+    def find_valves_with_pumps(self) -> list[str]:
+        valves = [n for n in self.nodes if self.node_can_route(n)]
+        # Remove separator as valve, shouldnt be there
+        for node in valves:
+            node_class = self.nodes[node]["class"]
+            if node_class == constants.CHEMPUTER_SEPARATOR:
+                valves.remove(node)
 
         valves_with_pumps = []
         for node in valves:
-            if self[node]["class"] == constants.CHEMPUTER_TRICONT: #Triconts
+            node_class = self.nodes[node]["class"]
+            # Triconts
+            if node_class == constants.CHEMPUTER_TRICONT:
                 valves_with_pumps.append(node)
             else:
-                for neighbor in nx.neighbors(self.graph, node):
-                    if self.node_can_pump(neighbor):
+                for neighbor in nx.neighbors(self, node):
+                    can_pump = self.node_can_pump(neighbor)
+                    # Triconts
+                    if can_pump and node_class != constants.CHEMPUTER_TRICONT:
                         valves_with_pumps.append(node)
-
         return valves_with_pumps
 
-    def find_backbone(self) -> List[str]:
+    def undirected_neighbors(self, node, data=False):
+        """Return all neighbors whether they come from in edges or out edges.
+
+        Args:
+            graph (MultiDiGraph): Graph to find neighbors in.
+            node (str): Node in graph to find neighbors of.
+            data (bool): If True, also return neighbor properties. This
+                replicates the way that networkx graph.nodes(data=True) works.
+
+        Yields:
+            (str, Optional[Dict]): If data is False, yields node name.
+                If data is True, yields (node_name, node_properties).
+        """
+        yielded_neighbors = []
+        for src, dest in self.edges():
+            if src == node and dest not in yielded_neighbors:
+                yielded_neighbors.append(dest)
+                if data:
+                    yield dest, self.nodes[dest]
+                else:
+                    yield dest
+
+            elif dest == node and src not in yielded_neighbors:
+                yielded_neighbors.append(src)
+                if data:
+                    yield src, self.nodes[src]
+                else:
+                    yield src
+
+    def find_backbone(self) -> list[str]:
         """Finds the backbone of the Chemputer
 
         Chemputer backbone is defined as all valves with at least one other
         valve and a pump attached.
 
         Returns:
-            List[str]: List of nodes that comprise the backbone.
+            List[str]: List of nodes that comprise the ordered backbone.
         """
 
         # Get all valve nodes
-        valve_nodes = [
-            n for n in self.graph.nodes
-            if self.node_can_route(n)
-        ]
+        valve_nodes = [n for n in self.nodes if self.node_can_route(n)]
 
         # Define the backbone
         backbone = []
@@ -372,7 +405,7 @@ class ChempilerGraph:
             node_has_pump_neighbor = False
 
             # Iterate through all neighbours of the current node
-            for neighbor in nx.neighbors(self.graph, node):
+            for neighbor in nx.neighbors(self, node):
                 # If the neighbour is a valve, set the valve flag
                 if self.node_can_route(neighbor):
                     node_has_valve_neighbor = True
@@ -382,34 +415,77 @@ class ChempilerGraph:
                     node_has_pump_neighbor = True
 
             # If both flags are set, valve is in the backbone
-            if node_has_pump_neighbor and node_has_valve_neighbor:
+            if node_has_pump_neighbor and (node_has_valve_neighbor or not backbone):
                 backbone.append(node)
 
         # Return unique list of valves in the backbone
-        return list(set(backbone))
+        backbone = list(set(backbone))
 
-    def instantiate_node(self, node: str, devs: Dict[str, type]) -> None:
-        attrs = self.graph.nodes[node]
+        backbone_end_valves = []
+
+        if len(backbone) == 1:
+            backbone_end_valves = [backbone[0], backbone[0]]
+
+        # iterate through all backbone valves
+        for valve in backbone:
+            valve_neighbors = 0
+
+            # Iterate through all neighbors of current valve
+            for neighbor, _ in self.undirected_neighbors(valve, data=True):
+
+                # Neighbor is in backbone, increment counter
+                if neighbor in backbone:
+                    valve_neighbors += 1
+
+            # One neighbor, add to end valves
+            if valve_neighbors == 1:
+                backbone_end_valves.append(valve)
+
+        # Two valves at the end of the backbone
+        if len(backbone_end_valves) == 2:
+            start = backbone_end_valves[0]
+            end = backbone_end_valves[1]
+
+            node = start
+            ordered_backbone = [start]
+
+            # Start shifting all valves in order
+            while node != end:
+                for neighbor in self.undirected_neighbors(node):
+                    if neighbor in backbone and neighbor not in ordered_backbone:
+                        node = neighbor
+                        ordered_backbone.append(node)
+                        break
+
+            return ordered_backbone
+
+        # Return the valves as only one end
+        elif len(backbone_end_valves) == 1:
+            return backbone_end_valves
+
+    def instantiate_node(self, node: str, devs: dict[str, type]) -> None:
+        attrs = self.nodes[node]
 
         # Added for SL2 compatibility
         if self.simulation is True:
-            if 'connection_mode' not in attrs:
-                attrs['connection_mode'] = 'tcpip'
-            if 'address' not in attrs:
-                attrs['address'] = ''
-            if 'port' not in attrs:
-                attrs['port'] = '5000'
-            attrs['simulation'] = self.simulation
+            if "connection_mode" not in attrs:
+                attrs["connection_mode"] = "tcpip"
+            if "address" not in attrs:
+                attrs["address"] = ""
+            if "port" not in attrs:
+                attrs["port"] = "5000"
+            attrs["simulation"] = self.simulation
 
         node_class = devs[attrs["class"]]
         params = inspect.getfullargspec(node_class.__init__)
         self.logger.debug(
             f"Instantiating node {node}:\n\tclass = {node_class.__name__},\
-\n\tparams = {params.args},\n\tgraph attrs = {attrs}.")
+\n\tparams = {params.args},\n\tgraph attrs = {attrs}."
+        )
 
         # SerialLabware uses device_name not name in constructors.
-        if 'name' in attrs:
-            attrs['device_name'] = attrs['name']
+        if "name" in attrs:
+            attrs["device_name"] = attrs["name"]
 
         # Backwards compatibility for older graphs
         # Any ChemputerEthernet device that does not have this `start_keepalive`
@@ -418,37 +494,31 @@ class ChempilerGraph:
         # Only becomes a problem when multiple Chempiler instances are running
         # simultaneously which can lead to a UDP overflow on the device but
         # this is _relatively_ rare.
-        if (
-            'start_keepalive' not in attrs and (
-                isinstance(node_class, ChemputerPump)
-                or isinstance(node_class, ChemputerValve)
-            )
+        if "start_keepalive" not in attrs and (
+            isinstance(node_class, ChemputerPump)
+            or isinstance(node_class, ChemputerValve)
         ):
-            attrs['start_keepalive'] = True
+            attrs["start_keepalive"] = True
 
         # Device constructor takes specific params, only pass those
         if not params.varkw:
-            attrs = {
-                param: attrs[param]
-                for param in attrs
-                if param in params.args
-            }
+            attrs = {param: attrs[param] for param in attrs if param in params.args}
 
         # Instantiate device object and add to graph
         device_obj = node_class(**attrs)
         device_obj.simulation = self.simulation
-        self.graph.nodes[node]["obj"] = device_obj
-        self.graph.nodes[node]['lock'] = threading.Lock()
-        self.graph.nodes[node]['xdl_locks'] = {
-            'temp': XDLLock(node),
-            'ongoing': XDLLock(node),
+        self.nodes[node]["obj"] = device_obj
+        self.nodes[node]["lock"] = threading.Lock()
+        self.nodes[node]["xdl_locks"] = {
+            "temp": XDLLock(node),
+            "ongoing": XDLLock(node),
         }
 
         self.logger.debug(f"Node {node} instantiated.")
 
         # If not simulation connect to device and initialise
         if not self.simulation:
-            if hasattr(device_obj, 'connect'):
+            if hasattr(device_obj, "connect"):
                 device_obj.connect()
 
             # Call initialise method on object if it is present
@@ -456,7 +526,7 @@ class ChempilerGraph:
                 device_obj.initialize_device()
                 self.logger.debug(f"Node {node} initialised.")
 
-    def populate(self, modules: List) -> None:
+    def populate(self, modules: list) -> None:
         """Populates the graph with ChemputerDevice objects and paramters
 
         Args:
@@ -468,29 +538,34 @@ class ChempilerGraph:
         # Get all DeviceObjects
         devs = devices(modules, self.simulation)
 
-        triconts = [node for node in self.graph
-                if self.graph.nodes[node]["class"] == constants.CHEMPUTER_TRICONT] #Triconts
-        pumps = [node for node in self.graph
-                 if self.graph.nodes[node]['class'] == 'ChemputerPump']
-        valves = [node for node in self.graph
-                  if self.graph.nodes[node]['class'] == 'ChemputerValve']
-        other_nodes = [
-            node for node in self.graph
-            if self.graph.nodes[node]['class'] not in [
-                'ChemputerPump', 'ChemputerValve',constants.CHEMPUTER_TRICONT]
+        # Triconts
+        triconts = [
+            node
+            for node in self
+            if self.nodes[node]["class"] == "ChemputerTricontC3000"
         ]
-        
+        pumps = [node for node in self if self.nodes[node]["class"] == "ChemputerPump"]
+        valves = [
+            node for node in self if self.nodes[node]["class"] == "ChemputerValve"
+        ]
+        other_nodes = [
+            node
+            for node in self
+            if self.nodes[node]["class"]
+            not in ["ChemputerPump", "ChemputerValve", "ChemputerTricontC3000"]
+        ]
+        # Instantiate non pump/valve nodes.
         # Instantiate Triconts.
-        threads = [Thread(target=self.instantiate_node,
-                        args=(node, devs,)) for node in triconts]
-        for t in threads: #Triconts
-            t.start()
-            time.sleep(0.1)
-        for t in threads: t.join() #Triconts
-        
+        for node in triconts:
+            self.instantiate_node(node, devs)
+        if not self.simulation:
+            for node in triconts:
+                self.obj(node).wait_until_ready()
+
         # Instantiate other nodes
         for node in other_nodes:
             self.instantiate_node(node, devs)
+            time.sleep(0.2)
 
         # Instantiate valves first so that they switch to an appropriate
         # position.
@@ -498,7 +573,7 @@ class ChempilerGraph:
         # contain.
         for node in valves:
             self.instantiate_node(node, devs)
-        
+
         if not self.simulation:
             for node in valves:
                 self.obj(node).wait_until_ready()
@@ -514,7 +589,7 @@ class ChempilerGraph:
     # Full path generation #
     ########################
 
-    def subpath_generator(self, path: List[str]) -> List[List[str]]:
+    def subpath_generator(self, path: list[str]) -> list[list[str]]:
         """Yields a subpath from a supplied path
         E.g ['flask1', 'valve1', 'valve2', 'valve3', 'flask2]
         This path would yield ['flask1', 'valve1'] until all combinations of
@@ -532,7 +607,7 @@ class ChempilerGraph:
                 break
             yield [path[pos], path[pos + 1]]
 
-    def get_full_paths(self, path: List[str]) -> List[List[ChempilerPathStep]]:
+    def get_full_paths(self, path: list[str]) -> list[list[ChempilerPathStep]]:
         """Given simple path as list of node names, return full paths as list of
         tuples with ports e.g. ['flask_water', 'valve1', 'filter'] -->
         [['flask_water', 'valve1', (0, 2)], ['valve1', 'filter', (3, 'top')]]
@@ -547,9 +622,8 @@ class ChempilerGraph:
                 can give rise to multiple full paths if certain steps can use
                 different ports on a node.
         """
-
         # Get all possible edges for every subpath in path.
-        subpaths = [sp for sp in self.subpath_generator(path)]
+        subpaths = list(self.subpath_generator(path))
         path_edges = []
         for subpath in subpaths:
             subpath_edges = []
@@ -568,13 +642,11 @@ class ChempilerGraph:
             for step_edges in path_edges:
                 if len(step_edges) == 1:
                     src, dest, ports = step_edges[0]
-                    path.append(ChempilerPathStep(
-                        src, dest, ports[0], ports[1]))
+                    path.append(ChempilerPathStep(src, dest, ports[0], ports[1]))
 
                 elif len(step_edges) > 1:
                     src, dest, ports = step_edges.pop()
-                    path.append(ChempilerPathStep(
-                        src, dest, ports[0], ports[1]))
+                    path.append(ChempilerPathStep(src, dest, ports[0], ports[1]))
 
                     # If multiple options at this subpath there are still more
                     # paths to build so keep going.
@@ -589,13 +661,13 @@ class ChempilerGraph:
 
     def filter_invalid_paths(
         self,
-        paths: List[List[ChempilerPathStep]],
+        paths: list[list[ChempilerPathStep]],
         src_port: Optional[Union[int, str]] = None,
         dest_port: Optional[Union[int, str]] = None,
         connect: Optional[bool] = False,
         partial_path: Optional[bool] = False,
-        allow_cartridges: Optional[bool] = True,
-    ) -> List[List[ChempilerPathStep]]:
+        through: Optional[Union[list[str], str]] = None,
+    ) -> list[list[ChempilerPathStep]]:
         """Filter out paths that are invalid.
 
         Args:
@@ -604,17 +676,15 @@ class ChempilerGraph:
             dest_port (Optional[Union[int, str]]): Dest port of desired path.
             connect (Optional[bool]): True if just connecting valves, not
                 moving liquid.
-            allow_cartridges (bool): If `False`, filter paths that go through
-                cartridges. Used to stop cartridges being used in paths where
-                they are not explicitly used as through nodes.
+            through (Optional[Union[List[str], str]]): Through nodes
+                passed to move command.
 
         Returns:
             List[List[ChempilerPathStep]]: Path list with invalid paths removed.
         """
         # Full liquid movement paths must contain a valve connected to a pump.
-        # Comment for mixing
-        # if not partial_path and not connect:
-        #     paths = self.filter_movement_paths_with_no_pumps(paths)
+        if not partial_path and not connect:
+            paths = self.filter_movement_paths_with_no_pumps(paths)
 
         # Filter out paths where the src and dest port aren't correct
         paths = self.filter_invalid_src_dest_paths(paths, src_port, dest_port)
@@ -622,13 +692,42 @@ class ChempilerGraph:
         # Filter out paths where routing valves are routing without using -1
         paths = self.filter_invalid_routing_valve_paths(paths, connect=connect)
 
-        if not allow_cartridges:
-            self.filter_invalid_paths_through_cartridges(paths)
+        self.filter_invalid_paths_through_nodes(paths, through=through)
+
+        return paths
+
+    def filter_invalid_paths_through_nodes(self, paths, through):
+        """Filter out paths which attempt to go through a non-valve node that
+        isn't explicitly given as a through node.
+        """
+        if isinstance(through, str):
+            through = [through]
+        elif through is None:
+            through = []
+
+        for i in reversed(range(len(paths))):
+            pop_path = False
+            path = paths[i]
+            for j in range(1, len(path) - 1):
+                step = path[j]
+                src_class = self.nodes[step.src]["class"]
+                dest_class = self.nodes[step.dest]["class"]
+                # Allow movement through cartridges with no chemical
+                if src_class not in constants.VALID_THROUGH_CLASSES:
+                    if step.src not in through:
+                        pop_path = True
+                        break
+                if dest_class not in constants.VALID_THROUGH_CLASSES:
+                    if step.dest not in through:
+                        pop_path = True
+                        break
+            if pop_path:
+                paths.pop(i)
         return paths
 
     def filter_invalid_paths_through_cartridges(
-        self, paths: List[List[ChempilerPathStep]]
-    ) -> List[List[ChempilerPathStep]]:
+        self, paths: list[list[ChempilerPathStep]]
+    ) -> list[list[ChempilerPathStep]]:
         """Filter paths that go through cartridges. Used to stop cartridges
         being used in paths when they are not given as explicit through nodes.
         """
@@ -637,15 +736,15 @@ class ChempilerGraph:
             path = paths[i]
             for j in range(1, len(path)):
                 step = path[j]
-                src_class = self[step.src]['class']
-                dest_class = self[step.dest]['class']
+                src_class = self.nodes[step.src]["class"]
+                dest_class = self.nodes[step.dest]["class"]
                 # Allow movement through cartridges with no chemical
                 if src_class == constants.CHEMPUTER_CARTRIDGE:
-                    if 'chemical' in self[step.src]:
+                    if self.nodes[step.src]["chemical"]:
                         pop_path = True
                         break
                 if dest_class == constants.CHEMPUTER_CARTRIDGE:
-                    if 'chemical' in self[step.dest]:
+                    if self.nodes[step.dest]["chemical"]:
                         pop_path = True
                         break
             if pop_path:
@@ -654,10 +753,9 @@ class ChempilerGraph:
 
     def filter_invalid_routing_valve_paths(
         self,
-        paths: List[List[ChempilerPathStep]],
+        paths: list[list[ChempilerPathStep]],
         connect: Optional[bool] = False,
-    ) -> List[List[ChempilerPathStep]]:
-
+    ) -> list[list[ChempilerPathStep]]:
         """Remove any paths from path list where a routing valve has to route
         between two ports where neither port is -1. This is impossible as valves
         can only route through the central (-1) port.
@@ -682,32 +780,31 @@ class ChempilerGraph:
 
                 # If valve node is routing valve (connect or not attached to
                 # pump)
-                valve_routing = (
-                    self.node_can_route(step.src)
-                    and (connect or not self.get_pump_from_valve_name(step.src))
+                valve_routing = self.node_can_route(step.src) and (
+                    connect or not self.get_pump_from_valve_name(step.src)
                 )
                 # Don't allow rotavap to route from 'evaporate' to 'collect'
                 non_valve_routing = (
-                    self.graph.nodes[step.src]['class']
-                    not in [constants.CHEMPUTER_VALVE, constants.CHEMPUTER_TRICONT] # Triconts
+                    self.nodes[step.src]["class"]
+                    in [constants.VALID_VALVES]  # Triconts
                     and prev_step.dest_port != step.src_port
                 )
                 if valve_routing or non_valve_routing:
 
                     # Check routing ports are valid
                     if not self.node_can_route(
-                            step.src, (prev_step.dest_port, step.src_port)):
+                        step.src, (prev_step.dest_port, step.src_port)
+                    ):
                         paths.pop(i)
                         break
         return paths
 
     def filter_invalid_src_dest_paths(
         self,
-        paths: List[List[ChempilerPathStep]],
+        paths: list[list[ChempilerPathStep]],
         src_port: Union[int, str],
-        dest_port: Union[int, str]
-    ) -> List[List[ChempilerPathStep]]:
-
+        dest_port: Union[int, str],
+    ) -> list[list[ChempilerPathStep]]:
         """Filter out paths where the source port and dest port of the path
         don't match the desired source port and dest port.
 
@@ -727,12 +824,20 @@ class ChempilerGraph:
 
             dest_valid = True
             # Destination port is incorrect
-            if dest_port and path[-1].dest_port != dest_port:
+            if (
+                (dest_port is not None)
+                and path[-1].dest_port != dest_port
+                and dest_port != ""
+            ):
                 dest_valid = False
 
             src_valid = True
             # Source port is incorrect
-            if src_port and path[0].src_port != src_port:
+            if (
+                (src_port is not None)
+                and path[0].src_port != src_port
+                and src_port != ""
+            ):
                 src_valid = False
 
             if not src_valid or not dest_valid:
@@ -742,10 +847,9 @@ class ChempilerGraph:
 
     def filter_movement_paths_with_no_pumps(
         self,
-        paths: List[List[ChempilerPathStep]],
+        paths: list[list[ChempilerPathStep]],
         connect: Optional[bool] = False,
-    ) -> List[List[ChempilerPathStep]]:
-
+    ) -> list[list[ChempilerPathStep]]:
         """Remove any paths from path list where a routing valve has to route
         between two ports where neither port is -1. This is impossible as valves
         can only route through the central (-1) port.
@@ -764,8 +868,7 @@ class ChempilerGraph:
 
         for i in reversed(range(len(paths))):
             path = paths[i]
-            if not any([self.get_pump_from_valve_name(step.src)
-                        for step in path[1:]]):
+            if not any(self.get_pump_from_valve_name(step.src) for step in path):
                 paths.pop(i)
 
         return paths
@@ -805,11 +908,12 @@ class ChempilerGraph:
         # Find closest pump to node
         shortest_pump_path_length = 100000
         nearest_pump = None
-        for node in self.graph:
+        for node in self:
             if self.node_can_pump(node):
                 try:
                     pump_path_length = shortest_path_length(
-                        self.graph, source=src, target=node)
+                        self, source=src, target=node
+                    )
                     if pump_path_length < shortest_pump_path_length:
                         shortest_pump_path_length = pump_path_length
                         nearest_pump = node
@@ -819,32 +923,26 @@ class ChempilerGraph:
         if not nearest_pump:
             raise NetworkXNoPath(
                 f"Cannot find normal or alternative path between {src} and\
- {dest}")
+ {dest}"
+            )
 
         # Find paths from src to pump, and pump to dest.
         src_to_pump = self.find_optimal_path(
-            src,
-            nearest_pump,
-            src_port=src_port,
-            recursion_level=recursion_level + 1
+            src, nearest_pump, src_port=src_port, recursion_level=recursion_level + 1
         )
         pump_to_dest = self.find_optimal_path(
-            nearest_pump,
-            dest,
-            dest_port=dest_port,
-            recursion_level=recursion_level + 1
+            nearest_pump, dest, dest_port=dest_port, recursion_level=recursion_level + 1
         )
 
         # Check paths found are valid
-        src_to_pump = self.filter_invalid_paths(
-            [src_to_pump], src_port=src_port)[0]
-        pump_to_dest = self.filter_invalid_paths(
-            [pump_to_dest], dest_port=dest_port)[0]
+        src_to_pump = self.filter_invalid_paths([src_to_pump], src_port=src_port)[0]
+        pump_to_dest = self.filter_invalid_paths([pump_to_dest], dest_port=dest_port)[0]
 
         if not src_to_pump or not pump_to_dest:
             raise NetworkXNoPath(
                 f"Cannot find normal or alternative path between {src} and\
- {dest}")
+ {dest}"
+            )
 
         return [src_to_pump, pump_to_dest]
 
@@ -858,9 +956,8 @@ class ChempilerGraph:
         connect: Optional[bool] = False,
         partial_path: Optional[bool] = False,
         recursion_level: int = 0,
-        allow_cartridges: bool = True,
-    ) -> List[ChempilerPathStep]:
-
+        through: Optional[Union[list[str], str]] = None,
+    ) -> list[ChempilerPathStep]:
         """Finds the most optimal and shortest path through the graph form src
         to dest. If use_backbone is True, paths through the backbone will be
         favourted. Otherwise just the shortest path is returned.
@@ -882,9 +979,8 @@ class ChempilerGraph:
                 on this.
             recursion_level (int): Level of recursion. Needed to stop
                 alternative paths being found within alternative paths.
-            allow_cartridges (bool): If `False`, filter paths that go through
-                cartridges. Used to stop cartridges being used in paths where
-                they are not explicitly used as through nodes.
+            through (Optional[Union[List[str], str]]): Through nodes passed to
+                move command.
 
         Raises:
             NetworkXNoPath: No valid path found between the src and dest.
@@ -892,10 +988,9 @@ class ChempilerGraph:
         Returns:
             List[ChempilerPathStep]: Most optimal path.
         """
-
         # Try and find all shortest paths from one node to another
         try:
-            paths = [p for p in nx.all_simple_paths(self.graph, src, dest)]
+            paths = list(nx.all_simple_paths(self, src, dest))
         except NetworkXNoPath:
             raise NetworkXNoPath
         full_paths = []
@@ -908,7 +1003,7 @@ class ChempilerGraph:
             dest_port,
             connect=connect,
             partial_path=partial_path,
-            allow_cartridges=allow_cartridges
+            through=through,
         )
         # No Paths -- try and find alternate path
         if not valid_paths:
@@ -920,10 +1015,11 @@ class ChempilerGraph:
 
                 # Find alternate path
                 alt_path = self.find_alternative_path(
-                    src, dest,
+                    src,
+                    dest,
                     src_port=src_port,
                     dest_port=dest_port,
-                    recursion_level=recursion_level
+                    recursion_level=recursion_level,
                 )
                 # No alternate path, kill it
                 if not alt_path:
@@ -944,16 +1040,12 @@ class ChempilerGraph:
             # Copy list of valid paths Triconts
             in_backbone_paths = valid_paths.copy()
             # Get all paths that pass through backbone
-            for path in valid_paths:
-                for p in path:
-                    # Check if all the elements in the path include an item from the backbone
-                    if p.dest in self.backbone or p.src in self.backbone:
-                        continue
-                    # If not remove the path
-                    else:
-                        if path in in_backbone_paths:
-                            in_backbone_paths.remove(path)
-            
+            in_backbone_paths = [
+                p
+                for p in valid_paths
+                if p[0].dest in self.backbone and p[-1].src in self.backbone
+            ]
+
             # No backbone paths, just return shortest path
             if not in_backbone_paths:
                 src_in_backbone_paths = [
@@ -976,15 +1068,10 @@ class ChempilerGraph:
             return valid_paths[0]
 
         # Get the shortest path length
-        shortest_path_length = min([
-            len(elem) for elem in valid_paths
-        ])
+        shortest_path_length = min([len(elem) for elem in valid_paths])
 
         # Get the list of shortest paths
-        shortest_paths = [
-            p for p in valid_paths
-            if len(p) == shortest_path_length
-        ]
+        shortest_paths = [p for p in valid_paths if len(p) == shortest_path_length]
 
         # Only one, return it
         if len(shortest_paths) == 1:
@@ -993,8 +1080,14 @@ class ChempilerGraph:
         # More than one path, default to the backbone
         elif len(shortest_paths) > 1:
             return self.find_optimal_path(
-                src, dest, src_port, dest_port, use_backbone=True,
+                src,
+                dest,
+                src_port,
+                dest_port,
+                use_backbone=True,
                 connect=connect,
+                through=through,
+                partial_path=partial_path,
             )
 
         # Just in case
@@ -1002,23 +1095,24 @@ class ChempilerGraph:
 
     def assign_default_port(self, src_or_dest, node, port):
         """Assign default port if port not explicitly given."""
-        if port not in ['', None]:
+        if port not in ["", None]:
             return port
 
-        node_class = self[node]['class']
+        node_class = self.nodes[node]["class"]
         DEFAULT_PORTS = constants.DEFAULT_PORTS
 
         if node_class in DEFAULT_PORTS:
-            if src_or_dest == 'src':
-                port = DEFAULT_PORTS[node_class]['src']
+            if src_or_dest == "src":
+                port = DEFAULT_PORTS[node_class]["src"]
 
-            elif src_or_dest == 'dest':
-                port = DEFAULT_PORTS[node_class]['dest']
+            elif src_or_dest == "dest":
+                port = DEFAULT_PORTS[node_class]["dest"]
 
             else:
                 raise ValueError(
                     f'src_or_dest argument must be one of "src" or "dest".\
- "{src_or_dest}" is invalid.')
+ "{src_or_dest}" is invalid.'
+                )
 
         return port
 
@@ -1028,11 +1122,10 @@ class ChempilerGraph:
         dest: str,
         src_port: Optional[str] = "",
         dest_port: Optional[str] = "",
-        through: Optional[Union[str, List[str]]] = "",
+        through: Optional[Union[str, list[str]]] = "",
         use_backbone: Optional[bool] = True,
         connect: Optional[bool] = False,
-    ) -> List[ChempilerPathStep]:
-
+    ) -> list[ChempilerPathStep]:
         """Finds the most optimal/shortest path from src to dest
         Gives the optional choice for going through specific nodes.
 
@@ -1058,54 +1151,61 @@ class ChempilerGraph:
         """
         if not through:
             # No through nodes, just return path from src, to dest
-            # `allow_cartridges` given as `True` as going through cartridges
-            # not allowed if not given explicitly as through nodes.
             return self.find_optimal_path(
-                src, dest, src_port, dest_port, use_backbone=use_backbone,
-                connect=connect, partial_path=False, allow_cartridges=False
+                src,
+                dest,
+                src_port,
+                dest_port,
+                use_backbone=use_backbone,
+                connect=connect,
+                partial_path=False,
+                through=through,
             )
 
         # Through single node
-        if (isinstance(through, str)
-                or (isinstance(through, list) and len(through) == 1)):
-            if type(through) == list:
+        if isinstance(through, str) or (
+            isinstance(through, list) and len(through) == 1
+        ):
+            if isinstance(through, list):
                 through = through[0]
             # Get path from src to through node
             first_path = self.find_optimal_path(
                 src,
                 through,
                 src_port=src_port,
-                dest_port=self.assign_default_port('dest', through, None),
+                dest_port=self.assign_default_port("dest", through, None),
                 use_backbone=False,
                 connect=connect,
                 partial_path=True,
+                through=through,
             )
-            self.logger.debug(
-                f'Found path from  {src} to {through}: {first_path}')
+
+            self.logger.debug(f"Found path from {src} to {through}: {first_path}")
 
             # Through path should not visit dest node before end of path.
             if dest in [step.src for step in first_path]:
                 raise NetworkXNoPath(
-                    f'Cannot find path from {src} to {dest} through {through}\
- without going through {dest} during path.')
+                    f"Cannot find path from {src} to {dest} through {through}\
+ without going through {dest} during path."
+                )
 
             # Get path from through node to dest
             second_path = self.find_optimal_path(
                 through,
                 dest,
-                src_port=self.assign_default_port('src', through, None),
+                src_port=self.assign_default_port("src", through, None),
                 dest_port=dest_port,
                 use_backbone=False,
                 connect=connect,
                 partial_path=True,
+                through=through,
             )
-            self.logger.debug(
-                f'Found path from {through} to {dest}: {second_path}')
+            self.logger.debug(f"Found path from {through} to {dest}: {second_path}")
 
             # Join paths together
             if first_path[-1].src == second_path[0].dest:
                 full_path = [first_path, second_path]
-                self.logger.debug(f'Full path: {full_path}')
+                self.logger.debug(f"Full path: {full_path}")
                 return full_path
             else:
                 full_path = list(chain(first_path, second_path))
@@ -1115,14 +1215,16 @@ class ChempilerGraph:
                     src_port=src_port,
                     dest_port=dest_port,
                     connect=connect,
-                    partial_path=False
+                    partial_path=False,
+                    through=through,
                 ):
-                    self.logger.debug(f'Full path: {full_path}')
+                    self.logger.debug(f"Full path: {full_path}")
                     return full_path
                 else:
                     raise NetworkXNoPath(
-                        f'Cannot find valid path from {src} to {dest} through\
- {through}.')
+                        f"Cannot find valid path from {src} to {dest} through\
+ {through}."
+                    )
 
         # Through multiple nodes
         if isinstance(through, list):
@@ -1132,10 +1234,11 @@ class ChempilerGraph:
                 src,
                 through[0],
                 src_port,
-                dest_port=self.assign_default_port('dest', through[0], None),
+                dest_port=self.assign_default_port("dest", through[0], None),
                 use_backbone=False,
                 connect=connect,
                 partial_path=True,
+                through=through,
             )
             through_src = through[0]
 
@@ -1146,12 +1249,12 @@ class ChempilerGraph:
                     self.find_optimal_path(
                         through_src,
                         item,
-                        src_port=self.assign_default_port(
-                            'src', through_src, None),
-                        dest_port=self.assign_default_port('dest', item, None),
+                        src_port=self.assign_default_port("src", through_src, None),
+                        dest_port=self.assign_default_port("dest", item, None),
                         use_backbone=False,
                         connect=connect,
                         partial_path=True,
+                        through=through,
                     )
                 )
                 through_src = item
@@ -1160,11 +1263,12 @@ class ChempilerGraph:
             final_path = self.find_optimal_path(
                 through[-1],
                 dest,
-                src_port=self.assign_default_port('src', through[-1], None),
+                src_port=self.assign_default_port("src", through[-1], None),
                 dest_port=dest_port,
                 use_backbone=False,
                 connect=connect,
                 partial_path=True,
+                through=through,
             )
 
             # Join paths together
@@ -1191,19 +1295,21 @@ class ChempilerGraph:
             else:
                 full_path[-1].extend(final_path)
 
-            if type(full_path[0]) != list:
+            if not isinstance(full_path[0], list):
                 if self.filter_invalid_paths(
                     [full_path],
                     src_port=src_port,
                     dest_port=dest_port,
                     connect=connect,
                     partial_path=False,
+                    through=through,
                 ):
                     return full_path
                 else:
                     raise NetworkXNoPath(
-                        f'Cannot find valid path from {src} to {dest} through\
- {through}.')
+                        f"Cannot find valid path from {src} to {dest} through\
+ {through}."
+                    )
 
             else:
                 return full_path
@@ -1215,7 +1321,7 @@ class ChempilerGraph:
     # Miscellaneous #
     #################
 
-    def get_temp_sensor(self, node_name: str) -> Tuple[str, int]:
+    def get_temp_sensor(self, node_name: str) -> tuple[str, int]:
         """Get temp sensor associated with hotplate, rotavap or chiller. Must be
         given in the graph for hotplate or chiller, for rotavaps it is assumed
         to be internal.
@@ -1227,13 +1333,13 @@ class ChempilerGraph:
             Tuple[str, int]: Sensor type ('internal' or 'external') and sensor
             code for passing to PyLabware
         """
-        node = self.graph.nodes[node_name]
-        sensor_name = node.get('temp_sensor', None)
+        node = self.nodes[node_name]
+        sensor_name = node.get("temp_sensor", None)
         if sensor_name == constants.INTERNAL_TEMP_SENSOR:
             sensor_code = 0
         elif sensor_name == constants.EXTERNAL_TEMP_SENSOR:
             sensor_code = 1
-        elif node['class'] in constants.ROTAVAP_CLASSES:
+        elif node["class"] in constants.ROTAVAP_CLASSES:
             sensor_name = constants.INTERNAL_TEMP_SENSOR
             sensor_code = 0
         else:
@@ -1251,13 +1357,10 @@ class ChempilerGraph:
             ChemputerPump: ChemputerPump object
         """
         # If it is a tricont, valve is the same as pump
-        if self[valve_name]["class"] == "ChemputerTricontC3000":
+        if self.nodes[valve_name]["class"] == "ChemputerTricontC3000":
             return self.obj(valve_name)
 
-        pump = [
-            x for x in self.graph.neighbors(valve_name)
-            if self.node_can_pump(x)
-        ]
+        pump = [x for x in self.neighbors(valve_name) if self.node_can_pump(x)]
 
         if pump:
             return self.obj(pump[0])
@@ -1277,36 +1380,9 @@ class ChempilerGraph:
         """
 
         try:
-            return self.graph.nodes[key]["obj"]
+            return self.nodes[key]["obj"]
         except KeyError:
             raise KeyError(f"No node by the name of {key}")
-
-    def predecessors(self, node_name: str) -> Generator[str, None, None]:
-        """Wrapper around networkx predecessors() method
-        So not to break compatibility with other modules
-
-        Args:
-            node_name (str): Name of the node
-
-        Yield:
-            str: Predecessor node name
-        """
-
-        for item in self.graph.predecessors(node_name):
-            yield item
-
-    def neighbors(self, node_name: str) -> Generator[str, None, None]:
-        """Gets all neighboring nodes from a given node
-
-        Args:
-            node_name (str): Name of the node
-
-        Yields:
-            str: Neighboring node name
-        """
-
-        for item in self.graph.neighbors(node_name):
-            yield item
 
     #################
     # Thread Safety #
@@ -1322,13 +1398,13 @@ class ChempilerGraph:
             Any: Device object for node on which lock has been acquired.
         """
         # Get node from graph
-        node = self[node_name]
+        node = self.nodes[node_name]
 
         # Acquire lock
-        node['lock'].acquire()
+        node["lock"].acquire()
 
         # Return device object
-        return node['obj']
+        return node["obj"]
 
     def release(self, node_name: str) -> None:
         """Release lock for using given node device.
@@ -1337,23 +1413,22 @@ class ChempilerGraph:
             node_name (str): Node to release lock for.
         """
         # Get node from graph
-        node = self[node_name]
+        node = self.nodes[node_name]
 
         # Acquire lock
-        node['lock'].release()
+        node["lock"].release()
 
-    def __getitem__(self, key: str) -> Dict:
-        """Returns the node of the graph matching the key
+    # def __getitem__(self, key: str) -> Dict:
+    #     """Returns the node of the graph matching the key
 
-        Arguments:
-            key (str): Node to retrieve
+    #     Arguments:
+    #         key (str): Node to retrieve
 
-        Returns:
-            Dict[str, Any]: Node information
-        """
+    #     Returns:
+    #         Dict[str, Any]: Node information
+    #     """
 
-        return self.graph.nodes[key]
+    #     return self.nodes[key]
 
     def __iter__(self):
-        for node in self.graph.nodes():
-            yield node
+        yield from self.nodes()

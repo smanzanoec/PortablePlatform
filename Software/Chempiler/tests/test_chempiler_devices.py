@@ -1,0 +1,63 @@
+import ChemputerAPI
+import pytest
+import SerialLabware
+from SerialLabware.exceptions import SLDeviceCommandError
+
+from chempiler import Chempiler
+
+from .file_paths import GraphFiles
+
+c = Chempiler(
+    experiment_code="test_suite",
+    graph_file=GraphFiles.dmp,
+    output_dir=".",
+    simulation=True,
+    device_modules=[ChemputerAPI, SerialLabware],
+)
+
+stirrer = c.stirrer
+vacuum = c.vacuum
+chiller = c.chiller
+
+
+def test_stirrers():
+    stirrer.set_stir_rate("filter1", 2000)
+    with pytest.raises(SLDeviceCommandError):
+        stirrer.set_stir_rate("flask_separator", 10000)
+    # Need to release lock here as it won't have been released in error raising
+    # line above.
+    c.release("stirrer_separator")
+    stirrer.set_stir_rate("flask_separator", 100)
+
+    stirrer.stir("filter1")
+    stirrer.stir("flask_separator")
+
+    stirrer.set_stir_rate("filter1", 1000)
+    stirrer.set_stir_rate("flask_separator", 300)
+
+    stirrer.stop_stir("filter1")
+    stirrer.stop_stir("flask_separator")
+
+
+def test_rotavap_and_vacuum():
+    vacuum.get_vacuum_set_point("rotavap")
+    vacuum.set_vacuum_set_point("rotavap", 100)
+    vacuum.start_vacuum("rotavap")
+    vacuum.stop_vacuum("rotavap")
+    vacuum.vent_vacuum("rotavap")
+    vacuum.get_status("rotavap")
+    vacuum.get_end_vacuum_set_point("rotavap")
+    vacuum.set_end_vacuum_set_point("rotavap", 100)
+    vacuum.get_runtime_set_point("rotavap")
+    vacuum.set_runtime_set_point("rotavap", 100)
+    vacuum.set_speed_set_point("rotavap", 100)
+    vacuum.auto_evaporation("rotavap")
+
+
+def test_chiller():
+    cf = "filter1"
+    chiller.set_temp(cf, -20)
+    chiller.start_chiller(cf)
+    chiller.cooling_power(cf, 78)
+    chiller.wait_for_temp(cf)
+    chiller.stop_chiller(cf)

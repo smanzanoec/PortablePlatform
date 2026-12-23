@@ -7,47 +7,44 @@ containing the architecture. Finally, the executioners for the various device
 classes are then instantiated and exposed to the user.
 """
 
+import json
+
 # Standard library
 import logging
-import os
-import sys
-import time
 import math
-import threading
+import os
 import queue
-import json
 import secrets
-import socketio
-from typing import (
-    Dict, Any, Optional, Union, List, Generator, Tuple)
+import sys
+import threading
+import time
+from collections.abc import Generator
 from types import ModuleType
+from typing import Any, Optional, Union
+
+import socketio
+
+# Graph
+from .tools.graph import ChempilerGraph
+from .tools.live_control import live_control_command_executors
+
+# Constants
+from .tools.logging import get_logger, get_video_logger, parse_xdl_step_times_from_logs
+from .tools.module_execution.camera_execution import CameraExecutioner
+from .tools.module_execution.chiller_execution import ChillerExecutioner
 
 # Relative imports
 # Executioners
 from .tools.module_execution.pump_execution import PumpExecutioner
 from .tools.module_execution.stirrer_execution import StirrerExecutioner
 from .tools.module_execution.vacuum_execution import VacuumExecutioner
-from .tools.module_execution.chiller_execution import ChillerExecutioner
-from .tools.module_execution.camera_execution import CameraExecutioner
-from .tools.module_execution.manifold_execution import ManifoldExecutioner
-
-# Video logging
-from .tools.vlogging import VlogHandler, RecordingSpeedFilter, recording_worker
-
-# Constants
-from .tools.logging import (
-    get_logger, get_video_logger, parse_xdl_step_times_from_logs)
-
-# Graph
-from .tools.graph import ChempilerGraph
-from .tools.live_control import live_control_command_executors
 
 # Sensors
 from .tools.sensor_reading.sensor_reader import SensorReader
-from .tools.sensor_reading.utils import (
-    simulation_sensor_read,
-    sensors_read_functions,
-)
+from .tools.sensor_reading.utils import sensors_read_functions, simulation_sensor_read
+
+# Video logging
+from .tools.vlogging import RecordingSpeedFilter, VlogHandler, recording_worker
 
 #############
 # Socket IO #
@@ -55,40 +52,47 @@ from .tools.sensor_reading.utils import (
 
 sio = socketio.Client()
 
-@sio.on('execlient-registered')
-def on_execlient_registered(data):
-    print('Chempiler execution client connected to server.\n')
 
-@sio.on('app-connect')
+@sio.on("execlient-registered")
+def on_execlient_registered(data):
+    print("Chempiler execution client connected to server.\n")
+
+
+@sio.on("app-connect")
 def on_app_connect(data):
     if sio.chempiler.execution_key:
-        print('App connected.')
+        print("App connected.")
         sio.emit(
-            'execlient-accepted-connection',
-            {'execution_key': sio.chempiler.execution_key}
+            "execlient-accepted-connection",
+            {"execution_key": sio.chempiler.execution_key},
         )
 
-@sio.on('app-control-device')
+
+@sio.on("app-control-device")
 def on_app_control_device(data):
     """Callback for user operating a device through ChemIDE."""
     # Unpack command
-    node_name = data['node']
-    command = data['command']
-    command_parameters = data['parameters']
+    node_name = data["node"]
+    command = data["command"]
+    command_parameters = data["parameters"]
 
     # Get device
     device = sio.chempiler[node_name]
 
     # Execute command using device
     live_control_command_executors[command](device, command_parameters)
-    print(f'Executing command:\n\
-    {device}\n    {command}\n    {command_parameters}')
+    print(
+        f"Executing command:\n\
+    {device}\n    {command}\n    {command_parameters}"
+    )
+
 
 ###################
 # Chempiler Class #
 ###################
 
-class Chempiler(object):
+
+class Chempiler:
     """Chempiler master class. Handles setup and initialisation of the platform,
     then exposes the executioner modules to the user.
 
@@ -118,12 +122,13 @@ class Chempiler(object):
     def __init__(
         self,
         experiment_code: str,
-        graph_file: Union[str, Dict[str, List[Dict[str, Any]]]],
+        graph_file: Union[str, dict[str, list[dict[str, Any]]]],
         output_dir: str,
         simulation: bool,
-        device_modules: Optional[List[ModuleType]],
+        device_modules: Optional[list[ModuleType]],
         logging_level: int = logging.INFO,
-        api_url: str = 'https://api.chemification.com'
+        api_url: str = "https://api.chemification.com",
+        interactive: bool = True,
     ) -> None:
         """
         Initialiser method of the Chempiler class. Initialises crash dump
@@ -147,14 +152,20 @@ class Chempiler(object):
                 execution and visualization of sensor readings. Doesn't usually
                 need to be changed unless localhost ChemIDE being used for
                 testing.
+            interactive (bool): Sets whether chempiler is supposed to be used in
+                interactive mode. This will affect the execution of certain
+                operations in XDL/ChemputerXDL, like asking for
+                user confirmation.
         """
 
         # Give parameters passed at instantiation to object.
+        self.interactive = interactive
         self.exp_name = experiment_code
         self.output_dir = output_dir
 
         self.info_log_file = os.path.join(
-            output_dir, 'log_files', f'{self.exp_name}_info.log')
+            output_dir, "log_files", f"{self.exp_name}_info.log"
+        )
 
         # Set attributes
         self.simulation = simulation
@@ -197,16 +208,15 @@ class Chempiler(object):
         self.crash_dump = None
         if self.output_dir:
             self.crash_dump = os.path.normpath(
-                os.path.join(self.output_dir, "crash_dump", "crash_dump.json"))
+                os.path.join(self.output_dir, "crash_dump", "crash_dump.json")
+            )
             os.makedirs(os.path.dirname(self.crash_dump), exist_ok=True)
 
     def initialise_logging(self) -> None:
         """Initialise logging."""
-        self.logger = get_logger(
-            self.exp_name, self.output_dir, self.logging_level)
+        self.logger = get_logger(self.exp_name, self.output_dir, self.logging_level)
 
-        self.video_logger = get_video_logger(
-            self.exp_name, self.output_dir)
+        self.video_logger = get_video_logger(self.exp_name, self.output_dir)
 
         # initialise video recording process
         self.recording_process = None
@@ -223,20 +233,11 @@ class Chempiler(object):
 
     def initialise_executioners(self) -> None:
         """Instantiate executioners and expose them as attributes of self."""
-        self.pump = PumpExecutioner(
-            self.graph, self.simulation, self.crash_dump)
-        self.stirrer = StirrerExecutioner(
-            graph=self.graph, simulation=self.simulation)
-        self.vacuum = VacuumExecutioner(
-            graph=self.graph, simulation=self.simulation)
-        self.chiller = ChillerExecutioner(
-            graph=self.graph, simulation=self.simulation)
+        self.pump = PumpExecutioner(self.graph, self.simulation, self.crash_dump)
+        self.stirrer = StirrerExecutioner(graph=self.graph, simulation=self.simulation)
+        self.vacuum = VacuumExecutioner(graph=self.graph, simulation=self.simulation)
+        self.chiller = ChillerExecutioner(graph=self.graph, simulation=self.simulation)
         self.camera = CameraExecutioner()
-        self.manifold = ManifoldExecutioner(
-            graph=self.graph, 
-            simulation=self.simulation,
-            experiment_name=self.exp_name,
-            output_dir=self.output_dir) ##SMZ manifold executioner
 
     ###################
     # Sensor Readings #
@@ -288,27 +289,24 @@ class Chempiler(object):
             frequency (float): New frequency in Hertz.
         """
 
-        # Just iterate over readers and update the reading delay
         time_delay = 1 / frequency
         for reader in self.sensor_readers:
             self.sensor_readers[reader].change_reading_interval(time_delay)
 
-    def get_xdl_step_times_for_chemide(self) -> List[Tuple]:
+    def get_xdl_step_times_for_chemide(self) -> list[tuple]:
         """Get a list of only the XDL step times that ChemIDE does not already
         have. This is done to avoid sending unnecessarily large amounts of data.
         """
         # Read step_durations
         step_times = self.parse_xdl_step_times()
 
-        step_times_to_send = [
-            item for item in step_times[
-                self._last_duration_index_sent_to_chemide:]
-        ]
-        self._last_duration_index_sent_to_chemide = len(
-            step_times)
+        step_times_to_send = list(
+            step_times[self._last_duration_index_sent_to_chemide :]
+        )
+        self._last_duration_index_sent_to_chemide = len(step_times)
         return step_times_to_send
 
-    def parse_xdl_step_times(self) -> List[Tuple]:
+    def parse_xdl_step_times(self) -> list[tuple]:
         """Parse info log file and extract start and finish times of all
         executed steps.
 
@@ -348,17 +346,18 @@ class Chempiler(object):
 
         step_times = parse_xdl_step_times_from_logs(self.info_log_file)
         step_times_relative_to_sensor_reading = []
-        for step_name, step_indexes, step_human_readable,\
-                step_start_time, step_end_time in step_times:
+        for (
+            step_name,
+            step_indexes,
+            step_human_readable,
+            step_start_time,
+            step_end_time,
+        ) in step_times:
             start_time = step_start_time - self.start_time  # TODO
             end_time = step_end_time - self.start_time  # TODO
-            step_times_relative_to_sensor_reading.append((
-                step_name,
-                step_indexes,
-                step_human_readable,
-                start_time,
-                end_time
-            ))
+            step_times_relative_to_sensor_reading.append(
+                (step_name, step_indexes, step_human_readable, start_time, end_time)
+            )
 
         return step_times_relative_to_sensor_reading
 
@@ -369,7 +368,7 @@ class Chempiler(object):
         """
         self.sensor_readers = {}
         for node, data in self.graph.nodes(data=True):
-            node_class = data['class']
+            node_class = data["class"]
             if node_class in sensors_read_functions:
                 # Get sensor read functions for that node class.
                 sensor_read_functions = sensors_read_functions[node_class]
@@ -381,24 +380,42 @@ class Chempiler(object):
                         for reading in sensor_read_functions
                     }
 
-                # Sensor folder path 
-                sensor_dir = os.path.join(self.output_dir, "log_sensors")
-                os.makedirs(sensor_dir, exist_ok=True)
-                
-                # Initializing reader class
-                sensor_reader = SensorReader(
-                    sensor_name=node,
-                    sensor_object=data['obj'],
-                    sensor_object_lock=self.graph[node]['lock'],
-                    reading_functions=sensor_read_functions,  # Dict!
-                    logger=self.logger,
-                    file_path=os.path.join(sensor_dir, 
-                        f'{self.exp_name}_{node}.csv'))
+                    # Initializing reader class
+                    sensor_reader = SensorReader(
+                        sensor_name=node,
+                        sensor_object=data["obj"],
+                        sensor_object_lock=self.graph.nodes[node]["lock"],
+                        reading_functions=sensor_read_functions,  # Dict!
+                        logger=self.logger,
+                        file_path="",
+                        simulation=self.simulation,
+                    )
 
-                self.sensor_readers.update({node: sensor_reader})
+                    self.sensor_readers.update({node: sensor_reader})
+
+                if self.output_dir:
+                    # Sensor folder path
+                    sensor_dir = os.path.join(self.output_dir, "log_sensors")
+                    os.makedirs(sensor_dir, exist_ok=True)
+
+                    # Initializing reader class
+                    sensor_reader = SensorReader(
+                        sensor_name=node,
+                        sensor_object=data["obj"],
+                        sensor_object_lock=self.graph.nodes[node]["lock"],
+                        reading_functions=sensor_read_functions,  # Dict!
+                        logger=self.logger,
+                        file_path=os.path.join(
+                            sensor_dir, f"{self.exp_name}_{node}.csv"
+                        ),
+                        simulation=self.simulation,
+                    )
+
+                    self.sensor_readers.update({node: sensor_reader})
 
     def run_execution_client(
-            self, execution_key: str = None, api_url: str = None) -> None:
+        self, execution_key: str = None, api_url: str = None
+    ) -> None:
         # Connect to server
         if api_url:
             self._api_url = api_url
@@ -411,14 +428,14 @@ class Chempiler(object):
         self.execution_key = execution_key
 
         print(
-            f'Connecting to server at {self._api_url} with execution key'
-            f' {self.execution_key}'
+            f"Connecting to server at {self._api_url} with execution key"
+            f" {self.execution_key}"
         )
 
         # Register execution client with server
         sio.emit(
-            'platform-controller-execlient-register',
-            {'execution_key': self.execution_key}
+            "platform-controller-execlient-register",
+            {"execution_key": self.execution_key},
         )
 
     def disconnect_sio(self):
@@ -436,7 +453,7 @@ class Chempiler(object):
             wait_time (int): Time to wait in seconds
         """
         if self.simulation:
-            self.logger.info("Waiting for {0} seconds...".format(wait_time))
+            self.logger.info(f"Waiting for {wait_time} seconds...")
 
         else:
             # Initialise time variables.
@@ -445,32 +462,34 @@ class Chempiler(object):
             end_time = time.localtime(end_time)
             end_time_pretty_print = time.strftime("%Y-%m-%d %H:%M:%S", end_time)
             self.logger.info(
-                "Waiting will be done at approximately {0}".format(
-                    end_time_pretty_print))
+                f"Waiting will be done at approximately {end_time_pretty_print}"
+            )
             percent_done = 0
 
             # While waiting, continuously log % until wait is over.
             time_elapsed = round(time.time() - start_time)
             while time_elapsed < wait_time:
                 new_percent_done = math.floor(
-                    100 * (time.time() - start_time) / wait_time)
+                    100 * (time.time() - start_time) / wait_time
+                )
                 # If % done is different, log time reamining.
-                if (new_percent_done > percent_done):
+                if new_percent_done > percent_done:
                     percent_done = math.floor(
-                        100 * (time.time() - start_time) / wait_time)
-                    time_remaining_seconds = (
-                        start_time + wait_time - time.time())
+                        100 * (time.time() - start_time) / wait_time
+                    )
+                    time_remaining_seconds = start_time + wait_time - time.time()
                     # Split time remaining into hours, minutes and seconds
                     hours = math.floor(time_remaining_seconds / 3600)
-                    minutes = math.floor(
-                        (time_remaining_seconds - (hours * 3600)) / 60)
+                    minutes = math.floor((time_remaining_seconds - (hours * 3600)) / 60)
                     seconds = round(
-                        time_remaining_seconds
-                        - (hours * 3600)
-                        - (minutes * 60))
+                        time_remaining_seconds - (hours * 3600) - (minutes * 60)
+                    )
                     self.logger.debug(
-                        "Waiting to {0}% done. Approximately {1} h, {2} min,\
- {3} sec remaining.".format(percent_done, hours, minutes, seconds))
+                        "Waiting to {}% done. Approximately {} h, {} min,\
+ {} sec remaining.".format(
+                            percent_done, hours, minutes, seconds
+                        )
+                    )
 
                 # Update time elapsed and continue.
                 time.sleep(0.5)
@@ -486,7 +505,7 @@ class Chempiler(object):
             if hasattr(self[node], "wait_until_ready"):
                 self[node].wait_until_ready()
 
-    def breakpoint(self) -> None:
+    def _breakpoint(self) -> None:
         """
         Delay execution of the script until the user prompts it to resume or
         cancel operation.
@@ -496,8 +515,7 @@ class Chempiler(object):
 
         while True:
             self.logger.debug("Breakpoint reached.")
-            answer = input(
-                "Breakpoint reached. Continue operation? (y/N) ").lower()
+            answer = input("Breakpoint reached. Continue operation? (y/N) ").lower()
             if answer == "y" or answer == "Y":
                 self.logger.info("Resuming operation...")
                 break
@@ -511,10 +529,15 @@ class Chempiler(object):
         Args:
             camera_id (int): ID of camera to start recording.
         """
+        if self.simulation:
+            self.logger.info("Starting log video recording...")
+            return
+
         self.logger.info("Starting log video recording...")
         # spawn queues
         message_queue = queue.Queue()
         recording_speed_queue = queue.Queue()
+        status_queue = queue.Queue()
 
         # create logging message handlers
         video_handler = VlogHandler(message_queue)
@@ -538,8 +561,7 @@ class Chempiler(object):
         os.makedirs(video_dir, exist_ok=True)
         i = 0
         while True:
-            video_path = os.path.join(video_dir, "{0}_{1}.avi".format(
-                self.exp_name, i))
+            video_path = os.path.join(video_dir, f"{self.exp_name}_{i}.avi")
             # keep incrementing the file counter until you hit one that doesn't
             # yet exist
             if os.path.exists(video_path):
@@ -551,12 +573,29 @@ class Chempiler(object):
         self.recording_process = threading.Thread(
             target=recording_worker,
             daemon=True,
-            args=(message_queue, recording_speed_queue, video_path, camera_id))
+            args=(
+                message_queue,
+                recording_speed_queue,
+                video_path,
+                camera_id,
+                status_queue,
+            ),
+        )
         self.recording_process.start()
-        time.sleep(5)  # wait for the video feed to stabilise
 
-        self.video_logger.info('Done. Log video is located in "{0}".'.format(
-            video_path))
+        # Verify camera started
+        try:
+            status = status_queue.get(timeout=10)
+            if status == "OK":
+                self.video_logger.info(f'Done. Log video is located in "{video_path}".')
+            else:
+                self.logger.error(
+                    "Camera failed to initialize (received ERROR signal). Log video will not be recorded."
+                )
+        except queue.Empty:
+            self.logger.error(
+                "Camera initialization timed out. Log video will not be recorded."
+            )
 
     def rebuild_graph(self, crash_dump: str = None) -> None:
         """
@@ -571,10 +610,10 @@ class Chempiler(object):
             saved_node = graph_data.get(each_node)
             if not saved_node:
                 continue
-            for key in self.graph[each_node].keys():
+            for key in self.graph.nodes[each_node].keys():
                 saved_value = saved_node.get(key)
                 if saved_value:
-                    self.graph[each_node][key] = saved_value
+                    self.graph.nodes[each_node][key] = saved_value
 
     def disconnect(self) -> None:
         """
@@ -616,8 +655,7 @@ class Chempiler(object):
 
     def __iter__(self) -> Generator[str, None, None]:
         """Yields every node in graph."""
-        for node in self.graph:
-            yield node
+        yield from self.graph
 
     def __getitem__(self, node_name: str) -> Any:
         """
