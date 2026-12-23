@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "SerialLabware"
+version = "2.0beta2"
+description = "A library to control common chemical laboratory hardware"
+readme = "README.md"
+license = { text = "AGPL-3.0" }
+requires-python = ">=3.9"
+authors = [{ name = "Sergey Zalesskiy", email = "s.zalesskiy@gmail.com" }]
+dependencies = [
+    "chardet>=5.2.0",
+    "numpy>=1.24.3",
+    "pydantic>=2.10.6",
+    "pymodbus>=2.5.3,<3",
+    "pyserial>=3.5",
+    "PyYAML>=6.0.2",
+    "requests>=2.32.3",
+    "urllib3>=2.3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+    "black>=23.12.1",
+    "isort>=5.13.2",
+    "flake8>=7.0.0",
+    "pre-commit>=3.5.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["SerialLabware*"]
+
+[tool.black]
+line-length = 88
+target-version = ["py38"]
+include = '\.pyi?$'
+
+[tool.isort]
+profile = "black"
+multi_line_output = 3
+line_length = 88
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-ra -q"
