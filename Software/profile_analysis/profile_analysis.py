@@ -1,18 +1,47 @@
-import pandas as pd
-import numpy as np
 import os
-from xdl import XDL
-from baristabotxdl import BaristabotPlatform
-from numpy_ext import rolling_apply
-import pandas as pd
-import matplotlib.pyplot as plt
-from scipy.stats import wasserstein_distance, pearsonr
-import itertools
-import seaborn as sns
+import xml.etree.ElementTree as ET
 from decimal import Decimal, ROUND_HALF_UP
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+from scipy.stats import wasserstein_distance
 
 # Key steps for pressure profile
 key_steps = ["Add", "Filter", "CMove", "FlushTubing", "PrimePumpForAdd", "Transfer"]
+
+
+class _AnalysisStep:
+    """Minimal step object used by the historical profile analysis."""
+
+    def __init__(self, name, steps=None):
+        self.name = name
+        self.steps = steps or []
+
+
+class _AnalysisXDL:
+    """Minimal XDL object used by the historical profile analysis."""
+
+    def __init__(self, steps):
+        self.steps = steps
+
+
+def rolling_apply(func, window, *arrays):
+    """Apply ``func`` to a rolling window of one or more arrays."""
+    values = [np.asarray(array) for array in arrays]
+    size = len(values[0])
+    result = np.full(size, np.nan, dtype=float)
+    for index in range(window - 1, size):
+        start = index - window + 1
+        result[index] = func(*(value[start:index + 1] for value in values))
+    return result
+
+
+def _append_row(df, row):
+    """Append one dataframe row. pandas 2 removed DataFrame.append."""
+    return pd.concat([df, row.to_frame().T], ignore_index=True)
+
 
 def calc_slope(x, y):
     """
@@ -29,13 +58,30 @@ def calc_slope(x, y):
 
 def get_xdl_obj(xdl_file):
     """
-    Instantiates xdl and returns the respective xdl object
+    Instantiates xdl and returns the respective xdl object.
+
+    The published Nardil procedure uses historical step names such as
+    SeparateReactionware. Those names are still required to match the
+    archived logs, so the procedure is read from XML instead of being
+    loaded through the current platform step library.
     """
+    root = ET.parse(xdl_file).getroot()
+    procedure = root.find("Procedure")
+    if procedure is None:
+        raise ValueError(f"No Procedure element found in {xdl_file}")
 
-    # Instantiate xdl
-    xdl_obj = XDL(xdl=xdl_file, platform=BaristabotPlatform)
+    steps = []
+    for element in list(procedure):
+        if not isinstance(element.tag, str):
+            continue
+        children = [
+            _AnalysisStep(child.tag)
+            for child in list(element)
+            if isinstance(child.tag, str)
+        ]
+        steps.append(_AnalysisStep(element.tag, children))
 
-    return xdl_obj
+    return _AnalysisXDL(steps)
 
 def clean_log_file(log_file, xdl_obj):
     """
@@ -139,7 +185,7 @@ def extract_time_stamps(df_clean, xdl_obj):
                     break
 
             # Add the start step to the new dataframe
-            df_xdl = df_xdl.append(df_clean.loc[m_step])
+            df_xdl = _append_row(df_xdl, df_clean.loc[m_step])
             
             # Iterate through substeps
             for substep in step.steps:
@@ -150,18 +196,22 @@ def extract_time_stamps(df_clean, xdl_obj):
                     continue
                 # Key steps for substeps: Add, CMove, Flush, Prime
                 elif substep.name in key_steps:
-                    m = df_clean[(df_clean.Name == substep.name) & (df_clean['Start/End'] == 'start')].index.values
-                    m = int(m[0])
+                    matches = df_clean[(df_clean.Name == substep.name) & (df_clean['Start/End'] == 'start')].index.values
+                    if matches.size == 0:
+                        continue
+                    m = int(matches[0])
                     process_id = df_clean.iloc[m]['UUID']
                     n = df_clean[(df_clean['UUID'] == process_id) & (df_clean['Start/End'] == 'end') ].index.values
+                    if n.size == 0:
+                        continue
                     n = int(n[0])
                     
                     # Add this to the new dataframe
-                    df_xdl = df_xdl.append(df_clean.loc[m])
-                    df_xdl = df_xdl.append(df_clean.loc[n])
+                    df_xdl = _append_row(df_xdl, df_clean.loc[m])
+                    df_xdl = _append_row(df_xdl, df_clean.loc[n])
                             
             # Append end of step
-            df_xdl = df_xdl.append(df_clean.loc[n_step])
+            df_xdl = _append_row(df_xdl, df_clean.loc[n_step])
             # Delete anything else before the step
             df_clean = df_clean.drop(df_clean.head(n_step+1).index)
         else:
@@ -331,13 +381,15 @@ def calculate_w_distance(exp_names, xdl_obj, standard_file, plot=False):
             excel_file_2 = standard_file
 
             # If the step was completed create dataframe, otherwise assign 1000 as a W. Distance
-            if f'{step}' not in pd.ExcelFile(excel_file).sheet_names:
+            with pd.ExcelFile(excel_file) as workbook:
+                sheet_names = workbook.sheet_names
+            if f'{step}' not in sheet_names:
                 w_values.append(1000)
             else:
                 # Dataframe for step
-                df = pd.read_excel(open(excel_file, 'rb'), sheet_name=f'{step}', usecols = 'F')
+                df = pd.read_excel(excel_file, sheet_name=f'{step}', usecols = 'F')
                 # Standard dataframe
-                df_2 = pd.read_excel(open(excel_file_2, 'rb'), sheet_name=f'{step}', usecols = 'B')
+                df_2 = pd.read_excel(excel_file_2, sheet_name=f'{step}', usecols = 'B')
 
                 d1 = df['Normalized pressure'].values
                 d2 = df_2['Normalized pressure'].values
@@ -365,8 +417,8 @@ def calculate_w_distance(exp_names, xdl_obj, standard_file, plot=False):
             ax = plt.axes()
             df = pd.DataFrame (wd_values, columns = ['WD'])
             df_2 = df.transpose()
-            means.append(float(df.mean()))
-            stds.append(float(df.std()))
+            means.append(float(df['WD'].mean()))
+            stds.append(float(df['WD'].std()))
 
             sns.heatmap(
                 df_2,
@@ -413,7 +465,7 @@ def generate_standard(xdl_obj, standards):
                 for filename in standards:
                         # Create a dataframe 
                         df_std = pd.read_excel(
-                                open(f'{filename}/{filename}.xlsx', 'rb'),
+                                f'{filename}/{filename}.xlsx',
                                 sheet_name=f'{step}',
                                 usecols = ('Normalized time', 'Normalized pressure'))
 
