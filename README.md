@@ -2,6 +2,8 @@
 
 Software used to run the portable platform (BaristaBot) using reactionware cartridges for the multi-step synthesis of organic molecules, oligopeptides and oligonucleotides.
 
+This software accompanies the publication [An autonomous portable platform for universal chemical synthesis](https://www.nature.com/articles/s41557-022-01016-w) in Nature Chemistry.
+
 This `main` branch vendors the current platform libraries, wheels, and the BaristaBot dashboard. The 2022 publication snapshot, with the paper recipes and original code, is on the `paper` branch.
 
 ![TOC](https://user-images.githubusercontent.com/66082892/167713065-17d0f00e-be48-4c45-879f-a1e9b85270f5.png)
