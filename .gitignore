@@ -3,13 +3,42 @@
 *.pyc
 *.pyo
 __pycache__/
-build
-*.egg-info
+build/
+dist/
+*.egg-info/
 *.egg
+.pytest_cache/
+.mypy_cache/
+.tox/
+.coverage
+htmlcov/
 
-logs
+logs/
+*.log
 
 # other
-.vscode
-.coverage
+.vscode/
+.idea/
 *.DS_Store
+
+# Local environments and dashboard runtime
+.venv/
+**/.venv/
+Dashboard/node_modules/
+Dashboard/dist/
+Dashboard/.env
+Dashboard/.pytest_cache/
+Dashboard/backend/experiments.db
+Dashboard/generated_recipes/*
+!Dashboard/generated_recipes/.gitkeep
+Dashboard/logs/
+
+# Local leftovers from builds, docs, and crash dumps
+Software/**/build/
+Software/**/dist/
+Software/**/*.egg-info/
+Software/**/out/
+Software/**/docs/_build/
+Software/**/documentation/_build/
+Software/baristabotxdl/test.txt
+Software/profile_analysis/__pycache__/
