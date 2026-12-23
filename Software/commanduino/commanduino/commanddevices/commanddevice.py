@@ -7,24 +7,25 @@
 .. moduleauthor:: Jonathan Grizou <Jonathan.Grizou@gla.ac.uk>
 
 """
-from ..commandhandler import CommandHandler
-from ..lock import Lock
-from ..exceptions import CMDeviceReplyTimeout
-
 import logging
+
+from ..commandhandler import CommandHandler
+from ..exceptions import CMDeviceReplyTimeout
+from ..lock import Lock
 
 # Default timeout value
 DEFAULT_TIMEOUT = 1
 
 # Bonjour Information
-BONJOUR_ID = 'TEMPLATE'
-CLASS_NAME = 'CommandDevice'
+BONJOUR_ID = "TEMPLATE"
+CLASS_NAME = "CommandDevice"
 
 
-class CommandDevice(object):
+class CommandDevice:
     """
     Base class to represent the different Arduino devices.
     """
+
     def __init__(self):
         self.logger = logging.getLogger(__name__).getChild(self.__class__.__name__)
 
@@ -98,9 +99,17 @@ class CommandDevice(object):
             cmd (str): The supplied command.
 
         """
-        self.logger.warning('Received unknown command "{}"'.format(cmd))
+        self.logger.warning(f'Received unknown command "{cmd}"')
 
-    def register_request(self, request_command, answer_command, variable_name, callback_function_for_variable_update, variable_init_value=None, timeout=DEFAULT_TIMEOUT):
+    def register_request(
+        self,
+        request_command,
+        answer_command,
+        variable_name,
+        callback_function_for_variable_update,
+        variable_init_value=None,
+        timeout=DEFAULT_TIMEOUT,
+    ):
         """
         Registers a new request to/from the device.
 
@@ -121,12 +130,12 @@ class CommandDevice(object):
 
         setattr(self, variable_name, variable_init_value)
 
-        lock_variable_name = variable_name + '_lock'
+        lock_variable_name = variable_name + "_lock"
         setattr(self, lock_variable_name, Lock(timeout))
 
         self.cmdHdl.add_command(answer_command, callback_function_for_variable_update)
 
-        request_function_name = 'request_' + variable_name
+        request_function_name = "request_" + variable_name
 
         def request():
             """
@@ -136,7 +145,7 @@ class CommandDevice(object):
 
         setattr(self, request_function_name, request)
 
-        get_function_name = 'get_' + variable_name
+        get_function_name = "get_" + variable_name
 
         def get():
             """
@@ -157,6 +166,8 @@ class CommandDevice(object):
             if is_valid:
                 return getattr(self, variable_name)
             else:
-                raise CMDeviceReplyTimeout(self.cmdHdl.cmd_header, request_command, elapsed)
+                raise CMDeviceReplyTimeout(
+                    self.cmdHdl.cmd_header, request_command, elapsed
+                )
 
         setattr(self, get_function_name, get)

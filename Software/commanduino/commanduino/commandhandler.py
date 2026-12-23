@@ -7,20 +7,21 @@
 .. moduleauthor:: Jonathan Grizou <Jonathan.Grizou@gla.ac.uk>
 
 """
-import time
-import serial
+import logging
 import socket
 import threading
-import logging
+import time
 from typing import Callable, Dict, List, Union
 
-from .exceptions import CMHandlerConfigurationError, CMTimeout, CMCommunicationError
+import serial
+
+from .exceptions import CMCommunicationError, CMHandlerConfigurationError, CMTimeout
 
 # Default delimiter to separate commands
-DEFAULT_DELIM = ','
+DEFAULT_DELIM = ","
 
 # Default terminal character of a command
-DEFAULT_TERM = ';'
+DEFAULT_TERM = ";"
 
 # Default decimal
 DEFAULT_CMD_DECIMAL = 2
@@ -32,7 +33,7 @@ DEFAULT_BAUDRATE = 115200
 DEFAULT_TIMEOUT = 0.01
 
 
-class CommandHandler(object):
+class CommandHandler:
     """
     Represents the Command Handler which will handle commands to/from the Arduino hardware.
 
@@ -46,7 +47,7 @@ class CommandHandler(object):
     """
 
     @classmethod
-    def from_config(cls, config: Dict) -> 'CommandHandler':
+    def from_config(cls, config: Dict) -> "CommandHandler":
         """
         Obtains the details of the handler from a configuration.
 
@@ -61,8 +62,13 @@ class CommandHandler(object):
         """
         return cls(**config)
 
-    def __init__(self, delim: str = DEFAULT_DELIM, term: str = DEFAULT_TERM, cmd_decimal: int = DEFAULT_CMD_DECIMAL,
-                 **kwargs):
+    def __init__(
+        self,
+        delim: str = DEFAULT_DELIM,
+        term: str = DEFAULT_TERM,
+        cmd_decimal: int = DEFAULT_CMD_DECIMAL,
+        **kwargs,
+    ):
         self.logger = logging.getLogger(__name__).getChild(self.__class__.__name__)
 
         # Something descriptive to reference the handler in logs.
@@ -71,14 +77,16 @@ class CommandHandler(object):
         self.delim = delim  # character separating args in a message
         self.term = term  # character ending a message
 
-        self.buffer = ''  # string that will hold the received data
+        self.buffer = ""  # string that will hold the received data
 
         self.handlers: Dict[str, List[Callable]] = {}
         self.relays: Dict[str, List[Callable]] = {}
         self.default_handlers: List[Callable] = []
 
-        self.cmd_header = ''
+        self.cmd_header = ""
         self.cmd_decimal = cmd_decimal
+
+        self.com_lock = threading.Lock()
 
     def process_char(self, a_char: bytes) -> None:
         """
@@ -93,7 +101,7 @@ class CommandHandler(object):
             decoded_char = a_char.decode(encoding="utf-8", errors="ignore")
             if decoded_char == self.term:
                 self.handle(self.buffer)
-                self.buffer = ''
+                self.buffer = ""
             else:
                 self.buffer += decoded_char
 
@@ -109,22 +117,26 @@ class CommandHandler(object):
         cmd_list = cmd.split(self.delim)
         cmd_id = cmd_list[0]
 
-        self.logger.debug('Handling "{}"'.format(cmd),
-                          extra={'cmd_list': cmd_list,
-                                 'cmd_id': cmd_id})
+        self.logger.debug(
+            f'Handling "{cmd}"', extra={"cmd_list": cmd_list, "cmd_id": cmd_id}
+        )
 
         if cmd_id in self.handlers:
             for clb in self.handlers[cmd_id]:
-                self.logger.debug('Found callback for "{}"'.format(cmd_id),
-                                  extra={'callback_function': clb})
-                clb(*cmd_list[1:])  # all args in the command are given to the callback function as arguments
+                self.logger.debug(
+                    f'Found callback for "{cmd_id}"', extra={"callback_function": clb}
+                )
+                clb(
+                    *cmd_list[1:]
+                )  # all args in the command are given to the callback function as arguments
         elif cmd_id in self.relays:
             for clb in self.relays[cmd_id]:
-                self.logger.debug('Found relay for "{}"'.format(cmd_id),
-                                  extra={'relay_function': clb})
+                self.logger.debug(
+                    f'Found relay for "{cmd_id}"', extra={"relay_function": clb}
+                )
                 clb(self.build_remaining(cmd_list))
         else:
-            self.logger.debug('No callback assigned to "{}", defaulting'.format(cmd_id))
+            self.logger.debug(f'No callback assigned to "{cmd_id}", defaulting')
             for clb in self.default_handlers:
                 clb(cmd)  # give back what was received
 
@@ -232,7 +244,7 @@ class CommandHandler(object):
         self.cmd_header = cmd_header
         if add_delim:
             self.cmd_header += self.delim
-        self.logger.debug('Set command header to "{}"'.format(self.cmd_header))
+        self.logger.debug(f'Set command header to "{self.cmd_header}"')
 
     def set_command_decimal(self, cmd_decimal: int) -> None:
         """
@@ -243,7 +255,7 @@ class CommandHandler(object):
 
         """
         self.cmd_decimal = cmd_decimal
-        self.logger.debug('Set decimal to "{}"'.format(self.cmd_decimal))
+        self.logger.debug(f'Set decimal to "{self.cmd_decimal}"')
 
     def forge_command(self, command_id: str, *args) -> str:
         """
@@ -259,15 +271,15 @@ class CommandHandler(object):
         cmd += command_id
         for arg in args:
             cmd += self.delim
-            if type(arg) == float:
+            if type(arg) is float:
                 cmd += str(round(arg, self.cmd_decimal))
             else:
                 cmd += str(arg)
         cmd += self.term
 
-        self.logger.debug('Forged "{}"'.format(cmd),
-                          extra={'command_id': command_id,
-                                 'arguments': args})
+        self.logger.debug(
+            f'Forged "{cmd}"', extra={"command_id": command_id, "arguments": args}
+        )
 
         return cmd
 
@@ -290,8 +302,16 @@ class SerialCommandHandler(threading.Thread, CommandHandler):
         cmd_decimal: The decimal of the command, default set to DEFAULT_CMD_DECIMAL (2)
 
     """
-    def __init__(self, port: str, baudrate: int = DEFAULT_BAUDRATE, timeout: float = DEFAULT_TIMEOUT,
-                 delim: str = DEFAULT_DELIM, term: str = DEFAULT_TERM, cmd_decimal: int = DEFAULT_CMD_DECIMAL):
+
+    def __init__(
+        self,
+        port: str,
+        baudrate: int = DEFAULT_BAUDRATE,
+        timeout: float = DEFAULT_TIMEOUT,
+        delim: str = DEFAULT_DELIM,
+        term: str = DEFAULT_TERM,
+        cmd_decimal: int = DEFAULT_CMD_DECIMAL,
+    ):
         threading.Thread.__init__(self)
         self.daemon = True
         self.interrupted = threading.Lock()
@@ -302,7 +322,7 @@ class SerialCommandHandler(threading.Thread, CommandHandler):
         self.name = port
         self.open(port, baudrate, timeout)
 
-    def open(self, port: str, baudrate: int, timeout: float) -> None:
+    def open(self, port: str, baudrate: int, timeout: float) -> None:  # noqa: A003
         """
         Opens the serial communication between the PC and Arduino board.
 
@@ -314,10 +334,10 @@ class SerialCommandHandler(threading.Thread, CommandHandler):
             timeout: The time to wait for timeout.
 
         """
-        self.logger.debug('Opening port {}'.format(port),
-                          extra={'port': port,
-                                 'baudrate': baudrate,
-                                 'timeout': timeout})
+        self.logger.debug(
+            f"Opening port {port}",
+            extra={"port": port, "baudrate": baudrate, "timeout": timeout},
+        )
         try:
             self._serial = serial.Serial(port, baudrate, timeout=timeout)
         except (serial.SerialException, TypeError, ValueError) as e:
@@ -329,7 +349,7 @@ class SerialCommandHandler(threading.Thread, CommandHandler):
         """
         if hasattr(self, "_serial"):
             self._serial.close()
-            self.logger.debug('Closing port "{}"'.format(self._serial.port))
+            self.logger.debug(f'Closing port "{self._serial.port}"')
 
     def __del__(self):
         """
@@ -366,7 +386,9 @@ class SerialCommandHandler(threading.Thread, CommandHandler):
             try:
                 self.process_serial(self._serial)
             except (serial.SerialException, serial.SerialTimeoutException) as e:
-                raise CMTimeout(f"Error reading from serial port {self._serial.port}! {e}") from None
+                raise CMTimeout(
+                    f"Error reading from serial port {self._serial.port}! {e}"
+                ) from None
         self.close()
 
     def send(self, command_id: str, *arg) -> None:
@@ -389,11 +411,14 @@ class SerialCommandHandler(threading.Thread, CommandHandler):
             msg (str): The message to send.
 
         """
-        self.logger.debug('Sending "{}" on port "{}"'.format(msg, self._serial.port))
-        try:
-            self._serial.write(msg.encode())
-        except serial.SerialException as e:
-            raise CMCommunicationError(f"Error writing to serial port {self._serial.port}! {e}") from None
+        with self.com_lock:
+            self.logger.debug(f'Sending "{msg}" on port "{self._serial.port}"')
+            try:
+                self._serial.write(msg.encode())
+            except serial.SerialException as e:
+                raise CMCommunicationError(
+                    f"Error writing to serial port {self._serial.port}! {e}"
+                ) from None
 
     def process_serial(self, a_serial: serial.Serial) -> None:
         """
@@ -437,8 +462,17 @@ class TCPIPCommandHandler(threading.Thread, CommandHandler):
         cmd_decimal: The decimal of the command, default set to DEFAULT_CMD_DECIMAL (2)
 
     """
-    def __init__(self, port: str, address: str, protocol: str = "TCP", timeout: float = DEFAULT_TIMEOUT,
-                 delim: str = DEFAULT_DELIM, term: str = DEFAULT_TERM, cmd_decimal: int = DEFAULT_CMD_DECIMAL):
+
+    def __init__(
+        self,
+        port: str,
+        address: str,
+        protocol: str = "TCP",
+        timeout: float = DEFAULT_TIMEOUT,
+        delim: str = DEFAULT_DELIM,
+        term: str = DEFAULT_TERM,
+        cmd_decimal: int = DEFAULT_CMD_DECIMAL,
+    ):
         threading.Thread.__init__(self)
         self.daemon = True
         self.interrupted = threading.Event()
@@ -454,7 +488,9 @@ class TCPIPCommandHandler(threading.Thread, CommandHandler):
 
         self.open(port, address, protocol.upper(), timeout)
 
-    def open(self, port: str, address: str, protocol: str, timeout: float):
+    def open(  # noqa: A003
+        self, port: str, address: str, protocol: str, timeout: float
+    ):
         """
         Opens the TCP/IP communication between the PC and Arduino board.
 
@@ -468,7 +504,7 @@ class TCPIPCommandHandler(threading.Thread, CommandHandler):
             timeout: The time to wait for timeout.
 
         """
-        self.logger.debug('Opening connection to %s:%s (%s)', address, port, protocol)
+        self.logger.debug("Opening connection to %s:%s (%s)", address, port, protocol)
 
         try:
             if protocol == "TCP":
@@ -476,7 +512,9 @@ class TCPIPCommandHandler(threading.Thread, CommandHandler):
             elif protocol == "UDP":
                 self._connection = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             else:
-                raise CMHandlerConfigurationError(f"Unknown transport layer protocol <{protocol}> provided!")
+                raise CMHandlerConfigurationError(
+                    f"Unknown transport layer protocol <{protocol}> provided!"
+                )
             self._connection.connect((address, int(port)))
             # Receive timeout in seconds.
             # This has to be done after opening the connection to avoid connect() error on non-blocking socket
@@ -550,8 +588,9 @@ class TCPIPCommandHandler(threading.Thread, CommandHandler):
             msg: The message to send.
 
         """
-        self.logger.debug('Sending "%s" to "%s"', msg, self._connection.getpeername())
-        self._connection.send(msg.encode())
+        with self.com_lock:
+            self.logger.debug('Sending "%s" to "%s"', msg, self._connection.getpeername())
+            self._connection.send(msg.encode())
 
     def process_data(self) -> None:
         """

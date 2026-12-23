@@ -8,16 +8,16 @@
 
 """
 
-from .commanddevice import CommandDevice
-
+import logging
 import time
 
-import logging
+from .commanddevice import CommandDevice
+
 module_logger = logging.getLogger(__name__)
 
 # bonjour info
-BONJOUR_ID = 'LINEARACCELSTEPPER'
-CLASS_NAME = 'CommandLinearAccelStepper'
+BONJOUR_ID = "LINEARACCELSTEPPER"
+CLASS_NAME = "CommandLinearAccelStepper"
 
 # Incoming Commands
 COMMANDLINEARACCELSTEPPER_SET_POSITION = "SP"
@@ -69,7 +69,9 @@ DEFAULT_ACCELERATION = 2000
 DEFAULT_HOMING_SPEED = 2000
 
 # Default sleep time
-DEFAULT_SLEEP_TIME = 0.1  # let's not make it too low to not make the communication bus too busy
+DEFAULT_SLEEP_TIME = (
+    0.1  # let's not make it too low to not make the communication bus too busy
+)
 
 
 class CommandLinearAccelStepper(CommandDevice):
@@ -94,7 +96,17 @@ class CommandLinearAccelStepper(CommandDevice):
     Base:
         CommandDevice
     """
-    def __init__(self, speed=DEFAULT_SPEED, max_speed=DEFAULT_MAX_SPEED, acceleration=DEFAULT_ACCELERATION, homing_speed=DEFAULT_HOMING_SPEED, enabled_acceleration=True, reverted_direction=False, reverted_switch=False):
+
+    def __init__(
+        self,
+        speed=DEFAULT_SPEED,
+        max_speed=DEFAULT_MAX_SPEED,
+        acceleration=DEFAULT_ACCELERATION,
+        homing_speed=DEFAULT_HOMING_SPEED,
+        enabled_acceleration=True,
+        reverted_direction=False,
+        reverted_switch=False,
+    ):
         CommandDevice.__init__(self)
         self.register_all_requests()
 
@@ -322,43 +334,51 @@ class CommandLinearAccelStepper(CommandDevice):
         self.register_request(
             COMMANDLINEARACCELSTEPPER_REQUEST_SWITCH,
             COMMANDLINEARACCELSTEPPER_SWITCH,
-            'switch_state',
-            self.handle_switch_state_command)
+            "switch_state",
+            self.handle_switch_state_command,
+        )
         self.register_request(
             COMMANDLINEARACCELSTEPPER_REQUEST_MOVING,
             COMMANDLINEARACCELSTEPPER_MOVING,
-            'moving_state',
-            self.handle_moving_state_command)
+            "moving_state",
+            self.handle_moving_state_command,
+        )
         self.register_request(
             COMMANDLINEARACCELSTEPPER_REQUEST_DIST,
             COMMANDLINEARACCELSTEPPER_DIST,
-            'distance_to_go',
-            self.handle_distance_to_go_command)
+            "distance_to_go",
+            self.handle_distance_to_go_command,
+        )
         self.register_request(
             COMMANDLINEARACCELSTEPPER_REQUEST_TARGET,
             COMMANDLINEARACCELSTEPPER_TARGET,
-            'target_position',
-            self.handle_target_position_command)
+            "target_position",
+            self.handle_target_position_command,
+        )
         self.register_request(
             COMMANDLINEARACCELSTEPPER_REQUEST_POSITION,
             COMMANDLINEARACCELSTEPPER_POSITION,
-            'current_position',
-            self.handle_current_position_command)
+            "current_position",
+            self.handle_current_position_command,
+        )
         self.register_request(
             COMMANDLINEARACCELSTEPPER_REQUEST_SPEED,
             COMMANDLINEARACCELSTEPPER_SPEED,
-            'speed',
-            self.handle_speed_command)
+            "speed",
+            self.handle_speed_command,
+        )
         self.register_request(
             COMMANDLINEARACCELSTEPPER_REQUEST_MAXSPEED,
             COMMANDLINEARACCELSTEPPER_MAXSPEED,
-            'max_speed',
-            self.handle_max_speed_command)
+            "max_speed",
+            self.handle_max_speed_command,
+        )
         self.register_request(
             COMMANDLINEARACCELSTEPPER_REQUEST_ACCELERATION,
             COMMANDLINEARACCELSTEPPER_ACCELERATION,
-            'acceleration',
-            self.handle_acceleration_command)
+            "acceleration",
+            self.handle_acceleration_command,
+        )
 
     def handle_switch_state_command(self, *arg):
         """
@@ -459,13 +479,15 @@ class CommandLinearAccelStepper(CommandDevice):
         """
         Prints the current information for the device.
         """
-        return "###\n" \
-               "switch_state: " + str(self.get_switch_state()) + "\n" \
-               "moving_state: " + str(self.get_moving_state()) + "\n" \
-               "distance_to_go: " + str(self.get_distance_to_go()) + "\n" \
-               "target_position: " + str(self.get_target_position()) + "\n" \
-               "current_position: " + str(self.get_current_position()) + "\n" \
-               "speed: " + str(self.get_speed()) + "\n" \
-               "max_speed: " + str(self.get_max_speed()) + "\n" \
-               "acceleration: " + str(self.get_acceleration()) + "\n" \
-               "###"
+        return (
+            "###\n"
+            "switch_state: " + str(self.get_switch_state()) + "\n"
+            "moving_state: " + str(self.get_moving_state()) + "\n"
+            "distance_to_go: " + str(self.get_distance_to_go()) + "\n"
+            "target_position: " + str(self.get_target_position()) + "\n"
+            "current_position: " + str(self.get_current_position()) + "\n"
+            "speed: " + str(self.get_speed()) + "\n"
+            "max_speed: " + str(self.get_max_speed()) + "\n"
+            "acceleration: " + str(self.get_acceleration()) + "\n"
+            "###"
+        )

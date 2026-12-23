@@ -7,11 +7,11 @@
 .. moduleauthor:: Jonathan Grizou <Jonathan.Grizou@gla.ac.uk>
 
 """
-import time
 import threading
+import time
 
 
-class Lock(object):
+class Lock:
     """
     Represents the Threading locks to be used throughout this library.
 
@@ -21,6 +21,7 @@ class Lock(object):
         sleep_time (float): Time to wait, default set to 0.001.
 
     """
+
     def __init__(self, timeout=1, sleep_time=0.001):
         self.lock = threading.Lock()
         self.timeout = timeout

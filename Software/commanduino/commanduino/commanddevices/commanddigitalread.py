@@ -8,21 +8,22 @@
 
 """
 
+import logging
+
 from .commanddevice import CommandDevice
 
-import logging
 module_logger = logging.getLogger(__name__)
 
 
 # Bonjour Information
-BONJOUR_ID = 'DIGITALREAD'
-CLASS_NAME = 'CommandDigitalRead'
+BONJOUR_ID = "DIGITALREAD"
+CLASS_NAME = "CommandDigitalRead"
 
 # Incoming
-CMD_ANSWER_STATE = 'S'
+CMD_ANSWER_STATE = "S"
 
 # Outgoing
-CMD_REQUEST_STATE = 'R'
+CMD_REQUEST_STATE = "R"
 
 
 class CommandDigitalRead(CommandDevice):
@@ -32,6 +33,7 @@ class CommandDigitalRead(CommandDevice):
     Base:
         CommandDevice
     """
+
     def __init__(self):
         CommandDevice.__init__(self)
         self.register_all_requests()
@@ -42,10 +44,8 @@ class CommandDigitalRead(CommandDevice):
         Registers all requests.
         """
         self.register_request(
-            CMD_REQUEST_STATE,
-            CMD_ANSWER_STATE,
-            'state',
-            self.handle_state_command)
+            CMD_REQUEST_STATE, CMD_ANSWER_STATE, "state", self.handle_state_command
+        )
 
     def handle_state_command(self, *arg):
         """

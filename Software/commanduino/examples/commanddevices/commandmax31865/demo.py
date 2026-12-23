@@ -2,15 +2,16 @@
 An example module to work with the MAX31685 RTD amplifier board sensor.
 """
 
-import time
 import logging
 import os
+import time
+
 from commanduino import CommandManager
 
 logging.basicConfig(level=logging.INFO)
 
 HERE = os.path.abspath(os.path.dirname(__file__))
-DEMO = os.path.join(HERE, 'demo.json')
+DEMO = os.path.join(HERE, "demo.json")
 
 cmdMng = CommandManager.from_configfile(DEMO)
 
@@ -22,16 +23,18 @@ cmdMng = CommandManager.from_configfile(DEMO)
 #
 # Call get_initialization_code() to try again.
 
+
 # Below is an example code for a check
 class SensorError(Exception):
-    """ Generic sensor error. """
+    """Generic sensor error."""
+
 
 cmdMng.rtd.get_initialization_code()
 
 if cmdMng.rtd.initialization_code is not None and cmdMng.rtd.initialization_code == 0:
     raise SensorError("Sensor is not connected!")
 
-for i in range(3):
+for _i in range(3):
     start_time = time.time()
     temp = cmdMng.rtd.get_temp()
     end_time = time.time()

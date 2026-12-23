@@ -7,18 +7,19 @@
 .. moduleauthor:: Jonathan Grizou <Jonathan.Grizou@gla.ac.uk>
 
 """
+import logging
+
 from .commanddevice import CommandDevice
 
-import logging
 module_logger = logging.getLogger(__name__)
 
 
 # Bonjour Information
-BONJOUR_ID = 'DIGITALWRITE'
-CLASS_NAME = 'CommandDigitalWrite'
+BONJOUR_ID = "DIGITALWRITE"
+CLASS_NAME = "CommandDigitalWrite"
 
 # Outgoing (Write)
-CMD_SET_LEVEL = 'W'
+CMD_SET_LEVEL = "W"
 
 
 class CommandDigitalWrite(CommandDevice):
@@ -28,6 +29,7 @@ class CommandDigitalWrite(CommandDevice):
     Base:
         CommandDevice
     """
+
     def __init__(self):
         CommandDevice.__init__(self)
 

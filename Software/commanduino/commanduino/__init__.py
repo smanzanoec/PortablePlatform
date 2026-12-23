@@ -5,11 +5,9 @@ Custom library designed to interface with Arduino hardware, allowing for control
 
 """
 import logging
-logging.getLogger(__name__).addHandler(logging.NullHandler())
 
+from .commandhandler import CommandHandler, SerialCommandHandler
+from .commandmanager import CommandManager
 from .lock import Lock
 
-from .commandhandler import CommandHandler
-from .commandhandler import SerialCommandHandler
-
-from .commandmanager import CommandManager
+logging.getLogger(__name__).addHandler(logging.NullHandler())

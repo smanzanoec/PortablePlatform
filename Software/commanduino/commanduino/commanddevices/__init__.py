@@ -5,62 +5,72 @@ Custom package for managing different Arduino devices to be used in the Commandu
 
 """
 
+from .commandaccelstepper import CommandAccelStepper
+from .commandanalogread import CommandAnalogRead
+from .commandanalogwrite import CommandAnalogWrite
+from .commandbme280 import CommandBME280
+from .commanddallas import CommandDallas
+from .commanddevice import CommandDevice
+from .commanddigitalread import CommandDigitalRead
+from .commanddigitalwrite import CommandDigitalWrite
+from .commandlinearaccelstepper import CommandLinearAccelStepper
+from .commandmax31865 import CommandMAX31865
+from .commandmcp9600 import CommandMCP9600 
+from .commandpca9548a import CommandPCA9548A
+from .commandservo import CommandServo
+from .commandsht1x import CommandSHT1X
+from .commandsht31 import CommandSHT31
+from .commandtcs34725 import CommandTCS34725
+from .commandsa89bsd import CommandSA89BSD
+from .commandmpm281pt import CommandMPM281PT
 from .register import add_to_bonjour_register
 
 # default
-from .commanddevice import CommandDevice
-add_to_bonjour_register('TEMPLATE', CommandDevice)
+add_to_bonjour_register("TEMPLATE", CommandDevice)
 
 # digital
-from .commanddigitalread import CommandDigitalRead
-add_to_bonjour_register('DIGITALREAD', CommandDigitalRead)
-
-from .commanddigitalwrite import CommandDigitalWrite
-add_to_bonjour_register('DIGITALWRITE', CommandDigitalWrite)
+add_to_bonjour_register("DIGITALREAD", CommandDigitalRead)
+add_to_bonjour_register("DIGITALWRITE", CommandDigitalWrite)
 
 # analog
-from .commandanalogread import CommandAnalogRead
-add_to_bonjour_register('ANALOGREAD', CommandAnalogRead)
-
-from .commandanalogwrite import CommandAnalogWrite
-add_to_bonjour_register('ANALOGWRITE', CommandAnalogWrite)
+add_to_bonjour_register("ANALOGREAD", CommandAnalogRead)
+add_to_bonjour_register("ANALOGWRITE", CommandAnalogWrite)
 
 # servo
-from .commandservo import CommandServo
-add_to_bonjour_register('SERVO', CommandServo)
+add_to_bonjour_register("SERVO", CommandServo)
 
 # commandlinearaccelstepper
-from .commandlinearaccelstepper import CommandLinearAccelStepper
-add_to_bonjour_register('LINEARACCELSTEPPER', CommandLinearAccelStepper)
+add_to_bonjour_register("LINEARACCELSTEPPER", CommandLinearAccelStepper)
 
 # commandaccelstepper
-from .commandaccelstepper import CommandAccelStepper
-add_to_bonjour_register('ACCELSTEPPER', CommandAccelStepper)
+add_to_bonjour_register("ACCELSTEPPER", CommandAccelStepper)
 
 # Temperature sensors SHT1X
-from .commandsht1x import CommandSHT1X
-add_to_bonjour_register('SHT1X', CommandSHT1X)
+add_to_bonjour_register("SHT1X", CommandSHT1X)
 
 # Temperature sensors SHT31
-from .commandsht31 import CommandSHT31
-add_to_bonjour_register('SHT31', CommandSHT31)
+add_to_bonjour_register("SHT31", CommandSHT31)
 
 # Dallas temperature sensors
-from .commanddallas import CommandDallas
-add_to_bonjour_register('DALLAS', CommandDallas)
+add_to_bonjour_register("DALLAS", CommandDallas)
 
 # PCA9548A I2C multiplexer
-from .commandpca9548a import CommandPCA9548A
-add_to_bonjour_register('PCA9548A', CommandPCA9548A)
+add_to_bonjour_register("PCA9548A", CommandPCA9548A)
 
-# RTD amplifier board MAX31685 
-from .commandmax31865 import CommandMAX31865
-add_to_bonjour_register('MAX31865', CommandMAX31865)
+# RTD amplifier board MAX31685
+add_to_bonjour_register("MAX31865", CommandMAX31865)
 
-# RGB sensor TCS34725 
-from .commandtcs34725 import CommandTCS34725
-add_to_bonjour_register('TCS34725', CommandTCS34725)
+# RGB sensor TCS34725
+add_to_bonjour_register("TCS34725", CommandTCS34725)
 
 # Pressure sensors BME280
-from .commandbme280 import CommandBME280
-add_to_bonjour_register('BME280', CommandBME280)
+add_to_bonjour_register("BME280", CommandBME280)
+
+# Thermocouple MCP9600
+add_to_bonjour_register("MCP9600", CommandMCP9600)
+
+# Pressure sensors SA89BSD
+add_to_bonjour_register("SA89BSD", CommandSA89BSD)
+
+# Pressure sensors MPM281PT
+add_to_bonjour_register("MPM281PT", CommandMPM281PT)

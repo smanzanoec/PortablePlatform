@@ -1,10 +1,13 @@
+import logging
+
 from commanduino import CommandManager
 
-import logging
 logging.basicConfig(level=logging.INFO)
 
-#cmdMng = CommandManager.from_configfile('./examples/commandmanager/basics/basics_serial.json')
-cmdMng = CommandManager.from_configfile('./examples/commandmanager/basics/basics_tcpip.json')
+# cmdMng = CommandManager.from_configfile('./examples/commandmanager/basics/basics_serial.json')
+cmdMng = CommandManager.from_configfile(
+    "./examples/commandmanager/basics/basics_tcpip.json"
+)
 
 
 p1, p2, p3 = True, True, True
@@ -14,7 +17,7 @@ while True:
         break
     elif msg == "P1":
         # Devices can be accessed through devices dictionary
-        cmdMng.devices['pin1'].set_level(int(p1))
+        cmdMng.devices["pin1"].set_level(int(p1))
         # Invert next state for this pin
         p1 = not p1
     elif msg == "P2":

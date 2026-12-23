@@ -1,6 +1,5 @@
-from . import CommandDevice
 from ..lock import Lock
-
+from . import CommandDevice
 
 class CommandSHT1X(CommandDevice):
     humidity_lock: Lock

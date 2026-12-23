@@ -13,62 +13,62 @@ import time
 from .commanddevice import CommandDevice
 
 # Bonjour Information
-BONJOUR_ID = 'MAX31865'
-CLASS_NAME = 'CommandMAX31865'
+BONJOUR_ID = "MAX31865"
+CLASS_NAME = "CommandMAX31865"
 
 # Incoming
-CMD_READ_TEMP = 'R'
-CMD_READ_ERROR = 'R'
-CMD_REPLY_HEADER = 'C'
-CMD_INITIALIZE = 'Z'
-CMD_INITIALIZE_HEADER = 'E'
+CMD_READ_TEMP = "R"
+CMD_READ_ERROR = "R"
+CMD_REPLY_HEADER = "C"
+CMD_INITIALIZE = "Z"
+CMD_INITIALIZE_HEADER = "E"
 
 
 class CommandMAX31865(CommandDevice):
     """
     MAX31865 Arduino device.
-    
+
     Implementation based on Adafruit RTD amplifier board.
 
     Base:
         CommandDevice
     """
+
     def __init__(self):
         CommandDevice.__init__(self)
         self.register_all_requests()
 
-
     def register_all_requests(self):
-        """ Registers all requests. """
+        """Registers all requests."""
         self.register_request(
             CMD_READ_TEMP,
             CMD_REPLY_HEADER,
-            'temp',
-            self.handle_get_temp
+            "temp",
+            self.handle_get_temp,
         )
         self.register_request(
             CMD_READ_ERROR,
             CMD_REPLY_HEADER,
-            'error_code',
-            self.handle_get_error_code
+            "error_code",
+            self.handle_get_error_code,
         )
         self.register_request(
             CMD_INITIALIZE,
             CMD_INITIALIZE_HEADER,
-            'initialization_code',
+            "initialization_code",
             self.handle_initialize,
             timeout=1.2,
         )
 
     def handle_initialize(self, *arg):
-        """ Handles the sensor initialization command. """
+        """Handles the sensor initialization command."""
         if arg[0]:
             self.initialization_code = int(arg[0])
             self.initialization_code_lock.ensure_released()
 
     def init(self):
-        """ Initializes the sensor. 
-        
+        """Initializes the sensor.
+
         Refer to self.initialization_code for checking if the initialization was successful.
 
         <sensor>.initialization_code is None - the device wasn't initialized, call get_initialization_code()
@@ -82,18 +82,18 @@ class CommandMAX31865(CommandDevice):
 
         if self.initialization_code != 1:
             self.logger.error("Unable to connect to sensor!")
-        
+
         # wait for sensor to stabilize
         time.sleep(1)
 
     def handle_get_temp(self, *arg):
-        """ Handles the temp read command. """
+        """Handles the temp read command."""
         if arg[0]:
             self.temp = float(arg[1])
             self.temp_lock.ensure_released()
 
     def handle_get_error_code(self, *arg):
-        """ Handles the fault code read command. """
+        """Handles the fault code read command."""
         if arg[0]:
             self.error_code = int(arg[0])
             self.error_code_lock.ensure_released()

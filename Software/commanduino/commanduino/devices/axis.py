@@ -11,7 +11,7 @@
 import logging
 
 
-class Axis(object):
+class Axis:
     """
     Represents a singular Axis which devices can move along.
 
@@ -28,8 +28,13 @@ class Axis(object):
 
     """
 
-    def __init__(self, linear_actuator, unit_per_step=1, min_position=0,
-                 max_position=float('inf')):
+    def __init__(
+        self,
+        linear_actuator,
+        unit_per_step=1,
+        min_position=0,
+        max_position=float("inf"),
+    ):
         self.logger = logging.getLogger(__name__).getChild(self.__class__.__name__)
         self.linear_actuator = linear_actuator
         self.unit_per_step = float(unit_per_step)
@@ -99,7 +104,9 @@ class Axis(object):
         casted_position = min(self.max_position, position_in_unit)
         casted_position = max(self.min_position, casted_position)
         if casted_position != position_in_unit:
-            self.logger.warning("The position requested ({}) is outside the axis boundary!".format(position_in_unit))
+            self.logger.warning(
+                f"The position requested ({position_in_unit}) is outside the axis boundary!"
+            )
         return casted_position
 
     def is_moving(self):
@@ -147,7 +154,7 @@ class Axis(object):
         """
 
         if self.is_initialized() or force:
-            if type(position_in_unit) == list:
+            if type(position_in_unit) is list:
                 position_in_unit = position_in_unit[0]
             position = self.cast_position(position_in_unit)
             n_steps = self.position_to_step(position)
@@ -168,8 +175,7 @@ class Axis(object):
         """
 
         current_position = self.get_current_position()
-        self.move_to(current_position + delta_position_in_unit, wait=wait,
-                     force=force)
+        self.move_to(current_position + delta_position_in_unit, wait=wait, force=force)
 
     def get_current_position(self):
         """
@@ -201,7 +207,7 @@ class Axis(object):
         self.linear_actuator.stop()
 
 
-class MultiAxis(object):
+class MultiAxis:
     """
     Represents a collection of Axis objects which device can move along.
 

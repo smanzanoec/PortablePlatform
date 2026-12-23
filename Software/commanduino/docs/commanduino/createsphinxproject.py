@@ -1,6 +1,3 @@
-import os
-
-
 def main():
     print("Please enter the details of the Sphinx project you wish to create.\n")
     projectName = input("Project name: ")
@@ -11,12 +8,12 @@ def main():
 
     try:
         print("Creating sphinx project...")
-        command = "sphinx-apidoc -F -H {0} -A {1} -V {2} -o {3} {4}".format(projectName, author, version, outputDir, sourceDir)
+        command = f"sphinx-apidoc -F -H {projectName} -A {author} -V {version} -o {outputDir} {sourceDir}"
         print(command)
         # os.system(command)
-    except Exception as e:
+    except Exception:
         print("Error when creating project.")
 
 
-if __name__=='__main__':
+if __name__ == "__main__":
     main()

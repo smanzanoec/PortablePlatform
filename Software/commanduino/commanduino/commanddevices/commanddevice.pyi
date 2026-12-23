@@ -1,5 +1,6 @@
 import logging
 from typing import Dict
+
 from ..commandhandler import GenericCommandHandler
 
 class CommandDevice:

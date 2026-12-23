@@ -1,14 +1,17 @@
-import time
 import logging
-logging.basicConfig(level=logging.INFO)
-
+import time
 
 from commanduino import CommandManager
 
-cmdMng = CommandManager.from_configfile('./examples/commanddevices/commandanalogwrite/demo.json')
+logging.basicConfig(level=logging.INFO)
 
 
-for i in range(10):
+cmdMng = CommandManager.from_configfile(
+    "./examples/commanddevices/commandanalogwrite/demo.json"
+)
+
+
+for _i in range(10):
     cmdMng.A1.set_pwm_value(255)
     time.sleep(1)
     cmdMng.A1.set_pwm_value(0)

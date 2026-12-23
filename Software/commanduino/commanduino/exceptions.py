@@ -6,18 +6,19 @@
 
 
 class CMError(Exception):
-    """ Base catch-all"""
+    """Base catch-all"""
 
 
 class CMDeviceRegisterError(CMError):
     """
     When the Bonjour ID is not in the register of the device.
     """
+
     def __init__(self, bonjour_id):
         self.bonjour_id = bonjour_id
 
     def __str__(self):
-        return '{self.bonjour_id} is not in the register of device'.format(self=self)
+        return f"{self.bonjour_id} is not in the register of device"
 
 
 class CMCommunicationError(CMError):
@@ -28,11 +29,11 @@ class CMCommunicationError(CMError):
 
 # CONFIGURATION ERRORS
 class CMConfigurationError(CMError):
-    """ Base error for wrong configuration """
+    """Base error for wrong configuration"""
 
 
 class CMDeviceConfigurationError(CMConfigurationError):
-    """ Bad device config (e.g. missing command_id) """
+    """Bad device config (e.g. missing command_id)"""
 
 
 class CMManagerConfigurationError(CMConfigurationError):
@@ -40,7 +41,7 @@ class CMManagerConfigurationError(CMConfigurationError):
 
 
 class CMHandlerConfigurationError(CMConfigurationError):
-    """ Handler can't init due to bad config (e.g. specified port cannot be opened) """
+    """Handler can't init due to bad config (e.g. specified port cannot be opened)"""
 
 
 class CMTimeout(CMError):
@@ -51,6 +52,7 @@ class CMHandlerDiscoveryTimeout(CMTimeout):
     """
     Specified 'io' found but handler not created since no is_init reply was received
     """
+
     def __init__(self, addr):
         self.addr = addr
         super().__init__()
@@ -86,6 +88,7 @@ class CMDeviceReplyTimeout(CMTimeout):
         command_name (str): The name of the command.
         elapsed (float): Time elapsed until the exception was thrown.
     """
+
     def __init__(self, device_name, command_name, elapsed):
         self.device_name = device_name
         self.elapsed = elapsed

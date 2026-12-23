@@ -8,8 +8,8 @@
 
 """
 
-from . import commanddevice
 from ..exceptions import CMDeviceRegisterError
+from . import commanddevice
 
 DEFAULT_REGISTER = commanddevice.BONJOUR_ID
 BONJOUR_REGISTER = {}

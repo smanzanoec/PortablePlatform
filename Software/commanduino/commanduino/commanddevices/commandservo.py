@@ -6,27 +6,29 @@
 .. moduleauthor:: Jonathan Grizou <Jonathan.Grizou@gla.ac.uk>
 
 """
+import logging
+
 from .commanddevice import CommandDevice
 
-import logging
 module_logger = logging.getLogger(__name__)
 
 # Bonjour Information
-BONJOUR_ID = 'SERVO'
-CLASS_NAME = 'CommandServo'
+BONJOUR_ID = "SERVO"
+CLASS_NAME = "CommandServo"
 
 # Incoming
-CMD_ANSWER_ANGLE = 'A'
+CMD_ANSWER_ANGLE = "A"
 
 # Outgoing
-CMD_SET_ANGLE = 'W'
-CMD_REQUEST_ANGLE = 'R'
+CMD_SET_ANGLE = "W"
+CMD_REQUEST_ANGLE = "R"
 
 
 class CommandServo(CommandDevice):
     """
     Servo Arduino device.
     """
+
     def __init__(self, initial_angle=90, min_limit=0, max_limit=180):
         CommandDevice.__init__(self)
         self.register_all_requests()
@@ -35,9 +37,11 @@ class CommandServo(CommandDevice):
         self.limit = False
 
         # From config
-        self.set_limit(minimum=min_limit, maximum=max_limit)  # If limits other than 0-180 are set than self.limit=True
+        self.set_limit(
+            minimum=min_limit, maximum=max_limit
+        )  # If limits other than 0-180 are set than self.limit=True
         self.initial_angle = initial_angle
-        
+
         self.clamp = lambda n, minimum, maximum: max(min(maximum, n), minimum)
 
     def init(self):
@@ -77,10 +81,8 @@ class CommandServo(CommandDevice):
         Registers all requests to the device for later use.
         """
         self.register_request(
-            CMD_REQUEST_ANGLE,
-            CMD_ANSWER_ANGLE,
-            'angle',
-            self.handle_angle_command)
+            CMD_REQUEST_ANGLE, CMD_ANSWER_ANGLE, "angle", self.handle_angle_command
+        )
 
     def handle_angle_command(self, *arg):
         """

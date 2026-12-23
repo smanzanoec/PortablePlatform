@@ -8,22 +8,23 @@
 
 """
 
+import logging
+
 from .commanddevice import CommandDevice
 
-import logging
 module_logger = logging.getLogger(__name__)
 
 
 # Bonjour Information
-BONJOUR_ID = 'PCA9548A'
-CLASS_NAME = 'CommandPCA9548A'
+BONJOUR_ID = "PCA9548A"
+CLASS_NAME = "CommandPCA9548A"
 
 # Incoming
-CMD_ANSWER_STATE = 'C'
+CMD_ANSWER_STATE = "C"
 
 # Outgoing
-CMD_REQUEST_STATE = 'R'
-CMD_SET_STATE = 'W'
+CMD_REQUEST_STATE = "R"
+CMD_SET_STATE = "W"
 
 # Max channels on the mux
 MAX_CHANNELS = 8
@@ -36,6 +37,7 @@ class CommandPCA9548A(CommandDevice):
     Base:
         CommandDevice
     """
+
     def __init__(self):
         CommandDevice.__init__(self)
         self.register_all_requests()
@@ -45,10 +47,8 @@ class CommandPCA9548A(CommandDevice):
         Registers all requests.
         """
         self.register_request(
-            CMD_REQUEST_STATE,
-            CMD_ANSWER_STATE,
-            'channels',
-            self.handle_get_channels)
+            CMD_REQUEST_STATE, CMD_ANSWER_STATE, "channels", self.handle_get_channels
+        )
 
     def handle_get_channels(self, *arg):
         """

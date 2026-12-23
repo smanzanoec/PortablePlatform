@@ -1,8 +1,14 @@
 from . import CommandDevice
 
 class CommandAccelStepper(CommandDevice):
-    def __init__(self, speed: float, max_speed: float, acceleration: float, enabled_acceleration: bool = True,
-                 reverted_direction: bool = False): ...
+    def __init__(
+        self,
+        speed: float,
+        max_speed: float,
+        acceleration: float,
+        enabled_acceleration: bool = True,
+        reverted_direction: bool = False,
+    ): ...
     def wait_until_idle(self) -> None: ...
     def move_to(self, steps: int, wait: bool = True) -> None: ...
     def move(self, steps: int, wait: bool = True) -> None: ...

@@ -8,21 +8,22 @@
 
 """
 
+import logging
+
 from .commanddevice import CommandDevice
 
-import logging
 module_logger = logging.getLogger(__name__)
 
 
 # Bonjour information
-BONJOUR_ID = 'ANALOGREAD'
-CLASS_NAME = 'CommandAnalogRead'
+BONJOUR_ID = "ANALOGREAD"
+CLASS_NAME = "CommandAnalogRead"
 
 # Incoming (Level)
-CMD_ANSWER_LEVEL = 'L'
+CMD_ANSWER_LEVEL = "L"
 
 # Outgoing (Read)
-CMD_REQUEST_LEVEL = 'R'
+CMD_REQUEST_LEVEL = "R"
 
 
 class CommandAnalogRead(CommandDevice):
@@ -33,6 +34,7 @@ class CommandAnalogRead(CommandDevice):
         CommandDevice
 
     """
+
     def __init__(self):
         CommandDevice.__init__(self)
         self.register_all_requests()
@@ -43,10 +45,8 @@ class CommandAnalogRead(CommandDevice):
         Registers all requests to the device.
         """
         self.register_request(
-            CMD_REQUEST_LEVEL,
-            CMD_ANSWER_LEVEL,
-            'level',
-            self.handle_level_command)
+            CMD_REQUEST_LEVEL, CMD_ANSWER_LEVEL, "level", self.handle_level_command
+        )
 
     def handle_level_command(self, *arg):
         """

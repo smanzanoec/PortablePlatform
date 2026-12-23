@@ -1,6 +1,5 @@
-from . import CommandDevice
 from ..lock import Lock
-
+from . import CommandDevice
 
 class CommandBME280(CommandDevice):
     pressure_lock: Lock

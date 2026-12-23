@@ -8,15 +8,16 @@
 
 """
 
+import logging
+import time
+
 from .commanddevice import CommandDevice
 
-import time
-import logging
 module_logger = logging.getLogger(__name__)
 
 # Bonjour information
-BONJOUR_ID = 'ACCELSTEPPER'
-CLASS_NAME = 'CommandAccelStepper'
+BONJOUR_ID = "ACCELSTEPPER"
+CLASS_NAME = "CommandAccelStepper"
 
 # Incoming Commands
 COMMANDACCELSTEPPER_SET_POSITION = "SP"
@@ -83,7 +84,15 @@ class CommandAccelStepper(CommandDevice):
         CommandDevice
 
     """
-    def __init__(self, speed=DEFAULT_SPEED, max_speed=DEFAULT_MAX_SPEED, acceleration=DEFAULT_ACCELERATION, enabled_acceleration=True, reverted_direction=False):
+
+    def __init__(
+        self,
+        speed=DEFAULT_SPEED,
+        max_speed=DEFAULT_MAX_SPEED,
+        acceleration=DEFAULT_ACCELERATION,
+        enabled_acceleration=True,
+        reverted_direction=False,
+    ):
         CommandDevice.__init__(self)
         self.register_all_requests()
         self.init_speed = speed
@@ -262,44 +271,51 @@ class CommandAccelStepper(CommandDevice):
         self.register_request(
             COMMANDACCELSTEPPER_REQUEST_MOVING,
             COMMANDACCELSTEPPER_MOVING,
-            'moving_state',
-            self.handle_moving_state_command)
+            "moving_state",
+            self.handle_moving_state_command,
+        )
 
         self.register_request(
             COMMANDACCELSTEPPER_REQUEST_DIST,
             COMMANDACCELSTEPPER_DIST,
-            'distance_to_go',
-            self.handle_distance_to_go_command)
+            "distance_to_go",
+            self.handle_distance_to_go_command,
+        )
 
         self.register_request(
             COMMANDACCELSTEPPER_REQUEST_TARGET,
             COMMANDACCELSTEPPER_TARGET,
-            'target_position',
-            self.handle_target_position_command)
+            "target_position",
+            self.handle_target_position_command,
+        )
 
         self.register_request(
             COMMANDACCELSTEPPER_REQUEST_POSITION,
             COMMANDACCELSTEPPER_POSITION,
-            'current_position',
-            self.handle_current_position_command)
+            "current_position",
+            self.handle_current_position_command,
+        )
 
         self.register_request(
             COMMANDACCELSTEPPER_REQUEST_SPEED,
             COMMANDACCELSTEPPER_SPEED,
-            'speed',
-            self.handle_speed_command)
+            "speed",
+            self.handle_speed_command,
+        )
 
         self.register_request(
             COMMANDACCELSTEPPER_REQUEST_MAXSPEED,
             COMMANDACCELSTEPPER_MAXSPEED,
-            'max_speed',
-            self.handle_max_speed_command)
+            "max_speed",
+            self.handle_max_speed_command,
+        )
 
         self.register_request(
             COMMANDACCELSTEPPER_REQUEST_ACCELERATION,
             COMMANDACCELSTEPPER_ACCELERATION,
-            'acceleration',
-            self.handle_acceleration_command)
+            "acceleration",
+            self.handle_acceleration_command,
+        )
 
     def handle_moving_state_command(self, *arg):
         """
@@ -389,12 +405,12 @@ class CommandAccelStepper(CommandDevice):
         """
         Prints the current information for the device.
         """
-        print('###')
-        print('moving_state: ', self.get_moving_state())
-        print('distance_to_go: ',  self.get_distance_to_go())
-        print('target_position: ', self.get_target_position())
-        print('current_position: ', self.get_current_position())
-        print('speed: ',  self.get_speed())
-        print('max_speed: ', self.get_max_speed())
-        print('acceleration: ',  self.get_acceleration())
-        print('###')
+        print("###")
+        print("moving_state: ", self.get_moving_state())
+        print("distance_to_go: ", self.get_distance_to_go())
+        print("target_position: ", self.get_target_position())
+        print("current_position: ", self.get_current_position())
+        print("speed: ", self.get_speed())
+        print("max_speed: ", self.get_max_speed())
+        print("acceleration: ", self.get_acceleration())
+        print("###")

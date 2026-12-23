@@ -6,32 +6,26 @@
 .. moduleauthor:: Jonathan Grizou <Jonathan.Grizou@gla.ac.uk>
 
 """
-from .commandhandler import SerialCommandHandler
-from .commandhandler import TCPIPCommandHandler
-
-from .commanddevices.register import create_and_setup_device
-from .commanddevices.register import DEFAULT_REGISTER
-
-from .exceptions import (CMManagerConfigurationError,
-                         CMHandlerConfigurationError,
-                         CMHandlerDiscoveryTimeout,
-                         CMDeviceConfigurationError,
-                         CMBonjourTimeout,
-                         CMDeviceDiscoveryTimeout,
-                         CMDeviceRegisterError,
-                         CMCommunicationError)
-
-from .lock import Lock
-
-from .commanddevices import CommandDevice
-
-import time
 import json
 import logging
-from typing import Optional, Any
+import time
+from typing import Any, Dict, List, Optional, Tuple
 
-from typing import Dict, List, Tuple
 from commanduino.commandhandler import GenericCommandHandler
+
+from .commanddevices.register import DEFAULT_REGISTER, create_and_setup_device
+from .commandhandler import SerialCommandHandler, TCPIPCommandHandler
+from .exceptions import (
+    CMBonjourTimeout,
+    CMCommunicationError,
+    CMDeviceConfigurationError,
+    CMDeviceDiscoveryTimeout,
+    CMDeviceRegisterError,
+    CMHandlerConfigurationError,
+    CMHandlerDiscoveryTimeout,
+    CMManagerConfigurationError,
+)
+from .lock import Lock
 
 # Default initialisation timeout
 DEFAULT_INIT_TIMEOUT = 1
@@ -42,12 +36,12 @@ DEFAULT_INIT_N_REPEATS = 5
 # Default timeout value
 DEFAULT_BONJOUR_TIMEOUT = 0.1
 
-COMMAND_BONJOUR = 'BONJOUR'
-COMMAND_IS_INIT = 'ISINIT'
-COMMAND_INIT = 'INIT'
+COMMAND_BONJOUR = "BONJOUR"
+COMMAND_IS_INIT = "ISINIT"
+COMMAND_INIT = "INIT"
 
 
-class CommandManager(object):
+class CommandManager:
     """
     Manages varying amounts of Command Handler objects.
 
@@ -60,8 +54,15 @@ class CommandManager(object):
 
         init_n_repeats: Number of times to attempt initialisation, default set to DEFAULT_INIT_N_REPEATS (5).
     """
-    def __init__(self, command_configs: List[Dict], devices_dict: Dict, init_timeout: float = DEFAULT_INIT_TIMEOUT,
-                 init_n_repeats: int = DEFAULT_INIT_N_REPEATS, simulation: bool = False):
+
+    def __init__(
+        self,
+        command_configs: List[Dict],
+        devices_dict: Dict,
+        init_timeout: float = DEFAULT_INIT_TIMEOUT,
+        init_n_repeats: int = DEFAULT_INIT_N_REPEATS,
+        simulation: bool = False,
+    ):
         self.logger = logging.getLogger(__name__).getChild(self.__class__.__name__)
 
         self._simulation = simulation
@@ -84,6 +85,16 @@ class CommandManager(object):
         self.set_devices_as_attributes()
         self.initialised = True
 
+    def disconnect(self) -> None:
+        """
+        Stops all command handlers and clears the list of handlers and devices.
+        """
+        if not self._simulation:
+            for handler in self.commandhandlers:
+                handler.stop()
+        self.commandhandlers = []
+        self.devices = {}
+
     def add_command_handler(self, handler_config: Dict) -> None:
         """Creates command handler from the configuration dictionary, tests connection
         and appends instance to self.commandhandlers
@@ -105,10 +116,14 @@ class CommandManager(object):
             # Remove connection type from config dict copy - not needed any more
             handler_config.pop("type")
         else:
-            self.logger.warning("No command handler type provided in configuration. Falling back to serial.")
+            self.logger.warning(
+                "No command handler type provided in configuration. Falling back to serial."
+            )
             handler_type = "serial"
         # Get full name - for use in logging
-        device_name = handler_config.get("address", "") + ":" + handler_config.get("port", "")
+        device_name = (
+            handler_config.get("address", "") + ":" + handler_config.get("port", "")
+        )
         # Check if handler is required & remove the key from dict
         required = handler_config.get("required", False)
         handler_config.pop("required", None)
@@ -116,26 +131,39 @@ class CommandManager(object):
         try:
             if handler_type == "serial":
                 handler = SerialCommandHandler.from_config(handler_config)
-                self.logger.info("Created serial-based command handler for %s.", device_name)
+                self.logger.info(
+                    "Created serial-based command handler for %s.", device_name
+                )
             elif handler_type == "tcpip":
                 handler = TCPIPCommandHandler.from_config(handler_config)
-                self.logger.info("Created socket-based command handler for %s.", device_name)
+                self.logger.info(
+                    "Created socket-based command handler for %s.", device_name
+                )
         except CMHandlerConfigurationError as e:
             if required:
-                raise CMHandlerConfigurationError(f"Error initializing device {device_name}: {e}") from None
+                raise CMHandlerConfigurationError(
+                    f"Error initializing device {device_name}: {e}"
+                ) from None
             else:
-                self.logger.warning(f"I/O device {device_name} (type {handler_type}) was not found")
+                self.logger.warning(
+                    f"I/O device {device_name} (type {handler_type}) was not found"
+                )
                 self.logger.warning("Additional error message: %s", e)
         else:
             # If CommandHandler creation succeeded, add callback, start handler and initialize it
-            assert isinstance(handler, (SerialCommandHandler, TCPIPCommandHandler))
+            if not isinstance(handler, (SerialCommandHandler, TCPIPCommandHandler)):
+                raise Exception("CommandHandler creation failed")
             handler.add_default_handler(self.unrecognized)
             handler.start()
             try:
                 elapsed = self.wait_device_for_init(handler)
-                self.logger.info(f"Found Arduino CommandManager at {device_name}, init time was {elapsed:.3} seconds")
+                self.logger.info(
+                    f"Found Arduino CommandManager at {device_name}, init time was {elapsed:.3} seconds"
+                )
             except CMHandlerDiscoveryTimeout:
-                self.logger.warning(f"Arduino CommandManager at {device_name} has not initialized")
+                self.logger.warning(
+                    f"Arduino CommandManager at {device_name} has not initialized"
+                )
             else:
                 # Update handlers list
                 self.commandhandlers.append(handler)
@@ -175,9 +203,11 @@ class CommandManager(object):
         """
         for device_name, device in list(self.devices.items()):
             if hasattr(self, device_name):
-                self.logger.warning(f"Device named {device_name} is already a reserved attribute! "
-                                    f"Please change name or do not use this device in attribute mode, "
-                                    f"rather use devices[{device_name}]")
+                self.logger.warning(
+                    f"Device named {device_name} is already a reserved attribute! "
+                    f"Please change name or do not use this device in attribute mode, "
+                    f"rather use devices[{device_name}]"
+                )
             else:
                 setattr(self, device_name, device)
 
@@ -201,7 +231,9 @@ class CommandManager(object):
         """
         handler.send(COMMAND_IS_INIT)
 
-    def request_and_wait_for_init(self, handler: GenericCommandHandler) -> Tuple[bool, float]:
+    def request_and_wait_for_init(
+        self, handler: GenericCommandHandler
+    ) -> Tuple[bool, float]:
         """
         Requests initialisation and waits until it obtains a threading lock.
 
@@ -236,7 +268,7 @@ class CommandManager(object):
             CMHandlerDiscoveryTimeout: CommandManager on the port was not initialised.
 
         """
-        self.logger.debug('Waiting for device at %s to init...', handler.name)
+        self.logger.debug("Waiting for device at %s to init...", handler.name)
 
         handler.add_command(COMMAND_INIT, self.handle_init)
         try:
@@ -279,9 +311,11 @@ class CommandManager(object):
         """
 
         # Command ID must contain a valid string
-        command_id = device_info.get('command_id', "")
+        command_id = device_info.get("command_id", "")
         if command_id == "":
-            raise CMDeviceConfigurationError(f"Invalid or missing 'command_id' in {device_name} configuration!")
+            raise CMDeviceConfigurationError(
+                f"Invalid or missing 'command_id' in {device_name} configuration!"
+            )
 
         # Configuration is optional
         device_config = device_info.get("config", {})
@@ -291,19 +325,31 @@ class CommandManager(object):
             try:
                 bonjour_service = CommandBonjour(self.commandhandlers)
                 handler, bonjour_id, elapsed = bonjour_service.detect_device(command_id)
-                self.logger.debug(f"Device '{device_name}' (ID=<{command_id}> type=<{bonjour_id}>) found on {handler.name}")
+                self.logger.debug(
+                    f"Device '{device_name}' (ID=<{command_id}> type=<{bonjour_id}>) found on {handler.name}"
+                )
             except CMBonjourTimeout:
-                raise CMDeviceDiscoveryTimeout(f"Device '{device_name}' (ID=<{command_id}>) has not been found!") from None
+                raise CMDeviceDiscoveryTimeout(
+                    f"Device '{device_name}' (ID=<{command_id}>) has not been found!"
+                ) from None
 
             # Initialise device
             try:
-                device = create_and_setup_device(handler, command_id, bonjour_id, device_config)
-                self.logger.debug(f"Device '{device_name}' created! (ID=<{command_id}> type=<{bonjour_id}> handler="
-                                 f"<{handler.name}> detection time {elapsed:.3f} s)")
+                device = create_and_setup_device(
+                    handler, command_id, bonjour_id, device_config
+                )
+                self.logger.debug(
+                    f"Device '{device_name}' created! (ID=<{command_id}> type=<{bonjour_id}> handler="
+                    f"<{handler.name}> detection time {elapsed:.3f} s)"
+                )
             except CMDeviceRegisterError:
-                device = create_and_setup_device(handler, command_id, DEFAULT_REGISTER, device_config)
-                self.logger.warning(f"Device '{device_name}' NOT found in the register! Initialized as blank minimal object"
-                                    f"! (ID=<{command_id}> type=<{bonjour_id}> handler=<{handler.name}>)")
+                device = create_and_setup_device(
+                    handler, command_id, DEFAULT_REGISTER, device_config
+                )
+                self.logger.warning(
+                    f"Device '{device_name}' NOT found in the register! Initialized as blank minimal object"
+                    f"! (ID=<{command_id}> type=<{bonjour_id}> handler=<{handler.name}>)"
+                )
             self.devices[device_name] = device
         else:
             device = VirtualDevice(device_name, device_config)
@@ -319,7 +365,7 @@ class CommandManager(object):
         self.devices.pop(device_name)
 
     @classmethod
-    def from_config(cls, config) -> 'CommandManager':
+    def from_config(cls, config) -> "CommandManager":
         """
         Obtains the necessary information from a configuration setup.
 
@@ -333,12 +379,16 @@ class CommandManager(object):
             command_configs = config["ios"]
             devices = config["devices"]
         except KeyError as e:
-            raise CMManagerConfigurationError(f"Invalid configuration provided: missing {e} in dict!") from None
+            raise CMManagerConfigurationError(
+                f"Invalid configuration provided: missing {e} in dict!"
+            ) from None
         sim = config.get("simulation", False)
         return cls(command_configs, devices, simulation=sim)
 
     @classmethod
-    def from_configfile(cls, configfile: str, simulation: Optional[bool] = None) -> 'CommandManager':
+    def from_configfile(
+        cls, configfile: str, simulation: Optional[bool] = None
+    ) -> "CommandManager":
         """
         Obtains the configuration data from a configuration file.
 
@@ -355,7 +405,9 @@ class CommandManager(object):
                 config_dict = json.load(f)
         except (FileNotFoundError, json.decoder.JSONDecodeError) as e:
             # Printing "e" as well as it holds info on the line/column where the error occurred
-            raise CMManagerConfigurationError(f"The JSON file provided {configfile} is invalid!\n{e}") from None
+            raise CMManagerConfigurationError(
+                f"The JSON file provided {configfile} is invalid!\n{e}"
+            ) from None
         # Parameter overrides config file only if provided
         if simulation is not None:
             config_dict["simulation"] = simulation
@@ -371,10 +423,10 @@ class CommandManager(object):
         """
         # Do not print out unrecognized error during init. as those are "normal" when multiple Arduinos are connected
         if self.initialised:
-            self.logger.warning('Received unknown command "{}"'.format(cmd))
+            self.logger.warning(f'Received unknown command "{cmd}"')
 
 
-class CommandBonjour(object):
+class CommandBonjour:
     """
     Represents a Command Manager for Bonjour devices.
 
@@ -384,21 +436,25 @@ class CommandBonjour(object):
         timeout: Time to wait before timeout, default set to DEFAULT_BONJOUR_TIMEOUT (0.1)
 
     """
-    def __init__(self, commandhandlers: List[GenericCommandHandler],
-                 timeout: float = DEFAULT_BONJOUR_TIMEOUT):
+
+    def __init__(
+        self,
+        commandhandlers: List[GenericCommandHandler],
+        timeout: float = DEFAULT_BONJOUR_TIMEOUT,
+    ):
         self.logger = logging.getLogger(__name__).getChild(self.__class__.__name__)
 
         self.commandhandlers = commandhandlers
         self.lock = Lock(timeout)
         # Init bonjour info
-        self.device_bonjour_id = ''
+        self.device_bonjour_id = ""
         self.device_bonjour_id_valid = False
 
     def clear_bonjour_info(self) -> None:
         """
         Initialises the Bonjour information.
         """
-        self.device_bonjour_id = ''
+        self.device_bonjour_id = ""
         self.device_bonjour_id_valid = False
 
     def handle_bonjour(self, *arg) -> None:
@@ -427,7 +483,9 @@ class CommandBonjour(object):
         """
         handler.send(command_id, COMMAND_BONJOUR)
 
-    def get_bonjour_id(self, handler: GenericCommandHandler, command_id: str) -> Tuple[str, bool, float]:
+    def get_bonjour_id(
+        self, handler: GenericCommandHandler, command_id: str
+    ) -> Tuple[str, bool, float]:
         """
         Obtains the device's bonjour ID.
 
@@ -451,7 +509,9 @@ class CommandBonjour(object):
         self.lock.ensure_released()
         return self.device_bonjour_id, is_valid, elapsed
 
-    def detect_device(self, command_id: str) -> Tuple[GenericCommandHandler, str, float]:
+    def detect_device(
+        self, command_id: str
+    ) -> Tuple[GenericCommandHandler, str, float]:
         """
         Attempts to detect the Bonjour device.
 
@@ -480,14 +540,14 @@ class CommandBonjour(object):
 
 
 class VirtualAttribute:
-    """ Callable attribute for virtual device
-    """
+    """Callable attribute for virtual device"""
+
     def __call__(self, *args, **kwargs):
         # Make nice arguments string for logging
         args = ", ".join([str(arg) for arg in args])
         if args and kwargs:
             args += ","
-        kwargs = ", ".join([str(k)+"="+str(v) for k, v in kwargs.items()])
+        kwargs = ", ".join([str(k) + "=" + str(v) for k, v in kwargs.items()])
         self.logger.info("Virtual call %s(%s%s)", self.name, args, kwargs)
 
     def __init__(self, name, logger):
@@ -497,10 +557,9 @@ class VirtualAttribute:
 
 
 class VirtualDevice:
-    """ Virtual device mock to replace normal devices in simulation mode
-    """
-    def __getattr__(self, name):
+    """Virtual device mock to replace normal devices in simulation mode"""
 
+    def __getattr__(self, name):
         # Check if we already have this attribute defined,
         # e.g. from device_config during __init__()
         # or previous __setattr__() calls
@@ -511,21 +570,26 @@ class VirtualDevice:
         return self.__dict__[name]
 
     def __setattr__(self, name, value):
-
         # Check if we already have this attribute defined,
         # e.g. from device_config during __init__()
         # or previous __setattr__() calls
         if name not in self.__dict__:
-            self.__dict__["logger"].debug("Creating virtual attribute %s=%s", name, value)
+            self.__dict__["logger"].debug(
+                "Creating virtual attribute %s=%s", name, value
+            )
         elif callable(self.__dict__[name]):
-            self.logger.warning("Redefining virtual method %s with virtual attribute", self.__dict__[name])
+            self.logger.warning(
+                "Redefining virtual method %s with virtual attribute",
+                self.__dict__[name],
+            )
 
         self.__dict__[name] = value
 
-    def __init__(self, name=None, device_info = None):
-
+    def __init__(self, name=None, device_info=None):
         # Setup logger
-        self.__dict__["logger"] = logging.getLogger(__name__).getChild(self.__class__.__name__)
+        self.__dict__["logger"] = logging.getLogger(__name__).getChild(
+            self.__class__.__name__
+        )
 
         # Populate device configuration, if present
         # These are static non-callable attributes

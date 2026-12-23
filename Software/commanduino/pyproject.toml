@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "commanduino"
+version = "0.1.0"
+description = "A library to interact with an Arduino board running Arduino-CommandHandler and derivatives"
+readme = "README.md"
+license = { text = "AGPL-3.0" }
+requires-python = ">=3.12"
+authors = [{ name = "Cronin Group" }]
+dependencies = [
+    "pyserial>=3.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.5",
+    "black>=23.0.0",
+    "isort>=5.12.0",
+    "flake8>=6.0.0",
+    "pre-commit>=3.0.0",
+    "mypy>=1.0.0",
+    "bandit>=1.7.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["commanduino*"]
+
+[tool.setuptools.package-data]
+commanduino = ["commanddevices/*.pyi", "py.typed"]
+
+[tool.black]
+target-version = ["py38", "py39", "py310", "py311"]
+
+[tool.isort]
+profile = "black"
