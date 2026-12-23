@@ -1,40 +1,6 @@
-Licensing Information User Manual
+Copyright 2026 The Cronin Group, University of Glasgow
 
-ChemPU 1.0
-
-
-Licensing Information
-
-   This is a release of ChemPU 1.0, brought to you by The Cronin Group
-   at the University of Glasgow. This software is released for non-profit
-   open-source use and distribution under version 3 of the GNU Affero General
-   Public License (AGPLv3), as set forth below, given the following
-   considerations:
-
-   The modules of this distribution of ChemPU 1.0 use several Python packages
-   (which source code is not distributed with this release) with permissive
-   licenses (particularly, several different versions of the BSD License and
-   the Apache License), which are all compatible with this License.
-
-   Copyright (c) 2018-2022 The Cronin Group, University of Glasgow.
-
-Election of AGPLv3
-
-   For the avoidance of doubt, except that if any license choice other
-   than GPL or LGPL is available it will apply instead, The Cronin Group elects
-   to use only the Affero General Public License version 3 (AGPLv3) at this time
-   for any software where a choice of GPL license versions is made available
-   with the language indicating that AGPLv3 or any later version may be
-   used, or where a choice of which version of the GPL is applied is
-   otherwise unspecified.
-
-  ==========================================================
-  ==========================================================
-
-
-Copyright 2018-2022 The Cronin Group, University of Glasgow
-
-  GNU AFFERO GENERAL PUBLIC LICENSE
+                    GNU AFFERO GENERAL PUBLIC LICENSE
                        Version 3, 19 November 2007
 
  Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
@@ -665,8 +631,8 @@ to attach them to the start of each source file to most effectively
 state the exclusion of warranty; and each file should have at least
 the "copyright" line and a pointer to where the full notice is found.
 
-    ChemPU software, chemical experiments automation using the XDL language.
-    Copyright (C) 2018-2022 The Cronin Group, University of Glasgow
+    <one line to give the program's name and a brief idea of what it does.>
+    Copyright (C) <year>  <name of author>
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU Affero General Public License as published by

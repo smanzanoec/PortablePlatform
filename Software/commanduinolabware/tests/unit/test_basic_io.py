@@ -1,9 +1,10 @@
-import pytest
 import logging
+
+import pytest
+
 
 @pytest.mark.hardware
 def test_write_digital(ramps, caplog):
-
     caplog.set_level(logging.DEBUG)
     ramps.write_digital("LED", 0)
     assert "set_level(0)" in caplog.text
@@ -15,7 +16,6 @@ def test_write_digital(ramps, caplog):
 
 @pytest.mark.hardware
 def test_read_digital(ramps, caplog):
-
     caplog.set_level(logging.DEBUG)
     if ramps._simulation is True:
         assert ramps.read_digital("Servo1Write") is None
@@ -28,7 +28,6 @@ def test_read_digital(ramps, caplog):
 @pytest.mark.hardware
 @pytest.mark.parametrize("value", [0, 128, 255])
 def test_write_analog(ramps, caplog, value):
-
     caplog.set_level(logging.DEBUG)
     ramps.write_analog("Heater0", value)
     assert f"set_pwm_value({value})" in caplog.text
@@ -37,7 +36,6 @@ def test_write_analog(ramps, caplog, value):
 
 @pytest.mark.hardware
 def test_read_analog(ramps, caplog):
-
     caplog.set_level(logging.DEBUG)
     if ramps._simulation is True:
         assert ramps.read_analog("Servo1Read") is None

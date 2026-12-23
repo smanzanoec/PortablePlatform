@@ -6,11 +6,11 @@
 .. moduleauthor:: Cronin Group
 
 """
+from __future__ import annotations
 
 import json
 import logging
 import time
-from typing import Optional, Union, List
 from threading import Lock
 
 # Import CommandManager of Commanduino
@@ -45,7 +45,7 @@ class CommanduinoLabware(CommandManager):
         return cls(config=conf, simulation=sim)
 
     def __new__(cls, *args, **kwargs):
-        """ Implements a singleton logic for having one shared
+        """Implements a singleton logic for having one shared
         CommanduinoLabware object.
         """
         if cls._instance is None:
@@ -61,14 +61,22 @@ class CommanduinoLabware(CommandManager):
 
         cls._instance = None
 
-    def __init__(self,
-                 name: Optional[str] = None,
-                 connection_mode: Optional[str] = None,
-                 address: Optional[str] = None,
-                 port: Optional[str] = None,
-                 config: Optional[Union[str, dict]] = None,
-                 simulation: bool = False) -> None:
+    def disconnect(self) -> None:
+        """
+        Disconnects all handlers and resets the singleton instance.
+        """
+        super().disconnect()
+        self.reset()
 
+    def __init__(
+        self,
+        name: str | None = None,
+        connection_mode: str | None = None,
+        address: str | None = None,
+        port: str | None = None,
+        config: str | dict | None = None,
+        simulation: bool = False,
+    ) -> None:
         # `initialised` attribute gets set to True by CommandManager
         # when it finishes it's __init__(). hasattr() guards against failure
         # on first instantiation of CommanduinoLabware
@@ -77,7 +85,6 @@ class CommanduinoLabware(CommandManager):
 
         # If it's first-time object creation set name and logger
         if self.initialised is False:
-
             # Name of the device
             if name is None:
                 name = self.__class__.__name__
@@ -104,11 +111,13 @@ class CommanduinoLabware(CommandManager):
                     new_config.update(json.load(config_file))
             except FileNotFoundError:
                 raise CMManagerConfigurationError(
-                    f"Configuration file {config} not found!")
+                    f"Configuration file {config} not found!"
+                )
             except json.JSONDecodeError as e:
                 raise CMManagerConfigurationError(
                     f"Can't convert configuration file {config} to JSON! \
-                    JSONDecodeError: {e}") from None
+                    JSONDecodeError: {e}"
+                ) from None
 
         # If we have explicit parameters passed - use them to update
         # configuration dictionary.
@@ -126,7 +135,7 @@ class CommanduinoLabware(CommandManager):
             super().__init__(
                 command_configs=new_config["ios"],
                 devices_dict=new_config["devices"],
-                simulation=simulation
+                simulation=simulation,
             )
 
         # Otherwise just add extra devices/IOs from new config
@@ -184,10 +193,10 @@ class CommanduinoLabware(CommandManager):
 
     def _merge_io_config_with_params(
         self,
-        connection_mode: Optional[str],
-        address: Optional[str],
-        port: Optional[str],
-        ios: List
+        connection_mode: str | None,
+        address: str | None,
+        port: str | None,
+        ios: list,
     ) -> None:
         """Merges the IO configuration dictionary with
         the parameters passed, if any
@@ -202,15 +211,15 @@ class CommanduinoLabware(CommandManager):
         if connection_mode is not None:
             # Port is needed bot for serial and TCP/IP
             if port is None:
-                raise CMManagerConfigurationError(f"Explicit {connection_mode}\
- mode requested, but no port provided!")
+                raise CMManagerConfigurationError(
+                    f"Explicit {connection_mode}\
+ mode requested, but no port provided!"
+                )
 
             # Explicit serial connection
             if port is not None and connection_mode == "serial":
                 # Check for duplicates
-                if port not in [
-                    io["port"] for io in ios if io["type"] == "serial"
-                ]:
+                if port not in [io["port"] for io in ios if io["type"] == "serial"]:
                     ios.append({"port": str(port), "type": "serial"})
                     self.logger.info(
                         "Appended %s(%s) from parameters", port, connection_mode
@@ -220,22 +229,23 @@ class CommanduinoLabware(CommandManager):
             elif port is not None and connection_mode == "tcpip":
                 port = str(port)
                 if address is None:
-                    raise CMManagerConfigurationError("Explicit TCP/IP mode\
- requested, but no address provided!")
+                    raise CMManagerConfigurationError(
+                        "Explicit TCP/IP mode\
+ requested, but no address provided!"
+                    )
 
                 # Check for duplicates
                 # Use crude address+port as connection id
                 if address + port not in [
-                    io["address"] + io["port"]
-                    for io in ios if io["type"] == "tcpip"
+                    io["address"] + io["port"] for io in ios if io["type"] == "tcpip"
                 ]:
-                    ios.append({
-                        "port": str(port), "address": address, "type": "tcpip"
-                    })
+                    ios.append({"port": str(port), "address": address, "type": "tcpip"})
 
                     self.logger.info(
                         "Appended %s:%s(%s) from parameters",
-                        address, port, connection_mode
+                        address,
+                        port,
+                        connection_mode,
                     )
 
         elif port is not None or address is not None:
@@ -256,8 +266,7 @@ class CommanduinoLabware(CommandManager):
         # Not there, log and return
         if device_name not in self.devices:
             self.logger.warning(
-                'Device %s not present in CommandDevice dictionary!',
-                device_name
+                "Device %s not present in CommandDevice dictionary!", device_name
             )
             return False
 
@@ -325,11 +334,7 @@ class CommanduinoLabware(CommandManager):
         return value
 
     def turn_motor(
-        self,
-        motor: str,
-        n_turns: int = 1,
-        increment: int = 6400,
-        wait: bool = True
+        self, motor: str, n_turns: int = 1, increment: int = 6400, wait: bool = True
     ) -> None:
         """Turn the motor a full 360 degrees
         Used for the Geneva Wheel mechanism.
@@ -378,10 +383,7 @@ class CommanduinoLabware(CommandManager):
         self.devices[motor].move(steps, wait=wait)
 
     def move_motor_to_position(
-        self,
-        motor: str,
-        position: int,
-        wait: bool = True
+        self, motor: str, position: int, wait: bool = True
     ) -> None:
         """Moves a motor to a given position, in steps
         Motor moves to a static position relative to its current position
@@ -420,9 +422,7 @@ class CommanduinoLabware(CommandManager):
         self.logger.debug("Homing motor %s.", motor)
         self.devices[motor].home(wait=wait)
 
-    def run_motor(
-        self, motor: str, duration: int, increment: int = 8000
-    ) -> None:
+    def run_motor(self, motor: str, duration: int, increment: int = 8000) -> None:
         """Runs a motor for a given period of time, in seconds.
 
         Args:
@@ -452,9 +452,9 @@ class CommanduinoLabware(CommandManager):
         if not self.valid_device(motor):
             return
 
-        self.devices[motor].reverted_direction = (
-            not self.devices[motor].reverted_direction
-        )
+        self.devices[motor].reverted_direction = not self.devices[
+            motor
+        ].reverted_direction
 
     def set_motor_speed(self, motor: str, speed: int) -> None:
         """Sets the speed of a motor
@@ -472,7 +472,7 @@ class CommanduinoLabware(CommandManager):
         self.devices[motor].set_running_speed(speed)
 
     def set_i2c_mux_name(self, name: str) -> None:
-        """ Stores a provided name as an internal attribute for PCA9548A device.
+        """Stores a provided name as an internal attribute for PCA9548A device.
         This is needed if the name has been redefined in Commanduino
         configuration from the default "i2c_mux" for any reason in order for the
         functions below to work
@@ -483,7 +483,7 @@ class CommanduinoLabware(CommandManager):
             return None
         self.i2c_mux = self.devices[name]
 
-    def i2c_mux_channels_on(self, *channels: List[int]) -> None:
+    def i2c_mux_channels_on(self, *channels: list[int]) -> None:
         """Connects selected I2C channels on the MUX.
         Status of the other channels is preserved.
         This is a wrapper to provide alternate syntax for get_i2c_channels().
@@ -493,7 +493,7 @@ class CommanduinoLabware(CommandManager):
         """
         self._switch_pca9548a_channels(channels, on=True)
 
-    def i2c_mux_channels_off(self, *channels: List[int]) -> None:
+    def i2c_mux_channels_off(self, *channels: list[int]) -> None:
         """Disconnects selected I2C channels on the MUX.
         Status of the other channels is preserved.
         This is a wrapper to provide alternate syntax for get_i2c_channels().
@@ -503,7 +503,7 @@ class CommanduinoLabware(CommandManager):
         """
         self._switch_pca9548a_channels(channels, on=False)
 
-    def set_i2c_mux_channels(self, *channels: List[int]) -> None:
+    def set_i2c_mux_channels(self, *channels: list[int]) -> None:
         """Sets the state of all I2C channels on the PCA9548A mux.
         This is a method that triggers respective Commanduino method.
         If an arguments is not supplied for the channel, it would be
@@ -517,7 +517,7 @@ class CommanduinoLabware(CommandManager):
 
         self.i2c_mux.set_channels(self._pca9548a_list_to_mask(channels))
 
-    def get_i2c_mux_channels(self) -> List[int]:
+    def get_i2c_mux_channels(self) -> list[int]:
         """Gets the current state of channels on the PCA9548A mux.
         This is a method that triggers respective Commanduino method.
 
@@ -534,9 +534,7 @@ class CommanduinoLabware(CommandManager):
         mask = self.i2c_mux.get_channels() if not self._simulation else 42
         return self._pca9548a_mask_to_list(mask)
 
-    def _switch_pca9548a_channels(
-        self, channels: List[int], on: bool = False
-    ) -> None:
+    def _switch_pca9548a_channels(self, channels: list[int], on: bool = False) -> None:
         """Connects/disconnects selected I2C channels on the MUX.
         Status of the other channels is preserved.
         Channel numbering starts from 1.
@@ -559,9 +557,7 @@ class CommanduinoLabware(CommandManager):
                 channels.remove(c)
 
             if c == 0:
-                self.logger.warning(
-                    "Channel number 0 is not allowed, removing."
-                )
+                self.logger.warning("Channel number 0 is not allowed, removing.")
                 channels.remove(c)
 
         # If after filtering we have empty channel list - nothing to do
@@ -575,24 +571,21 @@ class CommanduinoLabware(CommandManager):
             channels_required[c - 1] = 1
 
         self.logger.debug(
-            "_switch_i2c_channels()::filtered channels list %s",
-            channels_required
+            "_switch_i2c_channels()::filtered channels list %s", channels_required
         )
 
         # Construct mask
         mask_required = self._pca9548a_list_to_mask(channels_required)
 
         # Get current channels state mask
-        mask_current = (
-            self.i2c_mux.get_channels() if not self._simulation else 42
-        )
+        mask_current = self.i2c_mux.get_channels() if not self._simulation else 42
 
         if on is True:
             # OR
             self.logger.debug(
                 "_switch_i2c_channels()::%s OR %s",
                 format(mask_current, "#010b"),
-                format(mask_required, "#010b")
+                format(mask_required, "#010b"),
             )
             mask_required = mask_current | mask_required  # Switching OAN
 
@@ -601,19 +594,18 @@ class CommanduinoLabware(CommandManager):
             self.logger.debug(
                 "_switch_i2c_channels()::%s AND NOT %s",
                 format(mask_current, "#010b"),
-                format(mask_required, "#010b")
+                format(mask_required, "#010b"),
             )
             mask_required = mask_current & ~mask_required  # Switching AFF!
 
         self.logger.debug(
-            "_switch_i2c_channels()::resulting mask %s",
-            format(mask_required, "#010b")
+            "_switch_i2c_channels()::resulting mask %s", format(mask_required, "#010b")
         )
 
         # Write back
         self.i2c_mux.set_channels(mask_required)
 
-    def _pca9548a_mask_to_list(self, mask: int) -> List[int]:
+    def _pca9548a_mask_to_list(self, mask: int) -> list[int]:
         """Converts one byte mask into a list of individual bits.
         E.g. 27 -> [1, 1, 0, 1, 1, 0, 0, 0]
         Note that the mask gets inverted bc PCA9548A accepts CH8 as MSB.
@@ -640,7 +632,7 @@ class CommanduinoLabware(CommandManager):
         lst.reverse()
         return lst
 
-    def _pca9548a_list_to_mask(self, channels: List[int]) -> int:
+    def _pca9548a_list_to_mask(self, channels: list[int]) -> int:
         """Converts a list of individual bits into one byte mask
         E.g. [1, 1, 0, 1, 1, 0, 0, 0] -> 27
         Note that the mask gets inverted bc PCA9548A accepts CH8 as MSB.
@@ -660,7 +652,9 @@ class CommanduinoLabware(CommandManager):
             else:
                 self.logger.warning(
                     "Incorrect value %s found in the channels state list,\
- setting to 0.", value)
+ setting to 0.",
+                    value,
+                )
 
                 lst.append(0)
 

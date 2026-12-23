@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "commanduinolabware"
+version = "0.1.0"
+description = "General commanduino device for Arduino control"
+readme = "README.md"
+license = { text = "AGPL-3.0" }
+requires-python = ">=3.12"
+authors = [{ name = "Cronin Group" }]
+dependencies = [
+    "commanduino",
+    "pyserial>=3.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.5",
+    "pytest-xdist>=3.6.1",
+    "coverage>=7.6.0",
+    "black>=23.0.0",
+    "isort>=5.12.0",
+    "flake8>=6.0.0",
+    "pre-commit>=3.0.0",
+    "mypy>=1.0.0",
+    "bandit>=1.7.0",
+]
+testing = [
+    "coverage>=6.3.0",
+    "pytest>=6",
+    "pytest-xdist>=2.5",
+]
+
+[tool.uv.sources]
+commanduino = { path = "../commanduino" }
+
+[tool.setuptools.packages.find]
+include = ["commanduinolabware*"]
+
+[tool.setuptools.package-data]
+commanduinolabware = ["boards/**"]
+
+[tool.black]
+target-version = ["py38", "py39", "py310", "py311"]
+
+[tool.isort]
+profile = "black"

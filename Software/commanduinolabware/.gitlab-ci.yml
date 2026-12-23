@@ -1,0 +1,31 @@
+stages:
+  - pre-commit
+
+.before_script_configure_git: &configure_git
+  - git config --global --add safe.directory ${CI_PROJECT_DIR}
+
+.before_script_setup_credentials: &setup_credentials
+  #
+  # Run SSH agent, or install if not installed
+  - command -v ssh-agent >/dev/null || ( apt-get install openssh-client -y )
+  - eval $(ssh-agent -s)
+  # Create the SSH directory
+  - mkdir -p ~/.ssh && chmod 600 ~/.ssh
+  # Add the SSH key stored in SSH_PRIVATE_KEY variable to the agent store
+  # (use tr to fix line endings which makes ed25519 keys work
+  # without extra base64 encoding.)
+  - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+  - ssh-keyscan -t ed25519 gitlab.com >> ~/.ssh/known_hosts
+
+pre-commit:
+  tags:
+    - docker
+  stage: pre-commit
+  image: python:3.8
+
+  before_script:
+    - *configure_git
+
+  script:
+    - pip install pre-commit
+    - pre-commit run --all-files

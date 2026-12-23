@@ -1,10 +1,7 @@
-from distutils.core import setup
-from setuptools import find_packages
+import setuptools
 
-setup(
-    name="commanduinolabware",
-    version="0.1.0",
-    description="General commanduino device for Arduino control",
-    author="Cronin Group",
-    packages=find_packages()
-)
+if __name__ == "__main__":
+    setuptools.setup(
+        use_scm_version=True,
+        setup_requires="setuptools-scm>=6.2",
+    )

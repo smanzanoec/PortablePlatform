@@ -4,61 +4,59 @@ This package is a pre-built, Commanduino-ready Arduino device that has most of t
 
 ## Requirements
 
-Read the documentation of [Commanduino](https://github.com/croningp/commanduino).
+* Python 3.12
+* [uv](https://docs.astral.sh/uv/)
+* `commanduino`
+* pyserial
 
-This will guide you through the installation process and how to install the required Arduino libraries to flash your boards.
-
+Read the documentation of [Commanduino](../commanduino/README.md) for the Arduino libraries used to flash the boards.
 
 ## Installation
 
-* Clone the repository
-```
-git clone http://datelore.chem.gla.ac.uk/Chemputer/commanduinolabware.git --branch develop
+PortablePlatform installs this package from `Software/wheels`:
+
+```bash
+./install.sh
 ```
 
-* Install the Requirements.txt
-  * This will install the [Commanduino](https://github.com/croningp/commanduino) library and the ```pyserial``` library
-```
-pip install -r requirements.txt
+To rebuild the wheel from this folder:
+
+```bash
+uv build --out-dir ../wheels
 ```
 
-* Run the setup script for the package
-```
-python setup.py install --user
+To install this source tree into the PortablePlatform virtualenv:
+
+```bash
+uv pip install --python ../../.venv/bin/python -e .
 ```
 
-* The package should now be installed and can be imported into a python script:
+The package can now be imported in a python script:
+
 ```python
-from commanduinolabware import CommanduinoLabwareDevice
+from commanduinolabware import CommanduinoLabware
 ```
 
 ## Usage
 
-
 ```python
-from commanduinolabware import CommanduinoLabwareDevice
+from commanduinolabware import CommanduinoLabware
 
-# Two different ways of instantiating a device
+device = CommanduinoLabware(
+    name="labware",
+    connection_mode="serial",
+    address="/dev/ttyACM0",
+    port="/dev/ttyACM0",
+    config="path/to/config.json",
+)
 
-# 1.) Defining ports and using a default configuration from the Chemputer Graph Maker
-device = CommanduinoLabwareDevice("COM5", "COM6")
-
-# 2.) Defining ports and a custom devices dictionary from the Chemputer Graph Maker (NYI)
-device = CommanduinoLabwareDevice("COM5", "COM6", devices={...})
-
-# 3.) Supplying a path to a configuration file which is read and and instantiated from that
-device = CommanduinoLabwareDevice(configfile="path/to/config.json")
-
-# Call device methods dependent on registered devices
-device.set_pin_pwm("pin5", 125)
-device.home_motor("msd1")
-
-# etc. etc.
+device.write_analog("A1W", 125)
+device.home_motor("motor_2")
 ```
 
-* Each CommanduinoLabware device requires a configuration file that details serial ports and devices registered to the Arduino.
-* When using the Chemputer Graph app, this configuration is constructed from the detailed supplied in the graph.
-  * Configuration file is not needed in this case.
+- Each CommanduinoLabware device requires a configuration file that details serial ports and devices registered to the Arduino.
+- When using the Chemputer Graph app, this configuration is constructed from the detailed supplied in the graph.
+  - Configuration file is not needed in this case.
 
 ### Example Configuration File
 
@@ -66,15 +64,15 @@ device.home_motor("msd1")
 {
     "ios": [
         {
-            "type": "serial"
+            "type": "serial",
             "port": "/dev/ttyACM0"
         },
         {
-            "type": "serial"
+            "type": "serial",
             "port": "COM5"
         },
         {
-            "type": "tcpip"
+            "type": "tcpip",
             "port": "192.168.1.55"
         }
     ],
@@ -138,20 +136,22 @@ device.home_motor("msd1")
 }
 ```
 
-* ```ios```
-  * These are the serial/TCP-IP ports which are connected to the Arduino
-  * Configuration can contain device information for multiple Arduino boards, so long as the ports for each board are defined here
-  * The ports also act as a fall back, meaning that it will check each defined port until it finds a connected device.
-* ```devices```
-  * Dictionary of devices containing information relevant to each device
-  * Each device name is what Commanduino uses for identifying the correct underlying object
-  * Can contain devices for multiple Arduino boards, so long as the ports for each Arduino are defined (see above).
-  * Each device requires a ```command_id```, this is the ID that is supplied in the Arduino firmware so Commanduino knows which device to talk to
-  * Stepper motors have a seperate ```config``` entry in their device information.
-  * This is to default certain attributes of the motor such as speed, direction, etc (See [Commanduino](https://github.com/croningp/commanduino) documentation for more information)
+- `ios`
+  - These are the serial/TCP-IP ports which are connected to the Arduino
+  - Configuration can contain device information for multiple Arduino boards, so long as the ports for each board are defined here
+  - The ports also act as a fall back, meaning that it will check each defined port until it finds a connected device.
+- `devices`
+  - Dictionary of devices containing information relevant to each device
+  - Each device name is what Commanduino uses for identifying the correct underlying object
+  - Can contain devices for multiple Arduino boards, so long as the ports for each Arduino are defined (see above).
+  - Each device requires a `command_id`, this is the ID that is supplied in the Arduino firmware so Commanduino knows which device to talk to
+  - Stepper motors have a seperate `config` entry in their device information.
+  - This is to default certain attributes of the motor such as speed, direction, etc (See [Commanduino](https://github.com/croningp/commanduino) documentation for more information)
 
 ### Example Firmware
+
 Example firmware code for the Arduino. This defines 5 motors that can be used with a RAMPS shield and defines analog/digital read/write pins. Change as necessary.
+
 ```cpp
 /**
 PIN ALLOCATIONS ON ARDUINO RAMPS SHIELD
@@ -268,3 +268,17 @@ void loop() {
     cmdMgr.update();
 }
 ```
+
+## Development
+
+Install the package in editable mode as shown above. Optional development tools are listed in `pyproject.toml` under `dev`.
+
+Setup `pre-commit` to automatically lint code and apply formatting where applicable on each commit:
+
+```bash
+pre-commit install
+```
+
+## License
+
+AGPL-3.0. See `LICENSE.txt`.
