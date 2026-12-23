@@ -1,0 +1,23 @@
+<Synthesis auto_clean="false">
+  <Hardware>
+    <Component
+      id="rotavap"
+      type="rotavap"
+    />
+  </Hardware>
+
+  <Reagents>
+    <Reagent id="ether" />
+  </Reagents>
+
+  <Procedure>
+    <WashSolid
+      vessel="filter"
+      solvent="ether"
+      temp="10"
+      stir="True"
+    />
+
+  </Procedure>
+
+</Synthesis>

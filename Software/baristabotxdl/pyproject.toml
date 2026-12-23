@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "baristabotxdl"
+version = "0.1.1"
+description = "Bindings for Baristabot to XDL."
+requires-python = ">=3.12"
+authors = [{ name = "Cronin Group", email = "sebastian.manzano@glasgow.ac.uk" }]
+dependencies = [
+    "xdl",
+    "chempiler",
+    "ChemputerAPI",
+    "SerialLabware",
+    "commanduinolabware",
+    "ccad",
+    "AnalyticalLabware",
+    "networkx>=2",
+    "appdirs>=1",
+    "termcolor>=1",
+    "loguru>=0.7.3",
+    "numpy",
+    "scipy",
+    "pandas",
+]
+
+[tool.uv.sources]
+xdl = { path = "../xdl" }
+chempiler = { path = "../Chempiler" }
+ChemputerAPI = { path = "../chemputerapi" }
+SerialLabware = { path = "../SerialLabware" }
+commanduinolabware = { path = "../commanduinolabware" }
+ccad = { path = "../ccad" }
+AnalyticalLabware = { path = "../analyticallabware" }
+
+[tool.setuptools.packages.find]
+include = ["baristabotxdl*"]
+
+[tool.setuptools.package-data]
+baristabotxdl = [
+    "localisation/**/*.json",
+    "graphgen/*.json",
+]
+
+[tool.black]
+target-version = ["py37", "py38", "py39", "py310"]
+
+[tool.isort]
+profile = "black"

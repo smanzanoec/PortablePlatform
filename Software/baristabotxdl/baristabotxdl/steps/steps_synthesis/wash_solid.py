@@ -1,42 +1,32 @@
-from typing import Optional, Union, List, Dict, Any
-from xdl.steps.base_steps import Step, AbstractStep
+# External
+from typing import Any, Optional, Union
+
+from networkx import MultiDiGraph
+
+# XDL
+from xdl.constants import REAGENT_PROP_TYPE, VESSEL_PROP_TYPE
+from xdl.steps.base_steps import Step
+from xdl.steps.templates import AbstractWashSolidStep
 from xdl.utils.prop_limits import (
-    VOLUME_PROP_LIMIT,
+    ROTATION_SPEED_PROP_LIMIT,
     TEMP_PROP_LIMIT,
     TIME_PROP_LIMIT,
-    ROTATION_SPEED_PROP_LIMIT,
-    BOOL_PATTERN,
-    PropLimit
-)
-from ..base_step import ChemputerStep
-from .add import Add
-from ..utils import get_vacuum_valve_reconnect_steps
-from ...localisation import HUMAN_READABLE_STEPS
-from ..steps_synthesis import Filter
-from ..steps_utility import (
-    Wait,
-    StartStir,
-    StopStir,
-    StartVacuum,
-    StopVacuum,
-    Stir,
-    HeatChillToTemp,
-    StopHeatChill,
-)
-from ..steps_base import CMove, CConnect
-from ...constants import (
-    DEFAULT_FILTER_ANTICLOGGING_ASPIRATION_SPEED,
-    CHEMPUTER_WASTE,
-)
-from ...utils.execution import (
-    get_nearest_node,
-    get_vessel_type,
-    get_trap_waste)
-from ...utils.prop_limits import (
-    VALVE_PORT_PROP_LIMIT, VESSEL_TYPE_PROP_LIMIT
+    VOLUME_PROP_LIMIT,
+    WASH_SOLID_STIR_PROP_LIMIT,
 )
 
-class WashSolid(ChemputerStep, AbstractStep):
+# Relative
+from baristabotxdl.constants import CHEMPUTER_WASTE
+from baristabotxdl.localisation import HUMAN_READABLE_STEPS
+from baristabotxdl.steps.steps_base import ChemputerStep
+from baristabotxdl.steps.steps_synthesis import Filter
+from baristabotxdl.steps.steps_synthesis.add import Add
+from baristabotxdl.steps.steps_utility import Stir
+from baristabotxdl.utils.execution import get_nearest_node, get_vessel_type
+from baristabotxdl.utils.prop_limits import VESSEL_TYPE_PROP_LIMIT
+
+
+class WashSolid(ChemputerStep, AbstractWashSolidStep):
     """Wash filter cake with given volume of given solvent.
 
     Args:
@@ -48,7 +38,7 @@ class WashSolid(ChemputerStep, AbstractStep):
             the start until the solvent has been removed. 'solvent' means stir
             after the solvent has been added and stop before it is removed.
             False means don't stir.
-        stir_time (float): Time to stir for after solvent has been added. Only
+        time (float): Time to stir for after solvent has been added. Only
             relevant if stir is True or 'solvent'.
         stir_speed (float): Speed to stir at in RPM. Only relevant if stir is
             True or 'solvent'.
@@ -58,161 +48,167 @@ class WashSolid(ChemputerStep, AbstractStep):
     """
 
     DEFAULT_PROPS = {
-        'washes': '1',
-        'volume': '20 mL',
-        'stir': True,
-        'stir_time': '30 seconds',
-        'stir_speed': '200 RPM',
-        'anticlogging': False,
+        # Mandatory
+        "filtrate_vessel": None,
+        "temp": None,
+        "stir": True,
+        "stir_speed": "500 RPM",
+        "time": "30 seconds",
+        "repeats": 1,
+        "volume": "20 mL",
+        "anticlogging": False,
     }
 
     PROP_TYPES = {
-        'vessel': str,
-        'solvent': str,
-        'collector': str,
-        'washes': int,
-        'volume': float,
-        'temp': float,
-        'stir': Union[bool, str],
-        'stir_time': float,
-        'stir_speed': float,
-        'anticlogging': bool,
-        'waste_vessel': str,
-        'vessel_type': str,
+        # Mandatory
+        "vessel": VESSEL_PROP_TYPE,
+        "solvent": REAGENT_PROP_TYPE,
+        "volume": float,
+        "filtrate_vessel": VESSEL_PROP_TYPE,
+        "temp": float,
+        "stir": Union[str, bool],
+        "stir_speed": float,
+        "time": float,
+        "repeats": int,
+        "anticlogging": bool,
+        "waste_vessel": str,
+        "vessel_type": str,
     }
 
     INTERNAL_PROPS = [
-        'waste_vessel',
-        'vessel_type',
-        'collector'
+        "waste_vessel",
+        "vessel_type",
     ]
 
     ALWAYS_WRITE = [
-        'volume',
+        "volume",
     ]
 
     PROP_LIMITS = {
-        'volume': VOLUME_PROP_LIMIT,
-        'temp': TEMP_PROP_LIMIT,
-        'stir': PropLimit(
-            r'(' + BOOL_PATTERN + r'|solvent)',
-            hint='Expecting one of "true", "false" or "solvent".',
-            default='True'
-        ),
-        'stir_time': TIME_PROP_LIMIT,
-        'stir_speed': ROTATION_SPEED_PROP_LIMIT,
-        'vessel_type': VESSEL_TYPE_PROP_LIMIT,
+        # Mandatory
+        "temp": TEMP_PROP_LIMIT,
+        "stir": WASH_SOLID_STIR_PROP_LIMIT,
+        "stir_speed": ROTATION_SPEED_PROP_LIMIT,
+        "time": TIME_PROP_LIMIT,
+        "volume": VOLUME_PROP_LIMIT,
+        "vessel_type": VESSEL_TYPE_PROP_LIMIT,
     }
 
     def __init__(
         self,
+        # Mandatory
         vessel: str,
         solvent: str,
-        collector: str = None,
-        washes: Optional[int] = 'default',
-        volume: Optional[float] = 'default',
+        volume: Optional[float] = "default",
+        filtrate_vessel: Optional[str] = "default",
         temp: Optional[float] = None,
-        stir: Optional[Union[bool, str]] = 'default',
-        stir_time: Optional[float] = 'default',
-        stir_speed: Optional[float] = 'default',
-        anticlogging: Optional[bool] = 'default',
-
+        stir: Optional[Union[bool, str]] = "default",
+        stir_speed: Optional[float] = "default",
+        time: Optional[float] = "default",
+        repeats: Optional[int] = "default",
         # Internal properties
+        anticlogging: Optional[bool] = "default",
+        collector: str = None,
         waste_vessel: Optional[str] = None,
         vessel_type: Optional[str] = None,
-        **kwargs
+        **kwargs,
     ) -> None:
         super().__init__(locals())
 
-    def on_prepare_for_execution(self, graph: Dict):
-        """Prepares the current step for execution.
-        Gets/sets/cleans up appropriate items in preparation for execution.
+    def on_prepare_for_execution(self, graph: MultiDiGraph):
+        """Prepares the current step for execution. Gets/sets/cleans up
+        appropriate items in preparation for execution.
 
         Args:
-            graph (Dict): Chemputer Graph to check
+            graph (MultiDiGraph): Chemputer Graph to check
         """
         if not self.waste_vessel:
-            self.waste_vessel = get_nearest_node(
-                graph, self.vessel, CHEMPUTER_WASTE)
+            self.waste_vessel = get_nearest_node(graph, self.vessel, CHEMPUTER_WASTE)
 
         if not self.vessel_type:
             self.vessel_type = get_vessel_type(graph, self.vessel)
 
-    def get_steps(self) -> List[Step]:
+    def get_steps(self) -> list[Step]:
         """Get the list of steps/base steps to execute.
 
         Returns:
             List[Step]: Steps to execute.
         """
-        steps=[]
+        steps = []
 
-        # Set up washes range
-        n_washes = range(self.washes)
+        # Set up repeats range
+        n_repeats = range(self.repeats)
 
         # If it is the first wash, prime tubings, else don't prime
-        for wash in n_washes:
-            if wash == n_washes[0]:
-                steps.extend([
-                    Add(
-                        vessel=self.vessel,
-                        reagent=self.solvent,
-                        volume=self.volume),
-                    Stir(
-                        vessel=self.vessel,
-                        time=self.stir_time,
-                        stir_speed=self.stir_speed),
-                    Filter(
-                        filter_vessel=self.vessel,)
-                    ])           
+        for wash in n_repeats:
+            if wash == n_repeats[0]:
+                steps.extend(
+                    [
+                        Add(
+                            vessel=self.vessel,
+                            reagent=self.solvent,
+                            volume=self.volume,
+                        ),
+                        Stir(
+                            vessel=self.vessel,
+                            time=self.time,
+                            stir_speed=self.stir_speed,
+                        ),
+                        Filter(vessel=self.vessel, stir="False", clean="False"),
+                    ]
+                )
             else:
-                steps.extend([
-                    Add(
-                        vessel=self.vessel,
-                        reagent=self.solvent,
-                        volume=self.volume,
-                        prime=False),
-                    Stir(
-                        vessel=self.vessel,
-                        time=self.stir_time,
-                        stir_speed=self.stir_speed),
-                    Filter(
-                         filter_vessel=self.vessel)
-                    ])
-        
+                steps.extend(
+                    [
+                        Add(
+                            vessel=self.vessel,
+                            reagent=self.solvent,
+                            volume=self.volume,
+                            prime=False,
+                        ),
+                        Stir(
+                            vessel=self.vessel,
+                            time=self.time,
+                            stir_speed=self.stir_speed,
+                        ),
+                        Filter(vessel=self.vessel, stir="False", clean="False"),
+                    ]
+                )
+
         return steps
 
-    def human_readable(self, language='en'):
+    def human_readable(self, language="en"):
         """Show repeats in solvent volume like 'ethanol (3 × 50 mL)'."""
 
         # English uses new conditional human readable template system
-        if language == 'en':
+        if language == "en":
             return super().human_readable(language=language)
 
         # Non english languages use old human readable template system
         props = self.formatted_properties()
-        if 'repeat' in props and int(self.repeat) > 1:
-            props['volume'] = f"{self.repeat} × {props['volume']}"
+        if "repeat" in props and int(self.repeat) > 1:
+            props["volume"] = f"{self.repeat} × {props['volume']}"
         try:
-            return HUMAN_READABLE_STEPS['WashSolid'][language].format(**props)
+            return HUMAN_READABLE_STEPS["WashSolid"][language].format(**props)
         except KeyError:
             return self.name
 
     @property
-    def requirements(self) -> Dict[str, Dict[str, Any]]:
-        """Get any requirements this step needs
+    def requirements(self) -> dict[str, dict[str, Any]]:
+        """Get any requirements this step needs.
 
         Returns:
             Dict[str, Dict[str, Any]]: Dictionary containing step requirements
         """
 
         return {
-            'vessel': {
-                'stir': self.stir is False,
+            "vessel": {
+                "stir": self.stir is False,
             }
         }
 
     def scale(self, scale: float):
-        """Scale volumes and/or masses by a given factor
+        """Scale volumes and/or masses by a given factor.
 
         Args:
             scale (float): Scaling factor

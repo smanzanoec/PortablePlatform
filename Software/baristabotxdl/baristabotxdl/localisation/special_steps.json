@@ -1,6 +1,6 @@
 {
-    "Repeat": {
-        "en": "Repeat {repeats times}:",
-        "ru": "Повторять {repeats} раз(а):"
-    }
+  "Repeat": {
+    "en": "Repeat {repeats times}:",
+    "ru": "Повторять {repeats} раз(а):"
+  }
 }

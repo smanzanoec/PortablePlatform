@@ -4,19 +4,16 @@
     :synopsis: Utilities for the graphgen module
 
 """
-from typing import Tuple, Optional, List
+
+from typing import Optional
+
 from networkx import MultiDiGraph
 
-# XDL
-from xdl.utils.graph import undirected_neighbors
-
-# Relative
-from .constants import GRIDSIZE
-from ..utils.execution import get_backbone
+from baristabotxdl.utils.execution import get_backbone
 
 
-def get_backbone_valve(graph:MultiDiGraph, node: str) -> Optional[str]:
-    """Gets a valve that is apart of the backbone
+def get_backbone_valve(graph: MultiDiGraph, node: str) -> Optional[str]:
+    """Gets a valve that is apart of the backbone.
 
     Args:
         graph (networkx.MultiDiGraph): Graph to check
@@ -25,13 +22,14 @@ def get_backbone_valve(graph:MultiDiGraph, node: str) -> Optional[str]:
     Returns:
         Optional[str]: Target valve
     """
-    for neighbor in undirected_neighbors(graph, node):
-        if graph.nodes[neighbor]['class'] == 'ChemputerTricontC3000':
+    for neighbor in graph.undirected_neighbors(node):
+        if graph.nodes[neighbor]["class"] == "ChemputerTricontC3000":
             return neighbor
     return None
 
-def get_valve_unused_ports(graph: MultiDiGraph, valve: str) -> List[str]:
-    """Get all unused ports on a valve
+
+def get_valve_unused_ports(graph: MultiDiGraph, valve: str) -> list[str]:
+    """Get all unused ports on a valve.
 
     Args:
         graph (networkx.MultiDiGraph): Graph to search
@@ -58,10 +56,11 @@ def get_valve_unused_ports(graph: MultiDiGraph, valve: str) -> List[str]:
             used_ports.append(dest_port)
 
     # Return list of ports that are not in the used port list
-    return [str(i) for i in range(1,7) if str(i) not in used_ports]
+    return [str(i) for i in range(1, 7) if str(i) not in used_ports]
+
 
 def get_new_edge_id(graph: MultiDiGraph) -> int:
-    """Get a new ID number for an edge
+    """Get a new ID number for an edge.
 
     Args:
         graph (networkx.MultiDiGraph): Graph to search
@@ -76,7 +75,7 @@ def get_new_edge_id(graph: MultiDiGraph) -> int:
     # Iterate through all graph edges
     for _, _, data in graph.edges(data=True):
         # Add any ID present
-        used_edge_ids.append(data['id'])
+        used_edge_ids.append(data["id"])
 
     # Increment counter until new ID reached
     i = 0
@@ -86,8 +85,9 @@ def get_new_edge_id(graph: MultiDiGraph) -> int:
     # Return new ID
     return i
 
+
 def get_new_node_id(graph: MultiDiGraph) -> int:
-    """Get a new ID for a graph node
+    """Get a new ID for a graph node.
 
     Args:
         graph (networkx.MultiDiGraph): Graph to search
@@ -102,7 +102,7 @@ def get_new_node_id(graph: MultiDiGraph) -> int:
     # Iterate through all nodes
     for _, data in graph.nodes(data=True):
         # Get all used IDs
-        used_node_ids.append(data['internalId'])
+        used_node_ids.append(data["internalId"])
 
     # Increment counter until new ID reached
     i = 0
@@ -112,19 +112,23 @@ def get_new_node_id(graph: MultiDiGraph) -> int:
     # Return new ID
     return i
 
+
 def get_nearest_unused_ports(
-    graph: MultiDiGraph, valve: str, avoid: Optional[List[str]] = []
-) -> Tuple[str, List[str]]:
-    """Gets the nearest unused ports to a valve
+    graph: MultiDiGraph, valve: str, avoid: Optional[list[str]] = None
+) -> tuple[str, list[str]]:
+    """Gets the nearest unused ports to a valve.
 
     Args:
-        graph (networkx.MultiDiGraph): Graph to search
+        graph (MultiDiGraph): Graph to search
         valve (str): Target valve to find ports
         avoid (Optional[List[str]], optional): Nodes to avoid. Defaults to [].
 
     Returns:
         Tuple[str, List[str]]: Valve name and unused ports
     """
+    # Initialize avoid to an empty list if it's None
+    if avoid is None:
+        avoid = []
     # Get all unused ports and backbone valves
     unused_ports = get_valve_unused_ports(graph, valve)
     backbone_valves = get_backbone(graph)
@@ -132,7 +136,7 @@ def get_nearest_unused_ports(
     # Have no unused ports
     if not unused_ports:
         # Iterate through all neighbors of the valve
-        for neighbor in undirected_neighbors(graph, valve):
+        for neighbor in graph.undirected_neighbors(valve):
             # neighbor is in the backbone and not to be avoided
             if neighbor in backbone_valves and neighbor not in avoid:
                 # Get it's unused ports
@@ -142,7 +146,7 @@ def get_nearest_unused_ports(
                 if unused_ports:
                     valve = neighbor
                     break
-    
+
     # No unused ports
     if not unused_ports:
         # Iterate through all backbone valves
@@ -161,8 +165,8 @@ def get_nearest_unused_ports(
     return valve, unused_ports
 
 
-def get_manifold_unused_ports(graph:MultiDiGraph) -> List[str]:
-    """Gets the unused ports in the Pneumatic Manifold
+def get_manifold_unused_ports(graph: MultiDiGraph) -> list[str]:
+    """Gets the unused ports in the Pneumatic Manifold.
 
     Args:
         graph (networkx.MultiDiGraph): Graph to search
@@ -174,9 +178,9 @@ def get_manifold_unused_ports(graph:MultiDiGraph) -> List[str]:
     used_ports = []
 
     for src, _, data in graph.edges(data=True):
-        if graph.nodes[src]['class'] == "PneumaticController":
-            src_port = data['port'][1]
+        if graph.nodes[src]["class"] == "BaristaBotPneumaticController":
+            src_port = data["port"][1]
             used_ports.append(str(src_port))
-    
+
     # Return a list unused ports
-    return [str(i) for i in range(1,10) if str(i) not in used_ports]
+    return [str(i) for i in range(1, 10) if str(i) not in used_ports]

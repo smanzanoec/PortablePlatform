@@ -1,19 +1,26 @@
-from typing import Optional, List, Dict, Any
-from xdl.steps.base_steps import Step, AbstractStep
+# External
+from typing import Any, Optional
+
+from networkx import MultiDiGraph
+
+# XDL
+from xdl.constants import REAGENT_PROP_TYPE, VESSEL_PROP_TYPE
+from xdl.steps.base_steps import Step
+from xdl.steps.templates import AbstractDissolveStep
 from xdl.utils.prop_limits import (
-    TIME_PROP_LIMIT,
-    TEMP_PROP_LIMIT,
-    VOLUME_PROP_LIMIT,
     ROTATION_SPEED_PROP_LIMIT,
+    TEMP_PROP_LIMIT,
+    TIME_PROP_LIMIT,
+    VOLUME_PROP_LIMIT,
 )
-from ..base_step import ChemputerStep
-from ..steps_utility import Wait, HeatChillToTemp, StopHeatChill
 
-from .add import Add
-from ...utils.execution import get_reagent_vessel, get_vessel_type
-from ...utils.prop_limits import VESSEL_TYPE_PROP_LIMIT, PORT_PROP_LIMIT
+# Relative
+from baristabotxdl.steps.base_step import ChemputerStep
+from baristabotxdl.steps.steps_synthesis.add import Add
+from baristabotxdl.steps.steps_utility import HeatChillToTemp, Stir, StopHeatChill, Wait
 
-class Dissolve(ChemputerStep, AbstractStep):
+
+class Dissolve(ChemputerStep, AbstractDissolveStep):
     """Dissolve contents of cartridge with given solvent.
 
     Args:
@@ -29,107 +36,128 @@ class Dissolve(ChemputerStep, AbstractStep):
     """
 
     DEFAULT_PROPS = {
-        'time': '20 minutes',
-        'temp': '35°C',
-        'stir_speed': '200 RPM',
+        # Mandatory
+        "time": "20 minutes",
+        "temp": "25°C",
+        "stir_speed": None,
+        "volume": None,
+        "amount": None,
+        "settling_time": None,
     }
 
     PROP_TYPES = {
-        'vessel': str,
-        'solvent': str,
-        'volume': float,
-        'port': str,
-        'temp': float,
-        'time': float,
-        'stir_speed': float,
-        'solvent_vessel': str,
-        'vessel_type': str
+        # Mandatory
+        "vessel": VESSEL_PROP_TYPE,
+        "solvent": REAGENT_PROP_TYPE,
+        "volume": float,
+        "temp": float,
+        "time": float,
+        "stir_speed": float,
+        "amount": str,
+        "settling_time": float,
     }
 
-    INTERNAL_PROPS = [
-        'solvent_vessel',
-        'vessel_type',
-    ]
+    INTERNAL_PROPS = []
 
     PROP_LIMITS = {
-        'volume': VOLUME_PROP_LIMIT,
-        'port': PORT_PROP_LIMIT,
-        'temp': TEMP_PROP_LIMIT,
-        'time': TIME_PROP_LIMIT,
-        'stir_speed': ROTATION_SPEED_PROP_LIMIT,
-        'vessel_type': VESSEL_TYPE_PROP_LIMIT,
+        # Mandatory
+        "volume": VOLUME_PROP_LIMIT,
+        "temp": TEMP_PROP_LIMIT,
+        "time": TIME_PROP_LIMIT,
+        "stir_speed": ROTATION_SPEED_PROP_LIMIT,
+        "settling_time": TIME_PROP_LIMIT,
     }
 
     def __init__(
         self,
+        # Mandatory
         vessel: str,
         solvent: str,
         volume: float,
-        port: Optional[str] = None,
-        temp: Optional[float] = 'default',
-        time: Optional[float] = 'default',
-        stir_speed: Optional[float] = 'default',
-
-        # Internal properties
-        solvent_vessel: Optional[str] = None,
-        vessel_type: Optional[str] = None,
+        temp: Optional[float] = "default",
+        time: Optional[float] = "default",
+        stir_speed: Optional[float] = "default",
+        amount: Optional[str] = "default",
+        settling_time: Optional[float] = "default",
         **kwargs,
     ) -> None:
         super().__init__(locals())
 
-    def on_prepare_for_execution(self, graph: Dict):
-        """Prepares the current step for execution.
-        Gets/sets/cleans up appropriate items in preparation for execution.
+    def on_prepare_for_execution(self, graph: MultiDiGraph):
+        """Prepares the current step for execution. Gets/sets/cleans up
+        appropriate items in preparation for execution.
 
         Args:
-            graph (Dict): Chemputer Graph to check
+            graph (MultiDiGraph): Chemputer Graph to check
         """
-        # Obtain solvent vessel if not defined
-        if not self.solvent_vessel:
-            self.solvent_vessel = get_reagent_vessel(graph, self.solvent)
 
-    def get_steps(self) -> List[Step]:
+    def get_steps(self) -> list[Step]:
         """Get the list of steps/base steps to execute.
 
         Returns:
             List[Step]: Steps to execute.
         """
-        steps = [
-            Add(reagent=self.solvent,
-                volume=self.volume,
-                vessel=self.vessel,
-                port=self.port),
-            HeatChillToTemp(
-                vessel=self.vessel,
-                temp=self.temp,
-                stir=True,
-                stir_speed=self.stir_speed),
-            Wait(
-                time=self.time,
-                vessel=self.vessel
-            ),
-            StopHeatChill(vessel=self.vessel),
-        ]
-        return steps
+        if self.temp <= 25:
+            steps = [
+                Add(
+                    reagent=self.solvent,
+                    volume=self.volume,
+                    vessel=self.vessel,
+                    stir=True,
+                    stir_speed=self.stir_speed,
+                ),
+                Stir(
+                    vessel=self.vessel,
+                    time=self.time,
+                    stir_speed=self.stir_speed,
+                ),
+            ]
+            if self.settling_time:
+                steps.append(Wait(time=self.settling_time))
+            return steps
+
+        else:
+            steps = [
+                Add(
+                    reagent=self.solvent,
+                    volume=self.volume,
+                    vessel=self.vessel,
+                    stir=True,
+                    stir_speed=self.stir_speed,
+                ),
+                HeatChillToTemp(
+                    vessel=self.vessel,
+                    temp=self.temp,
+                    stir=True,
+                    stir_speed=self.stir_speed,
+                ),
+                Wait(time=self.time),
+                StopHeatChill(vessel=self.vessel),
+            ]
+
+            if self.settling_time:
+                steps.append(Wait(time=self.settling_time))
+
+            return steps
 
     @property
-    def requirements(self) -> Dict[str, Dict[str, Any]]:
-        """Get any requirements this step needs
+    def requirements(self) -> dict[str, dict[str, Any]]:
+        """Get any requirements this step needs.
 
         Returns:
             Dict[str, Dict[str, Any]]: Dictionary containing step requirements
         """
 
         return {
-            'vessel': {
-                'heatchill': True,
-                'temp': [self.temp],
-                'stir': True,
+            "vessel": {
+                "heatchill": True,
+                "temp": [self.temp],
+                "stir": True,
             }
         }
-        
+
     def scale(self, scale: float):
-        """Scale volumes and/or masses by a given factor
+        """Scale volumes and/or masses by a given factor.
 
         Args:
             scale (float): Scaling factor

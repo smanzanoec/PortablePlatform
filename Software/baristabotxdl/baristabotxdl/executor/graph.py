@@ -6,15 +6,14 @@
 
 """
 
-from typing import Dict
 import hashlib
 import json
 
-from networkx import MultiDiGraph, NetworkXNoPath, MultiGraph
+from networkx import MultiDiGraph, MultiGraph, NetworkXNoPath
 from networkx.algorithms.shortest_paths.generic import shortest_path_length
+from xdl.hardware import Component, Hardware
+from baristabotxdl.constants import COMPONENT_CLASS_TYPE_DICT
 
-from xdl.hardware.components import Component, Hardware
-from ..constants import VACUUM_CLASSES
 
 def hardware_from_graph(graph: MultiDiGraph) -> Hardware:
     """Given networkx graph return a Hardware object corresponding to
@@ -35,13 +34,14 @@ def hardware_from_graph(graph: MultiDiGraph) -> Hardware:
         # Get the node's properties
         props = graph.nodes[node]
 
-        # Set type to the class property and create hardware component
-        props['type'] = props['class']
-        component = Component(node, props['type'])
+        # Map class to generic component type for Hardware grouping
+        generic_type = COMPONENT_CLASS_TYPE_DICT.get(props["class"], props["class"])
+        props["type"] = generic_type
+        component = Component(node, generic_type)
 
         # Default flasks with no chemical assigned to empty
-        if props['type'] == 'ChemputerFlask' and 'chemical' not in props:
-            props['chemical'] = ''
+        if props["type"] == "ChemputerFlask" and "chemical" not in props:
+            props["chemical"] = ""
 
         # Update the hardware component properties
         component.properties.update(props)
@@ -52,11 +52,10 @@ def hardware_from_graph(graph: MultiDiGraph) -> Hardware:
     # Hardware present in the Chemputer graph
     return Hardware(components)
 
-def make_vessel_map(
-    graph: MultiDiGraph, target_vessel_class: str
-) -> Dict[str, str]:
-    """Given graph, make dict with nodes as keys and nearest waste vessels to
-    each node as values, i.e. {node: nearest_waste_vessel}.
+
+def make_vessel_map(graph: MultiDiGraph, target_vessel_class: str) -> dict[str, str]:
+    """Given graph, make dict with nodes as keys and nearest waste
+    vessels to each node as values, i.e. {node: nearest_waste_vessel}.
 
     Args:
         graph (networkx.MultiDiGraph): networkx graph of setup.
@@ -74,9 +73,9 @@ def make_vessel_map(
 
     # Obtain all target vessels from Undirected graph
     target_vessels = [
-        node for node in undirected_graph.nodes()
-        if (undirected_graph.nodes[node]['type']
-            == target_vessel_class)
+        node
+        for node in undirected_graph.nodes()
+        if (undirected_graph.nodes[node]["type"] == target_vessel_class)
     ]
 
     # Iterate through each graph node
@@ -85,7 +84,7 @@ def make_vessel_map(
         node_info = undirected_graph.nodes[node]
 
         # Node is not of target vessel class type
-        if node_info['type'] != target_vessel_class:
+        if node_info["type"] != target_vessel_class:
             # Distance and closest vessel
             shortest_path_found = 100000
             closest_target_vessel = None
@@ -112,9 +111,10 @@ def make_vessel_map(
 
     return vessel_map
 
+
 def get_unused_valve_port(valve_node: str, graph: MultiDiGraph) -> int:
-    """Given a valve, return a position where the valve isn't connected to
-    anything.
+    """Given a valve, return a position where the valve isn't connected
+    to anything.
 
     Args:
         valve_node (str): Name of the valve on which to find an unused port.
@@ -129,13 +129,13 @@ def get_unused_valve_port(valve_node: str, graph: MultiDiGraph) -> int:
 
     # Get connected valve positions.
     for _, _, edge_data in graph.in_edges(valve_node, data=True):
-        if 'port' in edge_data:
-            used_ports.append(int(edge_data['port'][1]))
+        if "port" in edge_data:
+            used_ports.append(int(edge_data["port"][1]))
 
     # Get connected valve positions.
     for _, _, edge_data in graph.out_edges(valve_node, data=True):
-        if 'port' in edge_data:
-            used_ports.append(int(edge_data['port'][0]))
+        if "port" in edge_data:
+            used_ports.append(int(edge_data["port"][0]))
 
     # Return first found unconnected valve positions.
     for i in range(-1, 6):  # Possible valve ports are -1, 0, 1, 2, 3, 4, 5.
@@ -143,6 +143,7 @@ def get_unused_valve_port(valve_node: str, graph: MultiDiGraph) -> int:
             return i
 
     return None
+
 
 def graph_hash(graph: MultiDiGraph):
     """Get hash of graph."""
@@ -155,29 +156,26 @@ def graph_hash(graph: MultiDiGraph):
         node_props = []
         graph_node = graph.nodes[node]
 
-        if 'chemical' in graph_node:
-            node_props.append(['chemical', graph_node['chemical']])
-        if 'max_volume' in graph_node:
-            node_props.append(['max_volume', graph_node['max_volume']])
-        if 'dead_volume' in graph_node:
-            node_props.append(['dead_volume', graph_node['dead_volume']])
+        if "chemical" in graph_node:
+            node_props.append(["chemical", graph_node["chemical"]])
+        if "max_volume" in graph_node:
+            node_props.append(["max_volume", graph_node["max_volume"]])
+        if "dead_volume" in graph_node:
+            node_props.append(["dead_volume", graph_node["dead_volume"]])
 
         nodes.append([str(node), node_props])
 
     edges = []
     for src, dest, data in graph.edges(data=True):
-        if 'port' in data:
-            port = data['port']
-            if type(data['port']) == str:
-                port = port[1:-1].split(',')
+        if "port" in data:
+            port = data["port"]
+            if isinstance(data["port"], str):
+                port = port[1:-1].split(",")
 
-            port_str = f"({str(port[0])},{str(port[1])})".replace(' ', '')
+            port_str = f"({str(port[0])},{str(port[1])})".replace(" ", "")
         else:
-            port_str = '(,)'
-        edges.append(f'{str(src)}@@@{str(dest)}@@@{port_str}')
+            port_str = "(,)"
+        edges.append(f"{str(src)}@@@{str(dest)}@@@{port_str}")
     edges = sorted(edges)
-    hash_str = json.dumps(
-        {'nodes': nodes, 'edges': edges}, separators=(',', ':'))
-    return hashlib.sha256(
-        hash_str.encode('utf-8')
-    ).hexdigest()
+    hash_str = json.dumps({"nodes": nodes, "edges": edges}, separators=(",", ":"))
+    return hashlib.sha256(hash_str.encode("utf-8")).hexdigest()

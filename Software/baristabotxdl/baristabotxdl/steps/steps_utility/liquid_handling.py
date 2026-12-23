@@ -1,29 +1,36 @@
-from typing import Optional, List, Dict
+# External
+from typing import Optional
+
 from networkx import MultiDiGraph
 
 # XDL
+from xdl.constants import VESSEL_PROP_TYPE
 from xdl.steps.base_steps import AbstractStep, Step
-from ...constants import (
-    DEFAULT_SPEED_AIR_MOVE,
-    DEFAULT_AIR_FLUSH_TUBE_VOLUME,
-    PORT_PROP_TYPE,
-    DEFAULT_SPEED_AIR_FLUSH
-)
-from xdl.utils.misc import SanityCheck
-from xdl.constants import VESSEL_PROP_TYPE 
-
-# Relative
-from ..base_step import ChemputerStep
-from ..steps_base import CMove
-from ...utils.execution import (
-    get_reagent_vessel,
-    get_flush_tube_vessel,
-    get_waste_vessel
-)
 from xdl.utils.prop_limits import VOLUME_PROP_LIMIT
 
+# Relative
+from baristabotxdl.constants import (
+    DEFAULT_AIR_FLUSH_TUBE_VOLUME,
+    DEFAULT_ASPIRATION_SPEED,
+    DEFAULT_DISPENSE_SPEED,
+    DEFAULT_MOVE_SPEED,
+    DEFAULT_SPEED_AIR_FLUSH,
+    DEFAULT_SPEED_AIR_MOVE,
+    PORT_PROP_TYPE,
+)
+from baristabotxdl.steps.base_step import ChemputerStep
+from baristabotxdl.steps.steps_base import CMove
+from baristabotxdl.utils.execution import (
+    get_flush_tube_vessel,
+    get_pneumatic_controller,
+    get_reagent_vessel,
+    get_waste_vessel,
+)
+
+
 class PrimePumpForAdd(ChemputerStep, AbstractStep):
-    """Prime pump attached to given reagent flask in anticipation of Add step.
+    """Prime pump attached to given reagent flask in anticipation of Add
+    step.
 
     Args:
         reagent (str): Reagent to prime pump for addition.
@@ -33,52 +40,54 @@ class PrimePumpForAdd(ChemputerStep, AbstractStep):
     """
 
     DEFAULT_PROPS = {
-        'volume': '3 mL',
-        'move_speed': 25,  # mL / min
-        'aspiration_speed': 40,  # mL / min
-        'dispense_speed': 40,  # mL / min
+        "volume": "3 mL",
+        "move_speed": DEFAULT_MOVE_SPEED,  # mL / min
+        "aspiration_speed": DEFAULT_ASPIRATION_SPEED,  # mL / min
+        "dispense_speed": DEFAULT_DISPENSE_SPEED,  # mL / min
+        "through_cartridge": None,
     }
 
     INTERNAL_PROPS = [
-        'reagent_vessel',
-        'waste_vessel',
+        "reagent_vessel",
+        "waste_vessel",
     ]
 
     PROP_TYPES = {
-        'reagent': str,
-        'volume': float,
-        'reagent_vessel': str,
-        'waste_vessel': str,
-        'move_speed': float,
-        'aspiration_speed': float,
-        'dispense_speed': float,
+        "reagent": str,
+        "volume": float,
+        "reagent_vessel": str,
+        "waste_vessel": str,
+        "move_speed": float,
+        "aspiration_speed": float,
+        "dispense_speed": float,
+        "through_cartridge": str,
     }
 
     PROP_LIMITS = {
-        'volume': VOLUME_PROP_LIMIT,
+        "volume": VOLUME_PROP_LIMIT,
     }
 
     def __init__(
         self,
         reagent: str,
-        volume: Optional[float] = 'default',
-        move_speed: Optional[float] = 'default',
-        aspiration_speed: Optional[float] = 'default',
-        dispense_speed: Optional[float] = 'default',
-
+        volume: Optional[float] = "default",
+        move_speed: Optional[float] = "default",
+        aspiration_speed: Optional[float] = "default",
+        dispense_speed: Optional[float] = "default",
+        through_cartridge: Optional[str] = "default",
         # Internal properties
         reagent_vessel: Optional[str] = None,
         waste_vessel: Optional[str] = None,
-        **kwargs
+        **kwargs,
     ) -> None:
         super().__init__(locals())
 
-    def on_prepare_for_execution(self, graph: Dict):
-        """Prepares the current step for execution.
-        Gets/sets/cleans up appropriate items in preparation for execution.
+    def on_prepare_for_execution(self, graph: MultiDiGraph):
+        """Prepares the current step for execution. Gets/sets/cleans up
+        appropriate items in preparation for execution.
 
         Args:
-            graph (Dict): Chemputer Graph to check
+            graph (MultiDiGraph): Chemputer Graph to check
         """
         # Obtain the reagent vessel if not defined
         if not self.reagent_vessel:
@@ -86,23 +95,28 @@ class PrimePumpForAdd(ChemputerStep, AbstractStep):
         if not self.waste_vessel:
             self.waste_vessel = get_waste_vessel(graph, self.reagent_vessel)
 
-    def get_steps(self) -> List[Step]:
+    def get_steps(self) -> list[Step]:
         """Get the list of steps/base steps to execute.
 
         Returns:
             List[Step]: Steps to execute.
         """
-        return [CMove(from_vessel=self.reagent_vessel,
-                      to_vessel=self.waste_vessel,
-                      volume=self.volume,
-                      move_speed=self.move_speed,
-                      aspiration_speed=self.aspiration_speed,
-                      dispense_speed=self.dispense_speed
-                      )]
+        return [
+            CMove(
+                from_vessel=self.reagent_vessel,
+                to_vessel=self.waste_vessel,
+                volume=self.volume,
+                move_speed=self.move_speed,
+                aspiration_speed=self.aspiration_speed,
+                dispense_speed=self.dispense_speed,
+                through=self.through_cartridge,
+            )
+        ]
+
 
 class FlushTubing(ChemputerStep, AbstractStep):
-    """Flush tubing with inert gas (if present), otherwise air (if present),
-    otherwise do nothing.
+    """Flush tubing with inert gas (if present), otherwise air (if
+    present), otherwise do nothing.
 
     Args:
         to_vessel (str): Vessel to move to
@@ -116,50 +130,61 @@ class FlushTubing(ChemputerStep, AbstractStep):
     """
 
     PROP_TYPES = {
-        'to_vessel': VESSEL_PROP_TYPE,
-        'to_port': PORT_PROP_TYPE,
-        'volume': float,
-        'dispense_speed': float,
-        'through_cartridge': str,
-        'flush_tube_vessel': str,
+        "to_vessel": VESSEL_PROP_TYPE,
+        "to_port": PORT_PROP_TYPE,
+        "volume": float,
+        "dispense_speed": float,
+        "through_cartridge": str,
+        "flush_tube_vessel": str,
+        "pneumatic_controller": str,
+        "pneumatic_controller_port": str,
     }
 
     DEFAULT_PROPS = {
-        'dispense_speed': 40,
-        'volume': f'{DEFAULT_AIR_FLUSH_TUBE_VOLUME} mL',
-        'to_port': None,
-        'through_cartridge': None,
+        "dispense_speed": DEFAULT_DISPENSE_SPEED,
+        "volume": f"{DEFAULT_AIR_FLUSH_TUBE_VOLUME} mL",
+        "to_port": None,
+        "through_cartridge": None,
     }
 
     INTERNAL_PROPS = [
-        'flush_tube_vessel',
+        "flush_tube_vessel",
+        "pneumatic_controller",
+        "pneumatic_controller_port",
     ]
 
     PROP_LIMITS = {
-        'volume': VOLUME_PROP_LIMIT,
+        "volume": VOLUME_PROP_LIMIT,
     }
 
     def __init__(
         self,
         to_vessel: str,
-        to_port: Optional[str] = 'default',
-        volume: Optional[float] = 'default',
-        dispense_speed: Optional[float] = 'default',
-        through_cartridge: Optional[str] = 'default',
-
+        to_port: Optional[str] = "default",
+        volume: Optional[float] = "default",
+        dispense_speed: Optional[float] = "default",
+        through_cartridge: Optional[str] = "default",
         # Internal props
         flush_tube_vessel: Optional[str] = None,
-        **kwargs
+        pneumatic_controller: Optional[str] = None,
+        pneumatic_controller_port: Optional[str] = None,
+        **kwargs,
     ):
         super().__init__(locals())
 
     def on_prepare_for_execution(self, graph: MultiDiGraph):
-        """Prepares the current step for execution.
-        Gets/sets/cleans up appropriate items in preparation for exection.
+        """Prepares the current step for execution. Gets/sets/cleans up
+        appropriate items in preparation for exection.
 
         Args:
             graph (MultiDiGraph): Chemputer Graph to check
         """
+        # Obtain pneumatic controller if not defined
+        if not self.pneumatic_controller:
+            (
+                self.pneumatic_controller,
+                self.pneumatic_controller_port,
+            ) = get_pneumatic_controller(graph, self.to_vessel)
 
         # Obtain the flush tube vessel if not defined
         if not self.flush_tube_vessel:
@@ -167,7 +192,7 @@ class FlushTubing(ChemputerStep, AbstractStep):
                 graph, self.through_cartridge
             )
 
-    def get_steps(self) -> Optional[List[Step]]:
+    def get_steps(self) -> Optional[list[Step]]:
         """Get the list of steps/base steps to execute.
 
         Returns:
@@ -184,10 +209,9 @@ class FlushTubing(ChemputerStep, AbstractStep):
                     through=self.through_cartridge,
                     move_speed=DEFAULT_SPEED_AIR_MOVE,
                     aspiration_speed=DEFAULT_SPEED_AIR_FLUSH,
-                    dispense_speed=DEFAULT_SPEED_AIR_FLUSH,
-                    volume=DEFAULT_AIR_FLUSH_TUBE_VOLUME
+                    dispense_speed=self.dispense_speed,
+                    volume=DEFAULT_AIR_FLUSH_TUBE_VOLUME,
                 )
             ]
-
         # No flush vessel, empty
         return []

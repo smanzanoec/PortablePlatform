@@ -1,0 +1,4 @@
+[flake8]
+ignore = E302,W503,E203,A005
+max-line-length = 88
+exclude = *__init__.py,baristabotxdl/utils/prop_limits.py

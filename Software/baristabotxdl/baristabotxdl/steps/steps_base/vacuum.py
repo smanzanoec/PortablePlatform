@@ -1,13 +1,17 @@
-from typing import Tuple, Optional, List
+"""
+.. module:: steps-base.vacuum
+    :platform: Unix, Windows
+    :synopsis: Base steps for vacuum devices
+
+"""
+
+# XDL
 from xdl.steps.base_steps import AbstractBaseStep
-from xdl.utils.prop_limits import (
-    PRESSURE_PROP_LIMIT,
-    TIME_PROP_LIMIT,
-    PERCENT_RANGE_PROP_LIMIT,
-)
-from ..base_step import ChemputerStep
-from ...constants import DEFAULT_VACUUM_VENT_WAIT_TIME
-from ...utils.prop_limits import PNEUMATIC_CONTROLLER_PORT_PROP_LIMIT, PropLimit
+
+from baristabotxdl.steps.base_step import ChemputerStep
+
+# Relative
+from baristabotxdl.utils.prop_limits import PNEUMATIC_CONTROLLER_PORT_PROP_LIMIT
 
 
 class CStartVacuum(ChemputerStep, AbstractBaseStep):
@@ -18,19 +22,16 @@ class CStartVacuum(ChemputerStep, AbstractBaseStep):
         port (int): Port of PneumaticController to supply vacuum from.
     """
 
-    PROP_TYPES = {
-        'pneumatic_controller': str,
-        'port': int
-    }
+    PROP_TYPES = {"pneumatic_controller": str, "port": int}
 
     PROP_LIMITS = {
-        'port': PNEUMATIC_CONTROLLER_PORT_PROP_LIMIT,
+        "port": PNEUMATIC_CONTROLLER_PORT_PROP_LIMIT,
     }
 
     def __init__(self, pneumatic_controller: str, port: int, **kwargs):
         super().__init__(locals())
 
-    def locks(self, chempiler) -> Tuple[List[str], List[str], List[str]]:
+    def locks(self, chempiler) -> tuple[list[str], list[str], list[str]]:
         """Returns a series of locked nodes used by the Paralleliser.
 
         Args:
@@ -59,6 +60,7 @@ class CStartVacuum(ChemputerStep, AbstractBaseStep):
         pneumatic_controller.switch_vacuum(self.port)
         return True
 
+
 class CStopVacuum(ChemputerStep, AbstractBaseStep):
     """Using PneumaticController switch given port to argon supply.
 
@@ -68,24 +70,16 @@ class CStopVacuum(ChemputerStep, AbstractBaseStep):
         pressure (str): 'low' or 'high'. Defaults to 'low'.
     """
 
-    PROP_TYPES = {
-        'pneumatic_controller': str,
-        'port': int
-    }
+    PROP_TYPES = {"pneumatic_controller": str, "port": int}
 
     PROP_LIMITS = {
-        'port': PNEUMATIC_CONTROLLER_PORT_PROP_LIMIT,
+        "port": PNEUMATIC_CONTROLLER_PORT_PROP_LIMIT,
     }
 
-    def __init__(
-        self,
-        port: str,
-        pneumatic_controller: str,
-        **kwargs
-    ) -> None:
+    def __init__(self, port: str, pneumatic_controller: str, **kwargs) -> None:
         super().__init__(locals())
 
-    def locks(self, chempiler) -> Tuple[List[str], List[str], List[str]]:
+    def locks(self, chempiler) -> tuple[list[str], list[str], list[str]]:
         """Returns a series of locked nodes used by the Paralleliser.
 
         Args:
@@ -112,5 +106,5 @@ class CStopVacuum(ChemputerStep, AbstractBaseStep):
         """
         pneumatic_controller = chempiler[self.pneumatic_controller]
         pneumatic_controller.switch_nitrogen(self.port)
-        return True
 
+        return True

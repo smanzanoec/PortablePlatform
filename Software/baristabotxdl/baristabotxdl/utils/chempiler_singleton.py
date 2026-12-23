@@ -1,73 +1,64 @@
-"""This is hacky. But it is effective. In the ``CMove`` step it is critical
-that the duration is calculated using a ``Chempiler`` object so that it is
-accurate. However, the duration step only takes the graph as an argument, and I
-don't want to change this as it makes no sense for any of the other steps or
-platforms to use the platform controller here, and makes calculating durations
-more hassle.
+"""This approach may seem hacky, but it is effective. In the `CMove`
+step, it is critical that the duration is calculated using a `Chempiler`
+object to ensure accuracy. However, the duration step only takes the
+graph as an argument. Changing this would be unnecessary for other steps
+or platforms and would complicate duration calculation.
 
-The solution to this is to instantiate the Chempiler object within the duration
-method. But this is very inefficient as Chempiler instantiation is not
-instantaneous, and the ``CMove`` method can be called many times when
-calculating duration for a whole procedure.
+To address this, we instantiate the Chempiler object within the duration
+method. However, this is inefficient because Chempiler instantiation is
+time-consuming, and the `CMove` method may be called multiple times when
+calculating the duration for an entire procedure.
 
-Therefore, to make this approach feasible a Chempiler singleton object is
-included here that CMove can access from within the duration method. If the
-same object is supplied as the last request for the singleton, then the
-Chempiler object will be returned. If a different object is supplied from the
-last request, then a new Chempiler object will be created and returned.
+Thus, to make this approach feasible, we use a Chempiler singleton
+object that `CMove` can access within the duration method. If the same
+graph object is provided as in the previous request, the existing
+Chempiler object will be returned. If a different graph object is
+supplied, a new Chempiler object will be created and returned.
 """
-from networkx import MultiDiGraph
+
 from chempiler import Chempiler
 from commanduinolabware import CommanduinoLabware
+from networkx import MultiDiGraph
+
 from ..utils.execution import get_chempiler
 
+# Singleton instance and ID for the Chempiler object
 CHEMPILER_SINGLETON = None
 _CHEMPILER_SINGLETON_GRAPH_ID = None
 
+
 def get_chempiler_singleton(graph: MultiDiGraph) -> Chempiler:
-    """Get ``Chempiler`` object instantiated with ``graph``. Using this function
-    is generally more efficient than instantiating a ``Chempiler`` object
-    normally in the code. For a full description of why, read the module
-    docstring.
+    """Get a `Chempiler` object instantiated with the provided `graph`.
+    Using this function is generally more efficient than instantiating a
+    `Chempiler` object directly. For a full description, refer to the
+    module docstring.
 
     Args:
-        graph (MultiDiGraph): Graph to instantiate ``Chempiler`` object with.
+        graph (MultiDiGraph): Graph to instantiate the `Chempiler` object with.
 
     Returns:
-        Chempiler: ``Chempiler`` object instantiated with ``graph``.
+        Chempiler: `Chempiler` object instantiated with `graph`.
     """
     global CHEMPILER_SINGLETON, _CHEMPILER_SINGLETON_GRAPH_ID
 
     graph_id = id(graph)
-    # Graph is the same object used to generate the existing singleton, just
-    # return it.
+
+    # Return existing singleton if the same graph is used
     if graph_id == _CHEMPILER_SINGLETON_GRAPH_ID:
         return CHEMPILER_SINGLETON
 
-    # Graph is different to the one used to generate the existing singleton,
-    # replace singleton with new `Chempiler` object and return it.
-    else:
-        try:
-            CHEMPILER_SINGLETON = get_chempiler(
-                graph, device_modules=[])
-            _CHEMPILER_SINGLETON_GRAPH_ID = graph_id
+    # Create a new singleton for a different graph
+    try:
+        CHEMPILER_SINGLETON = get_chempiler(graph, device_modules=[])
+        _CHEMPILER_SINGLETON_GRAPH_ID = graph_id
+    except KeyError:
+        # HACK: Avoid AnalyticalLabware dependency unless necessary
+        from AnalyticalLabware.devices import chemputer_devices as analyticallabware
 
-        # This is an EXTREMELY HACKY thing, to avoid introducing
-        # AnalyticalLabware as a hard dependency, but to allow the ``duration``
-        # method to use it for instantiating Chempiler when necessary.
-        except KeyError:
-            import AnalyticalLabware
-            device_modules = [AnalyticalLabware]
-            CHEMPILER_SINGLETON = get_chempiler(
-                graph, device_modules=device_modules)
-            _CHEMPILER_SINGLETON_GRAPH_ID = graph_id
+        device_modules = [analyticallabware]
+        CHEMPILER_SINGLETON = get_chempiler(graph, device_modules=device_modules)
+        _CHEMPILER_SINGLETON_GRAPH_ID = graph_id
 
-        # The reason for this is that when Chempiler is instantiated during
-        # it does so in simulation mode. Any CommanduinoLabware devices will
-        # initialise the CommanduinoLabware singleton in simulation mode. Any
-        # attempt thereafter to initialise Chempiler (and therefore the
-        # CommanduinoLabware singleton) in non-simulation mode will raise an
-        # error saying real and simulated devices cannot be mixed. This resets
-        # the singleton so that it can be reinitialised within the same script.
-        CommanduinoLabware.reset()
-        return CHEMPILER_SINGLETON
+    # Reset the CommanduinoLabware singleton for reinitialization in the same script
+    CommanduinoLabware.reset()
+    return CHEMPILER_SINGLETON

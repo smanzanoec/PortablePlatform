@@ -1,3 +1,3 @@
-from .reactor_template import ReactorTemplate
 from .filter_reactor_template import FilterReactorTemplate
 from .floating_filter_template import FloatingFilterTemplate
+from .reactor_template import ReactorTemplate

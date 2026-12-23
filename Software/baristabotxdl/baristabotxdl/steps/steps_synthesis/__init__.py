@@ -3,10 +3,11 @@ from .add_solid import AddSolid
 from .dissolve import Dissolve
 from .heatchill import HeatChill
 from .precipitate import Precipitate
+from .dry import Dry
 from .filter import Filter
 from .wash_solid import WashSolid
-from .dry import Dry
-from .separate import SeparateReactionware
+from .clean_vessel import CleanVessel
+from .separate import Separate
 from .evaporate import Evaporate
 from .recrystallize import Recrystallize
 from .mix import MixThenAdd

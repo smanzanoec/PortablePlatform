@@ -1,19 +1,20 @@
-from typing import Dict, List, Tuple, Any
-import itertools
 import copy
+import itertools
 import json
+from typing import Any
+
 from networkx import MultiDiGraph
-
 from xdl import XDL
-from xdl.steps import Step, Await, Async, Wait
 from xdl.hardware import Hardware
+from xdl.steps import Async, Await, Step, Wait
 
-from .utils import shift_usage_times
+from baristabotxdl import BaristabotPlatform
+from baristabotxdl.scheduling.utils import shift_usage_times
 
 
 class ScheduleStep:
-    """Store info on schedule step for further use. Always kept
-    within a ScheduleBlock.
+    """Store info on schedule step for further use. Always kept within a
+    ScheduleBlock.
 
     Attributes:
         start_time (int): Time in schedule when step starts.
@@ -27,7 +28,7 @@ class ScheduleStep:
         self,
         xdl_step: Step,
         block_start_time: int,
-        node_use: Dict[str, List[int]]
+        node_use: dict[str, list[int]],
     ) -> None:
         """ScheduleStep constructor.
 
@@ -41,13 +42,17 @@ class ScheduleStep:
 
         # adjust step node use by parallelized start time
         self.node_use = shift_usage_times(node_use, block_start_time)
-        self.start_time, self.end_time, self.duration = \
-            self.get_step_start_end_and_duration(self.node_use)
+        (
+            self.start_time,
+            self.end_time,
+            self.duration,
+        ) = self.get_step_start_end_and_duration(self.node_use)
 
     def get_step_start_end_and_duration(
-            self, node_use: Dict[str, List[int]]) -> Tuple[int, int, int]:
-        """From node use, get start, end, and duration times of
-        schedule step.
+        self, node_use: dict[str, list[int]]
+    ) -> tuple[int, int, int]:
+        """From node use, get start, end, and duration times of schedule
+        step.
 
         Args:
             node_use (Dict[str, List[int]]): Node use during step.
@@ -55,9 +60,8 @@ class ScheduleStep:
         Returns:
             [type]: [description]
         """
-        flattened_times = list(itertools.chain.from_iterable(
-            itertools.chain.from_iterable(
-                [t for t in node_use.values()])))
+
+        flattened_times = list(itertools.chain.from_iterable(node_use.values()))
 
         start, end = min(flattened_times), max(flattened_times)
         duration = max(flattened_times) - min(flattened_times)
@@ -65,14 +69,13 @@ class ScheduleStep:
         return start, end, duration
 
     def to_json(self):
-        """Convert schedule step to JSON format.
-        """
+        """Convert schedule step to JSON format."""
         json = {
-            'name': self.xdl_step.name,
-            'start_time': self.start_time,
-            'end_time': self.end_time,
-            'duration': self.duration,
-            'node_use': self.node_use,
+            "name": self.xdl_step.name,
+            "start_time": self.start_time,
+            "end_time": self.end_time,
+            "duration": self.duration,
+            "node_use": self.node_use,
         }
         return json
 
@@ -93,8 +96,8 @@ class ScheduleBlock:
         block_id: str,
         start_time: int,
         xdl_obj: XDL,
-        steps: List[ScheduleStep],
-        node_use: Dict[str, List[int]]
+        steps: list[ScheduleStep],
+        node_use: dict[str, list[int]],
     ) -> None:
         """ScheduleBlock constructor.
 
@@ -131,19 +134,18 @@ class ScheduleBlock:
         return duration
 
     def to_json(self):
-        """Convert schedule block to JSON format.
-        """
+        """Convert schedule block to JSON format."""
         json = {
-            'block_id': self.block_id,
-            'start_time': self.start_time,
-            'end_time': self.end_time,
-            'duration': self.duration,
-            'node_use': self.node_use,
-            'steps': []
+            "block_id": self.block_id,
+            "start_time": self.start_time,
+            "end_time": self.end_time,
+            "duration": self.duration,
+            "node_use": self.node_use,
+            "steps": [],
         }
 
         for step in self.steps:
-            json['steps'].append(step.to_json())
+            json["steps"].append(step.to_json())
 
         return json
 
@@ -154,21 +156,20 @@ class ScheduleBlock:
         steps.extend([copy.deepcopy(step.xdl_step) for step in self.steps])
         return Async(pid=self.block_id, children=steps)
 
+
 class XDLSchedule:
-    """Class to hold completed schedules, and provide easy export formats for
-    execution and visualisation.
+    """Class to hold completed schedules, and provide easy export
+    formats for execution and visualisation.
 
     Args:
         blocks: List[ScheduleBlock]: List of blocks produced by scheduling.
     """
 
-    def __init__(
-            self, blocks: List[ScheduleBlock], graph: MultiDiGraph) -> None:
+    def __init__(self, blocks: list[ScheduleBlock], graph: MultiDiGraph) -> None:
         self.blocks = blocks
-        self.makespan = max(
-            self.blocks, key=lambda block: block.end_time).end_time
+        self.makespan = max(self.blocks, key=lambda block: block.end_time).end_time
         self.makespan_sequential = sum(
-            [block.get_block_duration() for block in self.blocks]
+            block.get_block_duration() for block in self.blocks
         )
         self.time_saved = self.makespan_sequential - self.makespan
         self.graph = graph
@@ -202,15 +203,15 @@ class XDLSchedule:
 
             for component in block.xdl_obj.hardware:
                 new_component = copy.deepcopy(component)
-                new_component.id = block.xdl_obj.executor.hardware_map[
-                    component.id]
+                new_component.id = block.xdl_obj.executor.hardware_map[component.id]
                 xdl_hardware.append(new_component)
 
         # Make XDL object and return it
         xdl_obj = XDL(
             steps=xdl_steps,
             reagents=xdl_reagents,
-            hardware=Hardware(xdl_hardware)
+            hardware=Hardware(xdl_hardware),
+            platform=BaristabotPlatform,
         )
         return xdl_obj
 
@@ -224,26 +225,23 @@ class XDLSchedule:
             self.xdl_obj = self.to_xdl()
         self.xdl_obj.executor.save_xdlexe(file_path)
 
-    def to_json(self) -> Dict[str, Any]:
-        """Convert schedule to JSON format that can be opened in schedule
-        visualiser app.
-        """
+    def to_json(self) -> dict[str, Any]:
+        """Convert schedule to JSON format that can be opened in
+        schedule visualiser app."""
         return {
-            'makespan': self.makespan,
-            'nodes': list(self.graph.nodes()),
-            'blocks': [block.to_json() for block in self.blocks]
+            "makespan": self.makespan,
+            "nodes": list(self.graph.nodes()),
+            "blocks": [block.to_json() for block in self.blocks],
         }
 
     def save_json(self, file_path: str) -> None:
         """Save schedule in JSON format that can be opened in schedule
-        visualiser app.
-        """
-        with open(file_path, 'w') as fd:
+        visualiser app."""
+        with open(file_path, "w") as fd:
             json.dump(self.to_json(), fd, indent=2)
 
     def __iter__(self):
-        """Allow xdl schedule to be used like ``for block in xdl_schedule: ...``
-        """
+        """Allow xdl schedule to be used like ``for block in xdl_schedule: ...``"""
         return iter(self.blocks)
 
     def __getitem__(self, i):

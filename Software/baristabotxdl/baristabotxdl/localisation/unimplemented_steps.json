@@ -1,20 +1,20 @@
 {
-    "Sonicate": {
-        "en": "The reaction mixture is sonicated.",
-        "ru": "Поместить реакционную смесь в ультразвуковую баню."
-    },
-    "Distill": {
-        "en": "The reaction mixture is distilled.",
-        "ru": "Перегнать реакционную смесь."
-    },
-    "Sublimate": {
-        "en": "The reaction mixture is sublimed.",
-        "ru": "Сублимировать реакционную смесь."
-    },
-    "Hydrogenate": {
-        "en": "The reaction mixture is hydrogenated."
-    },
-    "Irradiate": {
-        "en": "The reaction mixture is irradiated."
-    }
+  "Sonicate": {
+    "en": "The reaction mixture is sonicated.",
+    "ru": "Поместить реакционную смесь в ультразвуковую баню."
+  },
+  "Distill": {
+    "en": "The reaction mixture is distilled.",
+    "ru": "Перегнать реакционную смесь."
+  },
+  "Sublimate": {
+    "en": "The reaction mixture is sublimed.",
+    "ru": "Сублимировать реакционную смесь."
+  },
+  "Hydrogenate": {
+    "en": "The reaction mixture is hydrogenated."
+  },
+  "Irradiate": {
+    "en": "The reaction mixture is irradiated."
+  }
 }

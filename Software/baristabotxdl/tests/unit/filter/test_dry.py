@@ -1,0 +1,78 @@
+import os
+
+import pytest
+from xdl import XDL
+
+from ...utils import generic_chempiler_test
+
+HERE = os.path.abspath(os.path.dirname(__file__))
+FOLDER = os.path.join(HERE, "..", "files")
+
+
+@pytest.mark.unit
+def test_dry_in_filter():
+    """Test that dry step at specific pressure works in filter."""
+    xdl_f = os.path.join(FOLDER, "dry_in_filter.xdl")
+    graph_f = os.path.join(FOLDER, "bigrig.json")
+    generic_chempiler_test(xdl_f, graph_f)
+
+
+@pytest.mark.unit
+def test_dry_in_reactor():
+    """Test that dry step at specific pressure works in reactor."""
+    xdl_f = os.path.join(FOLDER, "dry_in_reactor.xdl")
+    graph_f = os.path.join(FOLDER, "bigrig.json")
+    generic_chempiler_test(xdl_f, graph_f)
+
+
+@pytest.mark.unit
+def test_dry_in_rotavap():
+    """Test that dry step at specific pressure works in reactor."""
+    xdl_f = os.path.join(FOLDER, "dry_in_rotavap.xdl")
+    graph_f = os.path.join(FOLDER, "bigrig.json")
+    generic_chempiler_test(xdl_f, graph_f)
+
+
+@pytest.mark.unit
+def test_ullmann_dry_in_rotavap():
+    """Test step causing trouble works properly."""
+    xdl_f = os.path.join(FOLDER, "Ullmann_dry.xdl")
+    graph_f = os.path.join(FOLDER, "Ullmann_dry_graph.json")
+    xdl_obj = XDL(xdl_f)
+    xdl_obj.prepare_for_execution(graph_f, testing=True)
+    for step in xdl_obj.steps:
+        if step.name == "Dry":
+            for substep in step.steps:
+                if substep.name == "ApplyVacuum":
+                    vacuum_steps = substep.steps
+                    start_vacuum = [
+                        vacuum_step
+                        for vacuum_step in vacuum_steps
+                        if vacuum_step.name == "StartVacuum"
+                    ]
+                    assert len(start_vacuum) == 1
+                    assert start_vacuum[0].vessel == step.vessel
+
+    generic_chempiler_test(xdl_f, graph_f)
+
+
+@pytest.mark.unit
+def test_dry_inert_gas_connection():
+    """Test confirms issue #112 fixed during reworking of Dry."""
+    from chemputerxdl.steps.steps_base.general import CConnect
+    from xdl import XDL
+
+    xdl_f = os.path.join(FOLDER, "dry.xdl")
+    graph_f = os.path.join(FOLDER, "bigrig_no_vacuum_device.json")
+    generic_chempiler_test(xdl_f, graph_f)
+
+    xdl_obj = XDL(xdl_f)
+    xdl_obj.prepare_for_execution(
+        graph_f,
+        testing=True,
+    )
+    for step in xdl_obj.steps:
+        if step.name == "Dry":
+            for substep in step.steps:
+                if isinstance(substep, CConnect):
+                    assert substep.from_vessel == "flask_nitrogen"

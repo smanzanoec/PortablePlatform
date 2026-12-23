@@ -1,4 +1,5 @@
 from ..localisation import HUMAN_READABLE_STEPS
 
-class ChemputerStep(object):
+
+class ChemputerStep:
     localisation = HUMAN_READABLE_STEPS

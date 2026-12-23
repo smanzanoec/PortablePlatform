@@ -1,3 +1,3 @@
 rm -r _build
-sphinx-apidoc ../chemputerxdl -o chemputerxdl_autodoc  -e
+sphinx-apidoc ../baristabotxdl -o baristabotxdl_autodoc  -e
 make html

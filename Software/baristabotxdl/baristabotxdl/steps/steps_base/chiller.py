@@ -1,10 +1,15 @@
-from typing import List, Dict, Tuple
-from xdl.steps.utils import FTNDuration
+"""
+.. module:: steps-base.chiller
+    :platform: Unix, Windows
+    :synopsis: Base steps for the chiller
+
+"""
+
 from xdl.steps.base_steps import AbstractBaseStep
-from xdl.utils.prop_limits import (
-    TEMP_PROP_LIMIT, TIME_PROP_LIMIT, PERCENT_RANGE_PROP_LIMIT
-)
-from ..base_step import ChemputerStep
+from xdl.steps.utils import FTNDuration
+
+from baristabotxdl.steps.base_step import ChemputerStep
+
 
 class CStartChiller(ChemputerStep, AbstractBaseStep):
     """Starts the recirculation chiller.
@@ -14,16 +19,11 @@ class CStartChiller(ChemputerStep, AbstractBaseStep):
         to.
     """
 
-    PROP_TYPES = {
-        'on': bool,
-        'pneumatic_controller': str
-    }
+    PROP_TYPES = {"on": bool, "pneumatic_controller": str}
 
-    def __init__(self, 
-                on: bool = True,
-                pneumatic_controller: str = None,
-                **kwargs
-            ) -> None:
+    def __init__(
+        self, on: bool = True, pneumatic_controller: str = None, **kwargs
+    ) -> None:
         super().__init__(locals())
 
     def locks(self, chempiler):
@@ -51,32 +51,29 @@ class CStartChiller(ChemputerStep, AbstractBaseStep):
         Returns:
             bool: Step executed successfully.
         """
-        chempiler.manifold.cooling_unit(manifold=self.pneumatic_controller,
-                                        on=self.on)
+
+        pneumatic_controller = chempiler[self.pneumatic_controller]
+
+        pneumatic_controller.cooling_unit(
+            manifold=self.pneumatic_controller, on=self.on
+        )
+
         return True
+
 
 class CStopChiller(ChemputerStep, AbstractBaseStep):
     """Stops the recirculation chiller.
 
     Args:
         Pneumatic_controller (str): Manifold attached to baristabot
-
     """
 
-    PROP_TYPES = {
-        'on': bool,
-        'pneumatic_controller': str
-    }
+    PROP_TYPES = {"pneumatic_controller": str}
 
-    def __init__(
-        self,
-        on: bool = False,
-        pneumatic_controller: str = None,
-        **kwargs
-    ) -> None:
+    def __init__(self, pneumatic_controller: str = None, **kwargs) -> None:
         super().__init__(locals())
 
-    def locks(self, chempiler) -> Tuple[List[str], List[str], List[str]]:
+    def locks(self, chempiler) -> tuple[list[str], list[str], list[str]]:
         """Returns a series of locked nodes used by the Paralleliser.
 
         Args:
@@ -101,22 +98,23 @@ class CStopChiller(ChemputerStep, AbstractBaseStep):
         Returns:
             bool: Step executed successfully.
         """
-        chempiler.manifold.cooling_unit(manifold=self.pneumatic_controller,
-                                        on=self.on)
+
+        pneumatic_controller = chempiler[self.pneumatic_controller]
+        pneumatic_controller.stop_temperature_regulation()
+
         return True
 
-class CChillerWaitForTemp(ChemputerStep, AbstractBaseStep):
-    """Delays the script execution until the current temperature of the chiller
-    is within 0.5°C of the setpoint.
+
+class WaitForTemp(ChemputerStep, AbstractBaseStep):
+    """Delays the script execution until the current temperature of the
+    chiller is within 0.5°C of the setpoint.
 
     Args:
         vessel (str): Vessel to wait for temperature. Name of the node the
             chiller is attached to.
     """
 
-    PROP_TYPES = {
-        'vessel': str
-    }
+    PROP_TYPES = {"vessel": str}
 
     def __init__(self, vessel: str, **kwargs) -> None:
         super().__init__(locals())

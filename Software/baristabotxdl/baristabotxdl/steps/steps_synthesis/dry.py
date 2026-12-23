@@ -1,42 +1,40 @@
-from baristabotxdl.steps.steps_utility.general import Wait
-from typing import Optional, List, Dict, Any, Union
+# External
+from typing import Any, Optional
+
 from networkx import MultiDiGraph
 
 # XDL
+from xdl.constants import VESSEL_PROP_TYPE
 from xdl.steps.base_steps import Step
 from xdl.steps.templates import AbstractDryStep
-from xdl.utils.prop_limits import (
-    TIME_PROP_LIMIT,
-    TEMP_PROP_LIMIT,
-    PRESSURE_PROP_LIMIT
-)
-from xdl.constants import VESSEL_PROP_TYPE
+from xdl.utils.prop_limits import PRESSURE_PROP_LIMIT, TEMP_PROP_LIMIT, TIME_PROP_LIMIT
 
 # Relative
-from ..base_step import ChemputerStep
-from ..steps_utility.vacuum import ApplyVacuum
-from ..steps_utility import (
-    StopStir,
-    HeatChillToTemp,
-    StopMonitorPressure,
-    RestartMonitorPressure,
-    SwitchVacuum,
-    SwitchArgon
-)
-from ..steps_base import CMove
-from ...constants import (
+from baristabotxdl.constants import (
     CHEMPUTER_WASTE,
+    DEFAULT_CANULA_FILTER_ASPIRATION,
+    DEFAULT_DISPENSE_SPEED,
+    DEFAULT_MOVE_SPEED,
 )
-from xdl.constants import ROOM_TEMPERATURE
-from ...utils.execution import (
+from baristabotxdl.steps.base_step import ChemputerStep
+from baristabotxdl.steps.steps_base import CMove
+from baristabotxdl.steps.steps_utility import (
+    HeatChillToTemp,
+    StopStir,
+    SwitchArgon,
+    SwitchVacuum,
+    Wait,
+)
+from baristabotxdl.steps.steps_utility.vacuum import ApplyVacuum
+from baristabotxdl.utils.execution import (
+    get_last_reactionware,
     get_nearest_node,
+    get_pneumatic_controller,
     get_reactionware_tree,
     get_vessel_stirrer,
-    get_trap_waste,
-    get_pneumatic_controller,
-    get_reactionware_tree
 )
-from ...utils.prop_limits import VALVE_PORT_PROP_LIMIT, VESSEL_TYPE_PROP_LIMIT
+from baristabotxdl.utils.prop_limits import VESSEL_TYPE_PROP_LIMIT
+
 
 class Dry(ChemputerStep, AbstractDryStep):
     """Dry given cartridge by applying vacuum for given time.
@@ -47,75 +45,78 @@ class Dry(ChemputerStep, AbstractDryStep):
         temp (float): Temperature to dry at.
         vessel_has_stirrer (bool): Given internally. True if vessel is connected
             to a stirrer.
-        pneumatic_controller: (str): Internal property, node name of pneumatic controller
+        pneumatic_controller: (str): node name of pneumatic controller
     """
 
     DEFAULT_PROPS = {
-        'time': '1 hr',
-        'continue_heatchill': False,
-        'removes': '3',
-        'temp': None,
-        'pressure': None,
+        # Mandatory
+        "time": "1 hr",
+        "temp": None,
+        "pressure": None,
+        "continue_heatchill": False,
+        "removes": "3",
     }
 
     PROP_TYPES = {
-        'vessel': VESSEL_PROP_TYPE,
-        'time': float,
-        'temp': float,
-        'waste_vessel': str,
-        'continue_heatchill': bool,
-        'vacuum': str,
-        'vessel_type': str,
-        'vessel_has_stirrer': bool,
-        'collector': str,
-        'pneumatic_controller': str,
-        'removes': float,
-        'pressure': float,
-        'foward_modules': List[str],
+        # Mandatory
+        "vessel": VESSEL_PROP_TYPE,
+        "time": float,
+        "pressure": float,
+        "temp": float,
+        "continue_heatchill": bool,
+        "waste_vessel": str,
+        "vacuum": str,
+        "vessel_type": str,
+        "vessel_has_stirrer": bool,
+        "last_cartridge": str,
+        "pneumatic_controller": str,
+        "removes": float,
+        "foward_modules": list[str],
     }
 
     INTERNAL_PROPS = [
-        'vacuum',
-        'vessel_type',
-        'vessel_has_stirrer',
-        'collector',
-        'pneumatic_controller',
-        'removes'
+        "vacuum",
+        "vessel_type",
+        "vessel_has_stirrer",
+        "last_cartridge",
+        "pneumatic_controller",
+        "removes",
     ]
 
     PROP_LIMITS = {
-        'time': TIME_PROP_LIMIT,
-        'temp': TEMP_PROP_LIMIT,
-        'pressure': PRESSURE_PROP_LIMIT,
-        'vessel_type': VESSEL_TYPE_PROP_LIMIT,
+        # Mandatory
+        "time": TIME_PROP_LIMIT,
+        "temp": TEMP_PROP_LIMIT,
+        "pressure": PRESSURE_PROP_LIMIT,
+        "vessel_type": VESSEL_TYPE_PROP_LIMIT,
     }
 
     def __init__(
         self,
+        # Mandatory
         vessel: str,
-        collector: str = None,
-        waste_vessel: Optional[str] = None,
-        time: Optional[float] = 'default',
-        temp: Optional[float] = 'default',
-        continue_heatchill: Optional[bool] = 'default',
-        removes: Optional[float] = 'default',
-
+        time: Optional[float] = "default",
+        pressure: Optional[float] = "default",
+        temp: Optional[float] = "default",
+        continue_heatchill: Optional[bool] = "default",
         # Internal properties
-        pressure: Optional[str] = 'default',
+        removes: Optional[float] = "default",
+        waste_vessel: Optional[str] = None,
+        last_cartridge: str = None,
         vacuum: Optional[str] = None,
         vessel_type: Optional[str] = None,
         vessel_has_stirrer: Optional[bool] = True,
         pneumatic_controller: str = None,
-        foward_modules: List[str] = None,
-        **kwargs
+        foward_modules: list[str] = None,
+        **kwargs,
     ) -> None:
         super().__init__(locals())
 
-    def sanity_checks(self, graph: Dict) -> List[Optional[Any]]:
-        """Gets a list of Sanity checks to perform for the step
+    def sanity_checks(self, graph: MultiDiGraph) -> list[Optional[Any]]:
+        """Gets a list of Sanity checks to perform for the step.
 
         Args:
-            graph (Dict): Chemputer graph to check
+            graph (MultiDiGraph): Chemputer graph to check
 
         Returns:
             List[SanityCheck]: List of checks to perform
@@ -124,16 +125,15 @@ class Dry(ChemputerStep, AbstractDryStep):
         return []
 
     def on_prepare_for_execution(self, graph: MultiDiGraph):
-        """Prepares the current step for execution.
-        Gets/sets/cleans up appropriate items in preparation for execution.
+        """Prepares the current step for execution. Gets/sets/cleans up
+        appropriate items in preparation for execution.
 
         Args:
-            graph (Dict): Chemputer Graph to check
+            graph (MultiDiGraph): Chemputer Graph to check
         """
         # Obtain waste vessel if not defined
         if not self.waste_vessel:
-            self.waste_vessel = get_nearest_node(
-                graph, self.vessel, CHEMPUTER_WASTE)
+            self.waste_vessel = get_nearest_node(graph, self.vessel, CHEMPUTER_WASTE)
 
         # Determine if the vessel has a stirrer attached
         if get_vessel_stirrer(graph, self.vessel):
@@ -141,21 +141,27 @@ class Dry(ChemputerStep, AbstractDryStep):
         else:
             self.vessel_has_stirrer = False
 
-         # Obtain the collector vessel if not defined
-        if not self.collector:
-            _, self.collector = get_trap_waste(graph)
+        # Obtain the collector vessel if not defined
+        if not self.last_cartridge:
+            self.last_cartridge = get_last_reactionware(graph, self.vessel)
 
         # Get pneumatic controller to stop sensors
         if not self.pneumatic_controller:
-            self.pneumatic_controller, self.pneumatic_controller_port =\
-                get_pneumatic_controller(graph, self.vessel)
+            (
+                self.pneumatic_controller,
+                self.pneumatic_controller_port,
+            ) = get_pneumatic_controller(graph, self.vessel)
 
         # Get foward modules of the current vessel
         if not self.foward_modules:
-            _, _, self.foward_modules, self.ports_foward =\
-            get_reactionware_tree(graph, self.vessel)
+            (
+                _,
+                _,
+                self.foward_modules,
+                self.ports_foward,
+            ) = get_reactionware_tree(graph, self.vessel)
 
-    def get_steps(self) -> List[Step]:
+    def get_steps(self) -> list[Step]:
         """Get the list of steps/base steps to execute.
 
         Returns:
@@ -163,64 +169,36 @@ class Dry(ChemputerStep, AbstractDryStep):
         """
         if self.temp:
             return (
-                # self.get_sensor_new_interval()
                 self.get_empty_cartridge_steps()
                 + self.get_start_heatchill_steps()
                 + self.get_stop_stir_steps()
                 + self.get_apply_vacuum_steps()
-                # + self.get_restart_sensor_steps()
+                + self.get_waste_steps()
             )
         else:
             return (
                 self.get_empty_cartridge_steps()
                 + self.get_stop_stir_steps()
                 + self.get_apply_vacuum_steps()
+                + self.get_waste_steps()
             )
 
-    def get_sensor_new_interval(self) -> List[Optional[Step]]:
-        """Get CStopSensor steps required
-
-        Returns:
-            List[Optional[Step]]: StopSensors steps 
-        """
-
-        # Get HeatChill step if a temperature is defined, else []
-        return ([
-            StopMonitorPressure(
-                vessel=self.vessel
-            )])
-
-    def get_restart_sensor_steps(self) -> List[Optional[Step]]:
-        """Get CStopSensor steps required
-
-        Returns:
-            List[Optional[Step]]: StopSensors steps 
-        """
-
-        # Get HeatChill step if a temperature is defined, else []
-        return ([
-            RestartMonitorPressure(
-                vessel=self.vessel
-            )])
-
-    def get_start_heatchill_steps(self) -> List[Optional[Step]]:
-        """Get HeatChill steps required
+    def get_start_heatchill_steps(self) -> list[Optional[Step]]:
+        """Get HeatChill steps required.
 
         Returns:
             List[Optional[Step]]: HeatChill steps if needed, else []
         """
 
         # Get HeatChill step if a temperature is defined, else []
-        return ([
-            HeatChillToTemp(
-                vessel=self.vessel,
-                temp=self.temp,
-                stir=True
-            )
-        ] if self.temp is not None else [])
+        return (
+            [HeatChillToTemp(vessel=self.vessel, temp=self.temp, stir=True)]
+            if self.temp is not None
+            else []
+        )
 
-    def get_stop_stir_steps(self) -> List[Optional[Step]]:
-        """Get steps associated with stopping attached stirrers
+    def get_stop_stir_steps(self) -> list[Optional[Step]]:
+        """Get steps associated with stopping attached stirrers.
 
         Returns:
             List[Optional[Step]]: StopStir steps if the vessel has a stirrer,
@@ -228,19 +206,17 @@ class Dry(ChemputerStep, AbstractDryStep):
         """
 
         # Return StopStir if the vessel has a stirrer attached, else []
-        return (
-            [StopStir(vessel=self.vessel)]
-            if self.vessel_has_stirrer
-            else []
-        )
+        return [StopStir(vessel=self.vessel)] if self.vessel_has_stirrer else []
 
-    def get_apply_vacuum_steps(self) -> List[Step]:
-        """Get steps associated with applying a vacuum
+    def get_apply_vacuum_steps(self) -> list[Step]:
+        """Get steps associated with applying a vacuum for a specific
+        time for drying the cartrdige. This depends on which cartrdige
+        is going to be dried.
 
         Returns:
             List[Step]: ApplyVacuum steps.
         """
-        
+
         substeps = []
 
         if not self.foward_modules:
@@ -248,10 +224,10 @@ class Dry(ChemputerStep, AbstractDryStep):
 
         if self.vessel in self.foward_modules:
             self.foward_modules.remove(self.vessel)
-        
+
         for module in self.foward_modules:
             substeps.append(SwitchVacuum(module))
-        
+
         substeps.append(Wait(time=self.time))
 
         for module in reversed(self.foward_modules):
@@ -259,11 +235,13 @@ class Dry(ChemputerStep, AbstractDryStep):
 
         return substeps
 
-    def get_empty_cartridge_steps(self) -> List[Step]:
-        """Get steps associated with applying a vacuum
+    def get_empty_cartridge_steps(self) -> list[Step]:
+        """Get steps associated with emptying the last cartrdige before
+        applying a vacuum. This is to protect the sensor from chemical
+        vapors.
 
         Returns:
-            List[Step]: ApplyVacuum steps.
+            List[Step]: CMove steps.
         """
         if not self.removes:
             return []
@@ -271,26 +249,44 @@ class Dry(ChemputerStep, AbstractDryStep):
         else:
             return [
                 CMove(
-                    from_vessel=self.collector,
+                    from_vessel=self.last_cartridge,
                     to_vessel=self.waste_vessel,
-                    aspiration_speed=40,
-                    move_speed=40,
-                    dispense_speed=40,
-                    volume="12.5 mL",
-                    repeats=self.removes
+                    aspiration_speed=DEFAULT_CANULA_FILTER_ASPIRATION,
+                    move_speed=DEFAULT_MOVE_SPEED,
+                    dispense_speed=DEFAULT_DISPENSE_SPEED,
+                    volume="all",  # FIXME Tracking volume
                 )
             ]
 
+    def get_waste_steps(self) -> list[Step]:
+        """Get steps associated emptying last cartrdige from residual
+        solvent after drying.
+
+        Returns:
+            List[Step]: CMove steps.
+        """
+        if not self.removes:
+            return []
+
+        else:
+            return [
+                CMove(
+                    from_vessel=self.last_cartridge,
+                    to_vessel=self.waste_vessel,
+                    volume="all",
+                )  # FIXME Tracking volume
+            ]
+
     @property
-    def requirements(self) -> Dict[str, Dict[str, Any]]:
-        """Get any requirements this step needs
+    def requirements(self) -> dict[str, dict[str, Any]]:
+        """Get any requirements this step needs.
 
         Returns:
             Dict[str, Dict[str, Any]]: Dictionary containing step requirements
         """
 
         return {
-            'vessel': {
-                'temp': [item for item in [self.temp] if item is not None],
+            "vessel": {
+                "temp": [item for item in [self.temp] if item is not None],
             }
         }

@@ -1,0 +1,28 @@
+import os
+
+import pytest
+from chemputerxdl.steps import CTurnMotor, MWAddAndTurn, Transfer
+from xdl import XDL
+
+from ...utils import generic_chempiler_test
+
+HERE = os.path.abspath(os.path.dirname(__file__))
+FOLDER = os.path.join(HERE, "..", "files")
+
+
+@pytest.mark.unit
+def test_modular_wheel_execution():
+    xdl_f = os.path.join(FOLDER, "modular_wheel_transfer.xdl")
+    graph_f = os.path.join(FOLDER, "modular_wheel.json")
+    generic_chempiler_test(xdl_f, graph_f)
+
+    xdl_obj = XDL(xdl_f)
+    xdl_obj.prepare_for_execution(graph_f, interactive=False)
+
+    assert isinstance(xdl_obj.steps[0], MWAddAndTurn)
+
+    for step in xdl_obj.steps:
+        if isinstance(step, MWAddAndTurn):
+            assert len(step.steps) == 2
+            assert isinstance(step.steps[0], Transfer)
+            assert isinstance(step.steps[-1], CTurnMotor)

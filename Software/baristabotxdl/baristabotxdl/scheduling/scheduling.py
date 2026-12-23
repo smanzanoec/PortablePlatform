@@ -1,77 +1,34 @@
-"""This is a rewrite of the code in parallelizer.py, but using fuzzy job shop
-scheduling problem (FJSSP) terminology. It follows roughly the same algorithm,
-but abandons the lock matrix. Instead, step durations are represented as fuzzy
-triangular numbers (FTNs), and overlap of two blocks is detected directly with
-these.
-
-Decided to package everything into a list of ``ParallelizedBlock`` objects,
-inside which you have all the info on node usage, step start and end times,
-node usage for individual steps etc. These have a to_json method to
-export stuff for visualisation. If I understand correctly, these should be
-easy to map through and visualise on the other end.
-
-Now even with 4 XDLs and a 4-reactor graph it is kind of tractable with
-brute force.
-
-TODO:
-- Need to throw and error / warning / reject parallelisation when trying
-  to schedule a second block where one of the nodes it intends to use is
-  locked by a previous block. At the moment it just silently "parallelized"
-  with a makespan reduction of zero.
-
-- Make execution stream from the list of ``ParallelizedBlocks``.
-
-- Find a way to benchmark algorithms.
-
-
---------
-Couple of things I changed / fixed you may want to double check:
-
-    - stopped applying ongoing locks to nodes with "waste" in the name.
-      I guess one could do something more general for any node that
-      shouldn't be ongoing locked. If you don't do this the reduction in
-      makespan is basically zero when parallelizing.
-
-    - changed the conditions for compatability of node_use dicts.
-      The conditions as they were didn't cover all cases of incompat.
-
-    - rewrote merge_useage_times, old version broken.
-
-    - Implemented a simple genetic algorithm.
-
-    - Implemented random search (baseline non-exhaustive algorithm).
-"""
-from typing import List, Dict, Union, Tuple
-from types import ModuleType
 import copy
-import random
 import itertools
+import random
 from math import exp
-from networkx import MultiDiGraph
+from types import ModuleType
+from typing import Union
+
 from chempiler import Chempiler
+from networkx import MultiDiGraph
 
 # XDL imports
 from xdl import XDL
-from xdl.utils.logging import get_logger
 from xdl.hardware import Component
 from xdl.steps.utils import FTNDuration
-from xdl.utils.graph import get_graph
+from xdl.utils.logging import get_logger
 
-# Relative imports
-from .classes import ScheduleStep, ScheduleBlock, XDLSchedule
-from .utils import shift_usage_times
-from ..executor.graph import hardware_from_graph
-from ..utils.execution import get_chempiler
+from baristabotxdl.executor.graph import hardware_from_graph
+from baristabotxdl.scheduling.classes import ScheduleBlock, ScheduleStep, XDLSchedule
+from baristabotxdl.scheduling.utils import shift_usage_times
+from baristabotxdl.utils.execution import get_chempiler
+
 
 def get_schedule(
-    xdls: List[XDL],
+    xdls: list[XDL],
     graph: Union[str, MultiDiGraph],
-    device_modules: List[ModuleType] = [],
-    solver_method='grid_search',
-    **kwargs
+    device_modules: list[ModuleType] = None,
+    solver_method="grid_search",
+    **kwargs,
 ):
-    """Get optimal parallel schedule for given list of XDLs being executed on
-    given graph.
+    """Get optimal parallel schedule for given list of XDLs being
+    executed on given graph.
 
     Args:
         xdls (List[XDL]): List of XDLs to be scheduled in parallel.
@@ -86,8 +43,10 @@ def get_schedule(
     Returns:
         list[ParallelizedBlock]: Info on parallelized XDL blocks for later use.
     """
+    if device_modules in None:
+        device_modules = []
     # If graph is a file convert it to `MultiDiGraph`
-    graph = get_graph(graph)
+    graph = xdls[0].platform.get_graph(graph, device_modules=device_modules)
 
     # Get all possible resource allocations for each block. Store as a list of
     # blocks for each item in `blocks`.
@@ -103,7 +62,8 @@ def get_schedule(
     #      ],
     # ]
     xdl_resource_allocations = get_all_possible_resource_allocations(
-        xdls, graph, device_modules=device_modules)
+        xdls, graph, device_modules=device_modules
+    )
 
     # Create a chempiler object to use for obtaining step locks
     chempiler = get_chempiler(graph, device_modules=device_modules)
@@ -136,19 +96,23 @@ def get_schedule(
     # ]
 
     all_resource_usage_times = get_all_resource_usage_times(
-        xdl_resource_allocations, graph, chempiler)
+        xdl_resource_allocations, graph, chempiler
+    )
 
     # Use resource usage times to search for optimal schedule.
     optimal_combo, optimal_block_start_times = find_optimal_schedule(
-        all_resource_usage_times, method=solver_method, **kwargs)
+        all_resource_usage_times, method=solver_method, **kwargs
+    )
 
     # use the optimised combo to get the corresponding resource-allocated
     # XDL block.
     optimal_xdl_blocks, optimal_usage_times = [], []
-    for i, all_alloc_usage_times in enumerate(all_resource_usage_times):
-        for j, usage_time in enumerate(all_alloc_usage_times):
-            if optimal_combo[i] == usage_time:
-                optimal_xdl_blocks.append(xdl_resource_allocations[i][j])
+    for resource_index, all_alloc_usage_times in enumerate(all_resource_usage_times):
+        for usage_index, usage_time in enumerate(all_alloc_usage_times):
+            if optimal_combo[resource_index] == usage_time:
+                optimal_xdl_blocks.append(
+                    xdl_resource_allocations[resource_index][usage_index]
+                )
                 optimal_usage_times.append(usage_time)
 
     # Package parallelized block info and return
@@ -157,18 +121,19 @@ def get_schedule(
         optimal_block_start_times,
         optimal_usage_times,
         graph,
-        chempiler
+        chempiler,
     )
 
+
 def package_parallelized_blocks(
-    optimal_xdl_blocks: List[XDL],
-    optimal_block_start_times: List[int],
-    optimal_usage_times: List[Dict[str, List[int]]],
+    optimal_xdl_blocks: list[XDL],
+    optimal_block_start_times: list[int],
+    optimal_usage_times: list[dict[str, list[int]]],
     graph: MultiDiGraph,
-    chempiler: Chempiler
-) -> List[ScheduleBlock]:
-    """Conveniently package XDL blocks and their parallelization
-    info for later use.
+    chempiler: Chempiler,
+) -> list[ScheduleBlock]:
+    """Conveniently package XDL blocks and their parallelization info
+    for later use.
 
     Args:
         optimal_xdl_blocks (List[XDL]): Chosen hardware-mapped XDL from
@@ -192,23 +157,22 @@ def package_parallelized_blocks(
         # use for that step only, then create a ParallelizedStep.
         cum_minmax = (0, 0)
         parallelized_steps = []
-        for j, xdl_step in enumerate(block.steps):
+        for index, xdl_step in enumerate(block.steps):
 
             # We supply the current cumulative time
             node_use, cum_minmax = get_resource_usage_times(
-                step_ftns[j], chempiler, cum_minmax=cum_minmax
+                step_ftns[index], chempiler, cum_minmax=cum_minmax
             )
 
             # Add ParallelizedStep to list of parallelized steps.
             parallelized_steps.append(
-                ScheduleStep(
-                    xdl_step, optimal_block_start_times[i], node_use)
+                ScheduleStep(xdl_step, optimal_block_start_times[i], node_use)
             )
 
         # Add block to list of parallelized blocks
         parallelized_blocks.append(
             ScheduleBlock(
-                block_id=f'xdl_block_{i}',
+                block_id=f"xdl_block_{i}",
                 start_time=optimal_block_start_times[i],
                 xdl_obj=optimal_xdl_blocks[i],
                 steps=parallelized_steps,
@@ -218,8 +182,9 @@ def package_parallelized_blocks(
 
     return XDLSchedule(parallelized_blocks, graph)
 
+
 def get_component_class_map(
-    xdl_components: List[Component], graph_components: List[Component]
+    xdl_components: list[Component], graph_components: list[Component]
 ):
     """Retrieve possible XDL to Graph hardware maps for a given
     component class (reactor, separator, filter or rotavap).
@@ -231,7 +196,6 @@ def get_component_class_map(
     Returns:
         List[List[str, str]]: Corresponding xdl and graph component IDs
             for each hardware map.
-
     """
     # Iterate through all graph component permutations and map to
     # list of xdl components.
@@ -242,7 +206,7 @@ def get_component_class_map(
 
 
 def get_possible_hardware_maps(xdl_obj: XDL, graph: MultiDiGraph):
-    """Get all possible maps of XDL step components to graph hardware
+    """Get all possible maps of XDL step components to graph hardware.
 
     Args:
         xdl_obj (XDL): XDL object to find possible mappings for.
@@ -251,7 +215,6 @@ def get_possible_hardware_maps(xdl_obj: XDL, graph: MultiDiGraph):
         List[Dict[str, str]]: For each valid hardware map, the
             corresponding XDL and graph hardware IDs to be passed to
             ``prepare_for_execution``.
-
     """
     graph_hardware = hardware_from_graph(graph)
 
@@ -284,9 +247,9 @@ def get_possible_hardware_maps(xdl_obj: XDL, graph: MultiDiGraph):
 
     # Convert maps to dictionaries to be passed to prepare_for_execution
     hardware_map_dicts = []
-    for m in itertools.product(*map_all):
+    for _map in itertools.product(*map_all):
         map_dict = {}
-        for c_xdl, c_graph in m:
+        for c_xdl, c_graph in _map:
             map_dict[c_xdl] = c_graph
         hardware_map_dicts.append(map_dict)
 
@@ -294,15 +257,15 @@ def get_possible_hardware_maps(xdl_obj: XDL, graph: MultiDiGraph):
 
 
 def get_all_possible_resource_allocations(
-    xdls: List[XDL],
+    xdls: list[XDL],
     graph: MultiDiGraph,
-    device_modules: List[ModuleType] = []
-) -> List[List[XDL]]:
-    """Get XDL objects for all possible resource allocations of given XDL
-    objects on given graph. The list returned will be the same as the `xdls`,
-    but for every XDL object in the original list there will be a list of
-    compiled XDL objects in the returned list, corresponding to all different
-    resource allocations for that XDL.
+    device_modules: list[ModuleType] = None,
+) -> list[list[XDL]]:
+    """Get XDL objects for all possible resource allocations of given
+    XDL objects on given graph. The list returned will be the same as
+    the `xdls`, but for every XDL object in the original list there will
+    be a list of compiled XDL objects in the returned list,
+    corresponding to all different resource allocations for that XDL.
 
     Args:
         xdls (List[XDL]): List of XDLs to find possible resource allocations
@@ -319,6 +282,9 @@ def get_all_possible_resource_allocations(
         returned list, corresponding to all possible resource allocations for
         that XDL.
     """
+    if device_modules is None:
+        device_modules = []
+
     all_resource_allocations = []
 
     # Go through each xdl block, get possible hardware maps and create
@@ -347,10 +313,8 @@ def get_all_possible_resource_allocations(
 
 
 def get_resource_usage_ftns(
-    xdl_obj: XDL,
-    graph: MultiDiGraph,
-    chempiler: Chempiler
-) -> Dict[str, List[FTNDuration]]:
+    xdl_obj: XDL, graph: MultiDiGraph, chempiler: Chempiler
+) -> dict[str, list[FTNDuration]]:
     """For every node in the graph, get a list of fuzzy triangular numbers
     (FTNs) for every base step in which the node is used. FTNs are represented
     using the ``FTNDuration`` class.
@@ -372,7 +336,7 @@ def get_resource_usage_ftns(
     all_step_ftns = []
 
     # Track which nodes are under an ongoing lock during the for loop.
-    ongoing_lock_tracker = {node: False for node in chempiler.graph}
+    ongoing_lock_tracker = dict.fromkeys(chempiler.graph, False)
 
     # Go through block and get FTNs for all base step node locks.
     for step in xdl_obj.steps:
@@ -389,17 +353,20 @@ def get_resource_usage_ftns(
                 ongoing_lock_tracker[node] = False
 
             for node in ongoing_locks:
-                if 'waste' not in node:
+                if "waste" not in node:
                     ongoing_lock_tracker[node] = True
 
-            step_ftns.append((
-                base_step_duration,
-                [
-                    node
-                    for node, state in ongoing_lock_tracker.items()
-                    if state is True and node not in temporary_locks
-                ] + temporary_locks
-            ))
+            step_ftns.append(
+                (
+                    base_step_duration,
+                    [
+                        node
+                        for node, state in ongoing_lock_tracker.items()
+                        if state is True and node not in temporary_locks
+                    ]
+                    + temporary_locks,
+                )
+            )
 
         all_step_ftns.append(step_ftns)
         resource_ftns.extend(step_ftns)
@@ -408,12 +375,12 @@ def get_resource_usage_ftns(
 
 
 def get_resource_usage_times(
-    resource_usage_ftns: List[Tuple[FTNDuration, List[str]]],
+    resource_usage_ftns: list[tuple[FTNDuration, list[str]]],
     chempiler: Chempiler,
-    cum_minmax: Tuple[int] = (0, 0)
-) -> Tuple[Dict[str, List[List[int]]], Tuple[int]]:
-    """Get times at which every node could be in use taken best and worst case
-    time scenario of all preceding steps into consideration.
+    cum_minmax: tuple[int] = (0, 0),
+) -> tuple[dict[str, list[list[int]]], tuple[int]]:
+    """Get times at which every node could be in use taken best and
+    worst case time scenario of all preceding steps into consideration.
 
     Args:
         resource_usage_ftns (List[Tuple[FTNDuration, List[str]]]): Step
@@ -460,9 +427,9 @@ def get_resource_usage_times(
             # If the node was not locked in the previous step, create a new
             # usage time.
             else:
-                resource_usage_times[node].append([
-                    cum_min, cum_max + step_duration.max
-                ])
+                resource_usage_times[node].append(
+                    [cum_min, cum_max + step_duration.max]
+                )
 
         # Update cumulative min / max times.
         cum_min += step_duration.min
@@ -475,13 +442,13 @@ def get_resource_usage_times(
 
 
 def get_all_resource_usage_times(
-    xdl_resource_allocations: List[List[XDL]],
+    xdl_resource_allocations: list[list[XDL]],
     graph: MultiDiGraph,
-    chempiler: Chempiler
-) -> List[List[Dict[str, List[int]]]]:
-    """Translate the list of resource-allocated XDL for each user-supplied XDL
-    into a dict of times at which each node could be in use during the
-    procedure.
+    chempiler: Chempiler,
+) -> list[list[dict[str, list[int]]]]:
+    """Translate the list of resource-allocated XDL for each user-
+    supplied XDL into a dict of times at which each node could be in use
+    during the procedure.
 
     Args:
         xdl_resource_allocations (List[List[XDL]]): List of resource allocations
@@ -497,16 +464,16 @@ def get_all_resource_usage_times(
         all_resource_usage_times.append([])
         for resource_allocation in block_resource_allocation_list:
             # Get nodes locked and duration FTN for every step in procedure.
-            ftns, _ = get_resource_usage_ftns(
-                resource_allocation, graph, chempiler)
+            ftns, _ = get_resource_usage_ftns(resource_allocation, graph, chempiler)
             all_resource_usage_times[-1].append(
-                get_resource_usage_times(ftns, chempiler)[0])
+                get_resource_usage_times(ftns, chempiler)[0]
+            )
     return all_resource_usage_times
 
 
 def get_min_overlap(
-    usage_times1: Dict[str, List[List[int]]],
-    usage_times2: Dict[str, List[List[int]]]
+    usage_times1: dict[str, list[list[int]]],
+    usage_times2: dict[str, list[list[int]]],
 ) -> float:
     """Get minimum time overlap between two sets of node use dicts.
 
@@ -553,11 +520,11 @@ def get_min_overlap(
 
 
 def resource_usage_times_are_compatible(
-    usage_times1: Dict[str, List[List[int]]],
-    usage_times2: Dict[str, List[List[int]]]
+    usage_times1: dict[str, list[list[int]]],
+    usage_times2: dict[str, list[list[int]]],
 ) -> bool:
-    """Determine if two usage times dicts are compatible. They are compatible if
-    there is no overlap in usage times for any nodes.
+    """Determine if two usage times dicts are compatible. They are
+    compatible if there is no overlap in usage times for any nodes.
 
     Args:
         usage_times1 (Dict[str, List[List[int]]]): First usage times dict
@@ -587,7 +554,7 @@ def resource_usage_times_are_compatible(
 
                     # Check if there is overlap between usage times and return
                     # ``False`` if there is.
-                    if (min2 <= min1 <= max2 or min1 <= min2 <= max1):
+                    if min2 <= min1 <= max2 or min1 <= min2 <= max1:
                         return False
 
                     # No point going any further as have all further usage times
@@ -600,8 +567,8 @@ def resource_usage_times_are_compatible(
 
 
 def evaluate_block_combo(
-    block_combo: List[Dict[str, List[List[int]]]]
-) -> Tuple[int, List[int]]:
+    block_combo: list[dict[str, list[list[int]]]]
+) -> tuple[int, list[int]]:
     """Evaluate a combination of blocks by computing their makespan.
 
     Args:
@@ -632,16 +599,14 @@ def evaluate_block_combo(
 
         # Shift block until it doesn't overlap with solidified node usage.
         block_shift = 0
-        while not resource_usage_times_are_compatible(
-                block, solidified_usage_times):
+        while not resource_usage_times_are_compatible(block, solidified_usage_times):
             shift = get_min_overlap(block, solidified_usage_times)
             block_shift += shift
             block = shift_usage_times(block, shift)
 
         # Update solidified usage times with this block at valid start time
         block_start_times[i] = block_shift
-        solidified_usage_times = merge_usage_times(
-            solidified_usage_times, block)
+        solidified_usage_times = merge_usage_times(solidified_usage_times, block)
 
     # Get makespan of this combo
     makespan = 0
@@ -649,21 +614,19 @@ def evaluate_block_combo(
         for _, usage_times in block.items():
             makespan = max(
                 makespan,
-                max(
-                    usage_times,
-                    key=lambda item: item[1]
-                )[1] + block_start_times[i]
+                max(usage_times, key=lambda item: item[1])[1] + block_start_times[i],
             )
 
     return makespan, block_start_times
 
+
 def merge_usage_times(
-    usage_times1: Dict[str, List[List[int]]],
-    usage_times2: Dict[str, List[List[int]]]
-) -> Dict[str, List[List[int]]]:
-    """Merge two usage times dicts. Returns a new dict leaving original dicts
-    unaffected. Everything deep copied so there should be no spooky action at a
-    distance.
+    usage_times1: dict[str, list[list[int]]],
+    usage_times2: dict[str, list[list[int]]],
+) -> dict[str, list[list[int]]]:
+    """Merge two usage times dicts. Returns a new dict leaving original
+    dicts unaffected. Everything deep copied so there should be no
+    spooky action at a distance.
 
     Args:
         usage_times1 (Dict[str, List[List[int]]]): First usage times dict
@@ -680,8 +643,7 @@ def merge_usage_times(
         if node not in merged_times:
             merged_times[node] = copy.deepcopy(usage_times2[node])
         else:
-            merged_times[node] = merged_times[node] + \
-                copy.deepcopy(usage_times2[node])
+            merged_times[node] = merged_times[node] + copy.deepcopy(usage_times2[node])
 
     # Sort merged times for each node by start time
     for node in merged_times:
@@ -691,11 +653,10 @@ def merge_usage_times(
 
 
 def find_optimal_schedule_grid_search(
-    resource_usage_times: List[List[Dict[str, List[List[int]]]]],
-    **kwargs
-) -> Tuple[List[Dict[str, List[int]]], List[int]]:
-    """Find the optimal schedule for the given resource usage times with a brute
-    force search.
+    resource_usage_times: list[list[dict[str, list[list[int]]]]], **kwargs
+) -> tuple[list[dict[str, list[int]]], list[int]]:
+    """Find the optimal schedule for the given resource usage times with
+    a brute force search.
 
     Args:
         resource_usage_times (List[List[Dict[str, List[List[int]]]]]): Resource
@@ -727,10 +688,10 @@ def find_optimal_schedule_grid_search(
 
 
 def find_optimal_schedule_random_search(
-    resource_usage_times: List[List[Dict[str, List[List[int]]]]],
+    resource_usage_times: list[list[dict[str, list[list[int]]]]],
     generations: int = 50,
-    **kwargs
-) -> Tuple[List[Dict[str, List[int]]], List[int]]:
+    **kwargs,
+) -> tuple[list[dict[str, list[int]]], list[int]]:
     """Simple random search for optimising resource allocation.
 
     Args:
@@ -753,7 +714,7 @@ def find_optimal_schedule_random_search(
     for gen in range(generations):
 
         # Select random combination of resource allocations
-        combo = random.choice(all_combos)
+        combo = random.SystemRandom.choice(all_combos)
 
         # Get fitness of this combination
         fitnesses = evaluate_block_combo(combo)[0]
@@ -766,23 +727,24 @@ def find_optimal_schedule_random_search(
             best_makespan = fitnesses
             best_combo = copy.deepcopy(combo)
 
-        logger.info(f'Generation: {gen}, Shortest Makespan: {best_makespan}')
+        logger.info(f"Generation: {gen}, Shortest Makespan: {best_makespan}")
 
     makespan, start_times = evaluate_block_combo(best_combo)
     return tuple(best_combo), start_times
 
+
 def find_optimal_schedule_simulated_annealing(
-    resource_usage_times: List[List[Dict[str, List[List[int]]]]]
+    resource_usage_times: list[list[dict[str, list[list[int]]]]]
 ):
     pass
 
 
 def find_optimal_schedule_genetic_algorithm(
-    resource_usage_times: List[List[Dict[str, List[List[int]]]]],
+    resource_usage_times: list[list[dict[str, list[list[int]]]]],
     generations: int = 10,
     population_size: int = 10,
-    **kwargs
-) -> Tuple[List[Dict[str, List[int]]], List[int]]:
+    **kwargs,
+) -> tuple[list[dict[str, list[int]]], list[int]]:
     """Genetic algorithm for optimising resource allocation.
 
     Args:
@@ -800,9 +762,9 @@ def find_optimal_schedule_genetic_algorithm(
     """
     logger = get_logger()
 
-    def select(fitnesses: List[int], max_makespan: int) -> List[int]:
-        """Roulette selection method. ndividuals are selected with probability
-        proportional to their fitness.
+    def select(fitnesses: list[int], max_makespan: int) -> list[int]:
+        """Roulette selection method. ndividuals are selected with
+        probability proportional to their fitness.
 
         Args:
             fitnesses (List[int]): Calculated fitness for each individual in
@@ -816,20 +778,18 @@ def find_optimal_schedule_genetic_algorithm(
         fitnesses_norm = [f / max_makespan for f in fitnesses]
 
         # Transofrm fitness with gaussian func to allow minimisation
-        fitnesses_func = [exp(-f ** 2) for f in fitnesses_norm]
+        fitnesses_func = [exp(-(f**2)) for f in fitnesses_norm]
 
-        return random.choices(
-            range(pop_size),
-            k=pop_size,
-            weights=fitnesses_func
+        return random.SystemRandom.choices(
+            range(pop_size), k=pop_size, weights=fitnesses_func
         )
 
     def mutate(
-        combo: List[Dict[str, List[int]]],
-        probability: float = 0.2
-    ) -> List[Dict[str, List[int]]]:
-        """Mutation operation. With probability, switches a given resource use
-        with another for each resource use in the combination of resource uses.
+        combo: list[dict[str, list[int]]], probability: float = 0.2
+    ) -> list[dict[str, list[int]]]:
+        """Mutation operation. With probability, switches a given
+        resource use with another for each resource use in the
+        combination of resource uses.
 
         Args:
             combo (List[Dict[str, List[int]]]): resource use combo to be
@@ -841,8 +801,8 @@ def find_optimal_schedule_genetic_algorithm(
             List[Dict[str, List[int]]]: Mutated resource use combo.
         """
         for i in range(len(combo)):
-            if random.uniform(0, 1) < probability:
-                combo[i] = random.choice(resource_usage_times[i])
+            if random.SystemRandom.uniform(0, 1) < probability:
+                combo[i] = random.SystemRandom.choice(resource_usage_times[i])
         return combo
 
     # Slow, improve by not using generator
@@ -854,18 +814,16 @@ def find_optimal_schedule_genetic_algorithm(
     population_size = min(len(all_combos), population_size)
 
     # Initialize population (convert combos to lists so they can be mutated)
-    population = copy.deepcopy(random.sample(all_combos, k=population_size))
+    population = copy.deepcopy(
+        random.SystemRandom.sample(all_combos, k=population_size)
+    )
     population = [list(p) for p in population]
 
     # Get worst-case makespan (used to normalise fitness)
     max_makespan = 0
     for alloc in all_combos[0]:
         times = list(
-            itertools.chain.from_iterable(
-                itertools.chain.from_iterable(
-                    [t for t in alloc.values()]
-                )
-            )
+            itertools.chain.from_iterable(itertools.chain.from_iterable(alloc.values()))
         )
         max_makespan += max(times) - min(times)
 
@@ -875,13 +833,13 @@ def find_optimal_schedule_genetic_algorithm(
         fitnesses = [evaluate_block_combo(p)[0] for p in population]
 
         # Record best makespan and combo
-        for i, f in enumerate(fitnesses):
+        for index, fit in enumerate(fitnesses):
             if best_makespan is None:
-                best_makespan = f
-                best_combo = copy.deepcopy(population[i])
-            if f < best_makespan:
-                best_makespan = f
-                best_combo = copy.deepcopy(population[i])
+                best_makespan = fit
+                best_combo = copy.deepcopy(population[index])
+            if fit < best_makespan:
+                best_makespan = fit
+                best_combo = copy.deepcopy(population[index])
 
         # Select new population based on fitnesses (roulette)
         new_pop_indices = select(fitnesses, max_makespan)
@@ -890,7 +848,7 @@ def find_optimal_schedule_genetic_algorithm(
         # Mutate new population
         population = [copy.deepcopy(mutate(p)) for p in population]
 
-        logger.info(f'Generation: {gen}, Shortest Makespan: {best_makespan}')
+        logger.info(f"Generation: {gen}, Shortest Makespan: {best_makespan}")
 
     makespan, start_times = evaluate_block_combo(best_combo)
     return tuple(best_combo), start_times
@@ -898,16 +856,15 @@ def find_optimal_schedule_genetic_algorithm(
 
 #: Dict to map solver algorithm keyword to function
 schedule_solvers = {
-    'grid_search': find_optimal_schedule_grid_search,
-    'random_search': find_optimal_schedule_random_search,
-    'simulated_annealing': find_optimal_schedule_simulated_annealing,
-    'genetic_algorithm': find_optimal_schedule_genetic_algorithm,
+    "grid_search": find_optimal_schedule_grid_search,
+    "random_search": find_optimal_schedule_random_search,
+    "simulated_annealing": find_optimal_schedule_simulated_annealing,
+    "genetic_algorithm": find_optimal_schedule_genetic_algorithm,
 }
 
+
 def find_optimal_schedule(
-    resource_usage_times,
-    method='simulated_annealing',
-    *args, **kwargs
+    resource_usage_times, method="simulated_annealing", *args, **kwargs
 ):
     """Find optimal schedule using given schedule.
 

@@ -1,20 +1,31 @@
-from ccad import ReactorCAD
-from ..constants import *
+from ..constants import (
+    FLOATING_FILTER_BOTTOM_SIDE_INPUT_TOP_HEIGHT_PER,
+    SIDE_INPUT_TOP_ANGLE,
+    SIDE_INPUT_TOP_DIAMETER,
+    SIDE_INPUT_TOP_HEIGHT_PER,
+    SIDE_OUTPUT_BOTTOM_ANGLE,
+    SIDE_OUTPUT_BOTTOM_DIAMETER,
+    SIDE_OUTPUT_BOTTOM_HEIGHT_PER,
+    SIDE_OUTPUT_END_REACTOR_ANGLE,
+    SIDE_OUTPUT_END_REACTOR_DIAMETER,
+    SIDE_OUTPUT_END_REACTOR_HEIGHT_PER,
+    VACUUM_INPUT_ANGLE,
+    VACUUM_INPUT_DIAMETER,
+    VACUUM_INPUT_HEIGHT_PER,
+)
 
-class ModuleTemplate(object):
 
+class ModuleTemplate:
     def __init__(self):
-        self.module_type = ''
-        self.properties = {
-
-        }
+        self.module_type = ""
+        self.properties = {}
         self.io_id = 0
 
     def __str__(self):
-        s = f'{self.module_type}\n{"-"*len(self.module_type)}\n'
-        for prop, val in self.properties.items():
-            s += f'{prop:16} {val}\n'
-        return s
+        description = f'{self.module_type}\n{"-" * len(self.module_type)}\n'
+        for prop, value in self.properties.items():
+            description += f"{prop:16} {value}\n"
+        return description
 
     def _before_build(self):
         raise NotImplementedError
@@ -27,37 +38,36 @@ class ModuleTemplate(object):
 
 
 class BaseReactorTemplate(ModuleTemplate):
-
     def __init__(self, name):
         super().__init__()
         self.properties = {
-            'name': name,
-            'minimum_volume': 0,
-            'siphon': 'DS',
-            'minimum_volume_top':0,
-            'minimum_volume_bottom':0,
-            'height': 0,
-            'product_bottom':False,
-            'heated': False,
-            'dry': False,
+            "name": name,
+            "minimum_volume": 0,
+            "siphon": "DS",
+            "minimum_volume_top": 0,
+            "minimum_volume_bottom": 0,
+            "height": 0,
+            "product_bottom": False,
+            "heated": False,
+            "dry": False,
         }
         self.reactor = None
         self.top_inlet_id_i = 0
 
     def _get_vacuum_input_id(self):
-        return f'vacuum_input_{self._chain_position}'
+        return f"vacuum_input_{self._chain_position}"
 
     def _get_side_output_id(self):
-        return f'side_output_{self._chain_position}'
+        return f"side_output_{self._chain_position}"
 
     def _get_side_input_id(self):
-        return f'side_input_{self._chain_position}'
+        return f"side_input_{self._chain_position}"
 
     def _get_end_output_id(self):
-        return 'end_output'
+        return "end_output"
 
     def _get_top_inlet_id(self):
-        inlet_id = f'top_inlet_{self._chain_position}_{self.top_inlet_id_i}'
+        inlet_id = f"top_inlet_{self._chain_position}_{self.top_inlet_id_i}"
         self.top_inlet_id_i += 1
         return inlet_id
 
@@ -66,7 +76,7 @@ class BaseReactorTemplate(ModuleTemplate):
             if out_name == "default":
                 self.built_out_obj = out_obj
                 return out_obj
-    
+
     def _add_side_output_bottom(self):
         output_id = self._get_side_output_id()
         self.reactor.addOutputPercentage(
@@ -88,7 +98,7 @@ class BaseReactorTemplate(ModuleTemplate):
             height_per=SIDE_INPUT_TOP_HEIGHT_PER,
             angle=SIDE_INPUT_TOP_ANGLE,
             diameter=SIDE_INPUT_TOP_DIAMETER,
-            external=False
+            external=False,
         )
         for inp_name, inp_obj in self.reactor.inputs.items():
             if inp_name == input_id:
@@ -102,7 +112,7 @@ class BaseReactorTemplate(ModuleTemplate):
             height_per=SIDE_INPUT_TOP_HEIGHT_PER,
             angle=SIDE_INPUT_TOP_ANGLE,
             diameter=SIDE_INPUT_TOP_DIAMETER,
-            external=False
+            external=False,
         )
         for inp_name, inp_obj in self.reactor.inputs.items():
             if inp_name == input_id:
@@ -116,13 +126,13 @@ class BaseReactorTemplate(ModuleTemplate):
             height_per=FLOATING_FILTER_BOTTOM_SIDE_INPUT_TOP_HEIGHT_PER,
             angle=SIDE_INPUT_TOP_ANGLE,
             diameter=SIDE_INPUT_TOP_DIAMETER,
-            external=False
+            external=False,
         )
         for inp_name, inp_obj in self.reactor.inputs.items():
             if inp_name == input_id:
                 self.built_in_obj = inp_obj
                 return inp_obj
-    
+
     def _add_side_output_bottom_ff_reactor(self):
         output_id = self._get_side_output_id()
         self.reactor.addOutputPercentageBottom(
@@ -172,7 +182,7 @@ class BaseReactorTemplate(ModuleTemplate):
         )
 
     def _add_top_inlet(self):
-        for i in range(3):
+        for _ in range(3):
             # Get id for the inlet
             input_id = self._get_top_inlet_id()
             # Add inlets
@@ -182,55 +192,56 @@ class BaseReactorTemplate(ModuleTemplate):
 
     @property
     def name(self):
-        return self.properties['name']
+        return self.properties["name"]
 
     @name.setter
-    def name(self, val):
-        self.properties['name'] = val
+    def name(self, name):
+        self.properties["name"] = name
 
     @property
     def minimum_volume(self):
-        return self.properties['minimum_volume']
+        return self.properties["minimum_volume"]
 
     @minimum_volume.setter
-    def minimum_volume(self, val):
-        self.properties['minimum_volume'] = val
+    def minimum_volume(self, min_volume):
+        self.properties["minimum_volume"] = min_volume
+
     @property
     def minimum_volume_bottom(self):
-        return self.properties['minimum_volume_bottom']
+        return self.properties["minimum_volume_bottom"]
 
     @minimum_volume_bottom.setter
-    def minimum_volume_bottom(self, val):
-        self.properties['minimum_volume_bottom'] = val
+    def minimum_volume_bottom(self, min_volume_bottom):
+        self.properties["minimum_volume_bottom"] = min_volume_bottom
 
     @property
     def minimum_volume_top(self):
-        return self.properties['minimum_volume_top']
+        return self.properties["minimum_volume_top"]
 
     @minimum_volume_top.setter
-    def minimum_volume_top(self, val):
-        self.properties['minimum_volume_top'] = val
+    def minimum_volume_top(self, min_volume_top):
+        self.properties["minimum_volume_top"] = min_volume_top
 
     @property
     def heated(self):
-        return self.properties['heated']
+        return self.properties["heated"]
 
     @heated.setter
-    def heated(self, val):
-        self.properties['heated'] = val
+    def heated(self, heated):
+        self.properties["heated"] = heated
 
     @property
     def product_bottom(self):
-        return self.properties['product_bottom']
+        return self.properties["product_bottom"]
 
     @product_bottom.setter
-    def product_bottom(self, val):
-        self.properties['product_bottom'] = val
+    def product_bottom(self, product_bottom):
+        self.properties["product_bottom"] = product_bottom
 
     @property
     def dry(self):
-        return self.properties['dry']
+        return self.properties["dry"]
 
     @dry.setter
-    def dry(self, val):
-        self.properties['dry'] = val
+    def dry(self, dry):
+        self.properties["dry"] = dry

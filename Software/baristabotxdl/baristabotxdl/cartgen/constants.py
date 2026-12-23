@@ -1,6 +1,8 @@
-EXCESS_VOLUME_FACTOR = 1.5 # ReactorTemplate with 10 mL of liquid in it will be built as a 15 mL reactor. 
+EXCESS_VOLUME_FACTOR = 1.5  # ReactorTemplate as a 15 mL reactor.
 
-SIDE_OUTPUT_BOTTOM_HEIGHT_PER = 4.5 # Standard height % to add output from one reactor to next.
+SIDE_OUTPUT_BOTTOM_HEIGHT_PER = (
+    4.5  # Standard height % to add output from one reactor to next.
+)
 SIDE_OUTPUT_BOTTOM_ANGLE = 180
 SIDE_OUTPUT_BOTTOM_DIAMETER = 3
 
@@ -28,25 +30,24 @@ FLOATING_FILTER_REACTOR_DEF_OUT_ANGLE = 180
 
 FLOATING_FILTER_BOTTOM_SIDE_INPUT_TOP_HEIGHT_PER = 4.5
 
-SOLVENTS_ORGANIC = ['dicholoromethane',
-                    'DCM',
-                    'toluene',
-                    'carbon tetrachloride'
-                    'Toluene',
-                    'ether',
-                    'diethylether',
-                    'chloroform',
-                    'tetrahydrofuran',
-                    'THF',
-				]
+SOLVENTS_ORGANIC = [
+    "dicholoromethane",
+    "DCM",
+    "toluene",
+    "carbon tetrachloride" "Toluene",
+    "ether",
+    "diethylether",
+    "chloroform",
+    "tetrahydrofuran",
+    "THF",
+]
 
 SOLVENTS_AQUEOUS = [
-                    'saturated'
-                    'water',
-                    'aq',
-                    'aqueous', 
-                    'hydroxide',
-                    'hydrochloric',
-                    'sodium', 
-                    'HCl',
-				]
+    "saturated" "water",
+    "aq",
+    "aqueous",
+    "hydroxide",
+    "hydrochloric",
+    "sodium",
+    "HCl",
+]

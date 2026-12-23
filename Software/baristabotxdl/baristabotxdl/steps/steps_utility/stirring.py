@@ -1,20 +1,46 @@
-from typing import Optional, Dict, Any, List
+"""
+.. module:: steps_utility.stirring
+    :platforms: Unix, Windows
+    :synopsis: XDL steps to interact with stirring hardware
 
+"""
+
+from typing import Any, Optional
+
+from networkx import MultiDiGraph
+
+# XDL
+from xdl.constants import VESSEL_PROP_TYPE
 from xdl.steps.base_steps import AbstractStep, Step
-from ..base_step import ChemputerStep
-from ..steps_base import (
-    CStir,
-    CSetStirRate,
-    CStopStir,
-    CWait
+from xdl.steps.templates import (
+    AbstractStartStirStep,
+    AbstractStirStep,
+    AbstractStopStirStep,
 )
-from .general import Wait
-from ...utils.execution import get_vessel_stirrer, get_vessel_type
 from xdl.utils.prop_limits import (
     ROTATION_SPEED_PROP_LIMIT,
-    TIME_PROP_LIMIT
+    STIR_PURPOSE_PROP_LIMIT,
+    TIME_PROP_LIMIT,
 )
-from ...utils.prop_limits import VESSEL_TYPE_PROP_LIMIT
+
+from baristabotxdl.steps.base_step import ChemputerStep
+from baristabotxdl.steps.steps_base import (
+    CStirringControllerSetSpeed,
+    CStirringControllerStart,
+    CStirringControllerStop,
+    CSwitchPump,
+    CSwitchVacuum,
+    CWait,
+)
+from baristabotxdl.steps.steps_utility import Wait
+
+# Relative
+from baristabotxdl.utils.execution import (
+    get_pneumatic_controller,
+    get_reactionware_tree,
+    get_stirring_controller,
+)
+
 
 class SetStirRate(ChemputerStep, AbstractStep):
     """Set stir rate. Works on rotavap, reactor or filter.
@@ -22,182 +48,158 @@ class SetStirRate(ChemputerStep, AbstractStep):
     Args:
         vessel (str): Vessel to set stir rate for.
         stir_speed (float): Stir rate in RPM
-        vessel_type (str): Given internally. 'filter', 'rotavap' or 'reactor'.
+        stirring_controller (str): Node name of stirring controller.
     """
 
-    INTERNAL_PROPS = [
-        'vessel_type',
-    ]
-
     PROP_TYPES = {
-        'vessel': str,
-        'stir_speed': float,
-        'vessel_type': str,
+        "vessel": VESSEL_PROP_TYPE,
+        "stir_speed": float,
+        "stirring_controller": str,
     }
 
     PROP_LIMITS = {
-        'stir_speed': ROTATION_SPEED_PROP_LIMIT,
+        "stir_speed": ROTATION_SPEED_PROP_LIMIT,
     }
+
+    INTERNAL_PROPS = ["stirring_controller"]
 
     def __init__(
         self,
         vessel: str,
         stir_speed: float,
-
         # Internal properties
-        vessel_type: Optional[str] = None,
-        **kwargs
+        stirring_controller: Optional[str] = None,
+        **kwargs,
     ) -> None:
         super().__init__(locals())
 
-    def on_prepare_for_execution(self, graph: Dict):
-        """Prepares the current step for execution.
-        Gets/sets/cleans up appropriate items in preparation for execution.
+    def on_prepare_for_execution(self, graph: MultiDiGraph):
+        """Prepares the current step for execution. Gets/sets/cleans up
+        appropriate items in preparation for exection.
 
         Args:
-            graph (Dict): Chemputer Graph to check
+            graph (MultiDiGraph): Chemputer Graph to check
         """
+        self.stirring_controller = get_stirring_controller(graph, self.vessel)
 
-
-    def get_steps(self) -> List[Step]:
+    def get_steps(self) -> list[Step]:
         """Get the list of steps/base steps to execute.
 
         Returns:
             List[Step]: Steps to execute.
         """
+        return [CStirringControllerSetSpeed(self.stirring_controller, self.stir_speed)]
 
-        # Set rotation speed if a rotavap
-        return [
-            CSetStirRate(
-                vessel=self.vessel,
-                stir_speed=self.stir_speed
-            )
-        ]
 
-class StartStir(ChemputerStep, AbstractStep):
+class StartStir(ChemputerStep, AbstractStartStirStep):
     """Start stirring given vessel.
 
     Args:
         vessel (str): Vessel name to stir.
+        purpose (str): Purpose of stirring. Either None or 'dissolve'.
         stir_speed (int, optional): Speed in RPM to stir at.
+        stirring_controller (str): Stirring controller associated with vessel.
     """
 
     DEFAULT_PROPS = {
-        'stir_speed': '200 RPM',
+        # Mandatory
+        "purpose": None,
+        "stir_speed": "500 RPM",
     }
 
-    INTERNAL_PROPS = [
-        'vessel_type'
-    ]
+    INTERNAL_PROPS = ["stirring_controller"]
 
     PROP_TYPES = {
-        'vessel': str,
-        'stir_speed': float,
-        'vessel_type': str,
+        # Mandatory
+        "vessel": VESSEL_PROP_TYPE,
+        "stir_speed": float,
+        "purpose": str,
+        "stirring_controller": str,
     }
 
     PROP_LIMITS = {
-        'stir_speed': ROTATION_SPEED_PROP_LIMIT,
-        'vessel_type': VESSEL_TYPE_PROP_LIMIT,
+        # Mandatory
+        "stir_speed": ROTATION_SPEED_PROP_LIMIT,
+        "purpose": STIR_PURPOSE_PROP_LIMIT,
     }
 
     def __init__(
         self,
         vessel: str,
-        stir_speed: Optional[float] = 'default',
-
+        stir_speed: Optional[float] = "default",
+        purpose: Optional[str] = "default",
         # Internal properties
-        vessel_type: Optional[str] = None,
-        **kwargs
+        stirring_controller: Optional[str] = None,
+        **kwargs,
     ) -> None:
         super().__init__(locals())
 
-    def on_prepare_for_execution(self, graph: Dict):
-        """Prepares the current step for execution.
-        Gets/sets/cleans up appropriate items in preparation for execution.
+    def on_prepare_for_execution(self, graph: MultiDiGraph):
+        """Prepares the current step for execution. Gets/sets/cleans up
+        appropriate items in preparation for exection.
 
         Args:
-            graph (Dict): Chemputer Graph to check
+            graph (MultiDiGraph): Chemputer Graph to check
         """
+        self.stirring_controller = get_stirring_controller(graph, self.vessel)
 
-    def get_steps(self) -> List[Step]:
+    def get_steps(self) -> list[Step]:
         """Get the list of steps/base steps to execute.
 
         Returns:
             List[Step]: Steps to execute.
         """
-
         return [
-            CStir(vessel=self.vessel),
-            CSetStirRate(vessel=self.vessel,
-                        stir_speed=self.stir_speed),
+            CStirringControllerSetSpeed(self.stirring_controller, self.stir_speed),
+            CStirringControllerStart(self.stirring_controller),
         ]
 
     @property
-    def requirements(self) -> Dict[str, Dict[str, Any]]:
-        """Get the requirements needed for this step
+    def requirements(self) -> dict[str, dict[str, Any]]:
+        """Get the requirements needed for this step.
 
         Returns:
             Dict[str, Dict[str, Any]]: Step requirements
         """
 
-        return {
-            'vessel': {
-                'stir': True
-            }
-        }
+        return {"vessel": {"stir": True}}
 
-class StopStir(ChemputerStep, AbstractStep):
+
+class StopStir(ChemputerStep, AbstractStopStirStep):
     """Stop stirring given vessel.
 
     Args:
         vessel (str): Vessel name to stop stirring.
-        vessel_has_stirrer (bool): True if vessel has stirrer, otherwise False.
-            The point of this is that StopStir can be used and if there is no
-            stirrer then it is just ignored rather than an error being raised.
+        stirring_controller (str): Node name of stirring controller.
     """
 
-    INTERNAL_PROPS = [
-        'vessel_type',
-        'vessel_has_stirrer',
-    ]
-
     PROP_TYPES = {
-        'vessel': str,
-        'vessel_type': str,
-        'vessel_has_stirrer': bool
+        # Mandatory
+        "vessel": VESSEL_PROP_TYPE,
+        "stirring_controller": str,
     }
 
-    PROP_LIMIT = {
-        'vessel_type': VESSEL_TYPE_PROP_LIMIT,
-    }
+    INTERNAL_PROPS = ["stirring_controller"]
 
     def __init__(
         self,
         vessel: str,
-
         # Internal properties
-        vessel_type: str = None,
-        vessel_has_stirrer: bool = True,
-        **kwargs
+        stirring_controller: Optional[str] = None,
+        **kwargs,
     ) -> None:
         super().__init__(locals())
 
-    def on_prepare_for_execution(self, graph: Dict):
-        """Prepares the current step for execution.
-        Gets/sets/cleans up appropriate items in preparation for execution.
+    def on_prepare_for_execution(self, graph: MultiDiGraph):
+        """Prepares the current step for execution. Gets/sets/cleans up
+        appropriate items in preparation for exection.
 
         Args:
-            graph (Dict): Chemputer Graph to check
+            graph (MultiDiGraph): Chemputer Graph to check
         """
+        self.stirring_controller = get_stirring_controller(graph, self.vessel)
 
-        # Check if the vessel has a stirrer attached
-        self.vessel_has_stirrer = (
-            True if get_vessel_stirrer(graph, self.vessel)
-            else False
-        )
-
-    def get_steps(self) -> Optional[List[Step]]:
+    def get_steps(self) -> Optional[list[Step]]:
         """Get the list of steps/base steps to execute.
 
         Returns:
@@ -205,13 +207,14 @@ class StopStir(ChemputerStep, AbstractStep):
         """
 
         # Stop stirring if stirrer is present
-        if self.vessel_has_stirrer:
-            return [CStopStir(vessel=self.vessel)]
+        if self.stirring_controller:
+            return [CStirringControllerStop(self.stirring_controller)]
 
         # No stirrer present
         return []
 
-class Stir(ChemputerStep, AbstractStep):
+
+class Stir(ChemputerStep, AbstractStirStep):
     """Stir given vessel for given time at room temperature.
 
     Args:
@@ -219,84 +222,134 @@ class Stir(ChemputerStep, AbstractStep):
         time (float): Time to stir for.
         continue_stirring (bool): Continue stirring after stirring time elapses.
         stir_speed (float): Stir rate in RPM.
-        vessel_type (str): Given internally. 'reactor', 'filter', 'rotavap',
-            'flask' or 'separator'.
+        purpose (str): Purpose of stirring. Either None or 'dissolve'.
     """
 
     DEFAULT_PROPS = {
-        'stir_speed': '200 RPM',
-        'continue_stirring': False,
+        "stir_speed": "500 RPM",
+        "continue_stirring": False,
+        "purpose": None,
+        "pneumatic_controller": None,
+        "pneumatic_controller_port": None,
     }
 
-    INTERNAL_PROPS = [
-        'vessel_type'
-    ]
-
     PROP_TYPES = {
-        'vessel': str,
-        'time': float,
-        'continue_stirring': bool,
-        'stir_speed': float,
-        'vessel_type': str,
+        # Mandatory
+        "vessel": VESSEL_PROP_TYPE,
+        "time": float,
+        "stir_speed": float,
+        "purpose": str,
+        "continue_stirring": bool,
+        "pneumatic_controller": list,
+        "pneumatic_controller_port": list,
     }
 
     PROP_LIMITS = {
-        'stir_speed': ROTATION_SPEED_PROP_LIMIT,
-        'vessel_type': VESSEL_TYPE_PROP_LIMIT,
-        'time': TIME_PROP_LIMIT,
+        # Mandatory
+        "time": TIME_PROP_LIMIT,
+        "stir_speed": ROTATION_SPEED_PROP_LIMIT,
+        "purpose": STIR_PURPOSE_PROP_LIMIT,
     }
+
+    WAIT_TIME_FOR_VACUUM = 3
 
     def __init__(
         self,
         vessel: str,
         time: float,
-        continue_stirring: bool = 'default',
-        stir_speed: Optional[float] = 'default',
-
+        continue_stirring: bool = "default",
+        stir_speed: Optional[float] = "default",
+        purpose: Optional[str] = "default",
         # Internal properties
-        vessel_type: Optional[str] = None,
-        **kwargs
+        pneumatic_controller: Optional[str] = "default",
+        pneumatic_controller_port: Optional[str] = "default",
+        **kwargs,
     ) -> None:
+
+        self.reactionware_past = []
+        self.reactionware_past_ports = []
+
         super().__init__(locals())
 
-    def on_prepare_for_execution(self, graph: Dict):
-        """Prepares the current step for execution.
-        Gets/sets/cleans up appropriate items in preparation for execution.
+    def on_prepare_for_execution(self, graph: MultiDiGraph):
+        """Prepares the current step for execution. Gets/sets/cleans up
+        appropriate items in preparation for execution.
 
         Args:
-            graph (Dict): Chemputer Graph to check
+            graph (MultiDiGraph): Chemputer Graph to check
         """
+        (
+            self.reactionware_past,
+            self.reactionware_past_ports,
+            _,
+            _,
+        ) = get_reactionware_tree(graph, vessel=self.vessel)
 
+        # Obtain pneumatic controller if not defined
+        if not self.pneumatic_controller:
+            (
+                self.pneumatic_controller,
+                self.pneumatic_controller_port,
+            ) = get_pneumatic_controller(graph, self.vessel)
 
-    def get_steps(self) -> List[Step]:
+    def get_steps(self) -> list[Step]:
         """Get the list of steps/base steps to execute.
 
         Returns:
             List[Step]: Steps to execute.
         """
-        steps = [
-            StartStir(vessel=self.vessel,
-                      stir_speed=self.stir_speed),
-            CWait(time=self.time),
-        ]
+
+        steps = []
+
+        if self.pneumatic_controller:
+            steps.extend(
+                [
+                    CSwitchVacuum(
+                        pneumatic_controller=self.pneumatic_controller,
+                        port=self.pneumatic_controller_port,
+                    ),
+                    CWait(time=self.WAIT_TIME_FOR_VACUUM),
+                ]
+            )
+
+            for port in self.reactionware_past_ports:
+                steps.append(
+                    CSwitchVacuum(
+                        pneumatic_controller=self.pneumatic_controller,
+                        port=port,
+                    )
+                )
+            steps.append(
+                CSwitchPump(pneumatic_controller=self.pneumatic_controller, on=False)
+            )
+
+        # Start stirring and wait for given time
+        steps.extend(
+            [
+                StartStir(vessel=self.vessel, stir_speed=self.stir_speed),
+                Wait(time=self.time),
+            ]
+        )
+
         # Stirring should continue, return
         if self.continue_stirring is True:
             return steps
+
         # Stirring should stop, add a StopStir
         else:
             steps.append(StopStir(vessel=self.vessel))
             return steps
 
     @property
-    def requirements(self) -> Dict[str, Dict[str, Any]]:
-        """Get the requirements needed for this step
+    def requirements(self) -> dict[str, dict[str, Any]]:
+        """Get the requirements needed for this step.
 
         Returns:
             Dict[str, Dict[str, Any]]: Step requirements
         """
 
         return {
-            'vessel': {
-                'stir': True,
+            "vessel": {
+                "stir": True,
             }
         }

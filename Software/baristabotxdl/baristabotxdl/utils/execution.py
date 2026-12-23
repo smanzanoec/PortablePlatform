@@ -1,54 +1,93 @@
-import networkx as nx
-from typing import List, Tuple, Dict, Union, Optional
-from networkx import MultiDiGraph, NetworkXNoPath
-from networkx.algorithms import shortest_path_length, all_simple_paths
-from xdl.utils.graph import undirected_neighbors
-from xdl.constants import INERT_GAS_SYNONYMS, AIR
-from xdl.errors import XDLError
-from ..constants import (
-    CHEMPUTER_FLASK,
-    CHEMPUTER_WASTE,
-    CHEMPUTER_CARTRIDGE, 
-    NUCLEOBASES,
-    STIRRER_CLASSES,
-    HEATER_CLASSES,
-    CHILLER_CLASSES,
-    FILTER_CLASSES,
-    REACTOR_CLASSES,
-    SEPARATOR_CLASSES,
-    FLASK_CLASSES,
-    PEPTIDE_DEFAULT_TEMP,
-    PEPTIDE_DEFAULT_TIME,
-)
-from chempiler import Chempiler
+"""
+.. module:: utils.execution
+    :platforms: Unix, Windows
+    :synopsis: Utility functions for use within the platform Executor
+
+"""
+
+# External
+from typing import Optional, Union
+
 import ChemputerAPI
 import commanduinolabware
-import appdirs
+import SerialLabware
+from chempiler import Chempiler
+from networkx import MultiDiGraph, NetworkXNoPath
+from networkx.algorithms import all_simple_paths, shortest_path_length
+from xdl.constants import AIR, INERT_GAS_SYNONYMS
+from xdl.errors import XDLGraphError
 
-def get_unused_valve_port(graph, valve_node):
+from baristabotxdl.constants import (
+    CHEMPUTER_FLASK,
+    CHEMPUTER_SEPARATOR,
+    CHEMPUTER_WASTE,
+    CHILLER_CLASSES,
+    CHILLER_MAX_TEMP,
+    CHILLER_MIN_TEMP,
+    COMMON_SOLVENT_NAMES,
+    FILTER_CLASSES,
+    FLASK_CLASSES,
+    HEATER_CLASSES,
+    HEATER_MAX_TEMP,
+    IKA_RCT_DIGITAL,
+    IKA_RET_CONTROL_VISC,
+    NUCLEOBASES,
+    PEPTIDE_DEFAULT_TEMP,
+    PEPTIDE_DEFAULT_TIME,
+    POLAR_BEAR_MAX_TEMP,
+    POLAR_BEAR_MIN_TEMP,
+    POLAR_BEAR_PLUS,
+    REACTIONWARE_CLASSES,
+    REACTIONWARE_GLASS,
+    REACTOR_CLASSES,
+    SENSOR_CLASSES,
+    SEPARATOR_CLASSES,
+    STIRRER_CLASSES,
+    VALID_POLAR_BEAR_TEMPERATURE_SENSORS,
+    VALID_PUMPS,
+    VALID_TEMPERATURE_SENSORS,
+    VALID_VALVES,
+)
+from baristabotxdl.utils.errors import XDLInvalidTempSensorError
+
+
+def get_unused_valve_port(graph: MultiDiGraph, valve_node: str) -> Optional[int]:
+    """Gets the unused ports on a given valve.
+
+    Args:
+        graph (MultiDiGraph): Graph to check
+        valve_node (str): Valve to check
+
+    Returns:
+        Optional[int]: Unused port, none if not found
+    """
+
     used_ports = []
-    # Get connected valve positions.
+    # Get connected valve positions (In edges).
     for _, _, edge_data in graph.in_edges(valve_node, data=True):
-        if 'port' in edge_data:
-            used_ports.append(int(edge_data['port'][1]))
+        if "port" in edge_data:
+            used_ports.append(str(edge_data["port"][1]))
 
+    # Get connected valve positions (Out edges).
     for _, _, edge_data in graph.out_edges(valve_node, data=True):
-        if 'port' in edge_data:
-            used_ports.append(int(edge_data['port'][0]))
+        if "port" in edge_data:
+            used_ports.append(str(edge_data["port"][0]))
 
     # Return first found unconnected valve positions.
-    for i in range(-1, 6):  # Possible valve ports are -1, 0, 1, 2, 3, 4, 5.
-        if i not in used_ports:
-            return i
+    for i in range(0, 6):  # Possible valve ports are 0, 1, 2, 3, 4, 5.
+        if str(i) not in used_ports:
+            return str(i)
+
+    # None found
     return None
 
+
 def get_pneumatic_controller(
-    graph: MultiDiGraph,
-    vessel: Optional[str] = None,
-    port: Optional[str] = None
-    ) -> Tuple[str, int]:
-    """Given vessel, return pneumatic controller node that is a direct neighbour
-    of the vessel in the graph, with the pneumatic controller channel number.
+    graph: MultiDiGraph, vessel: str = None, port: str = None
+) -> tuple[str, int]:
+    """Given vessel, return pneumatic controller node that is a direct
+    neighbour of the vessel in the graph, with the pneumatic controller
+    port number.
 
     Args:
         vessel (str): Vessel to find attached pneumatic controller
@@ -57,39 +96,109 @@ def get_pneumatic_controller(
     Returns:
         Tuple[str, int]: (pneumatic_controller_node, pneumatic_controller_port)
     """
+
+    controller, controller_port, vessel_port = None, None, None
+
     if not vessel:
         for node in graph.nodes:
-            if graph.nodes[node]['class'] == 'PneumaticController':
-                manifold_name = node
-                return manifold_name, None
-    
+            if graph.nodes[node]["class"] == "BaristaBotPneumaticController":
+                return node, None
+
     for src_node, _, info in graph.in_edges(vessel, data=True):
-        if graph.nodes[src_node]['class'] == 'PneumaticController':
+        if graph.nodes[src_node]["class"] == "BaristaBotPneumaticController":
+            controller = src_node
+            controller_port, vessel_port = info["port"]
+
             if port is None:
-                port = info['port'][0]
-                manifold_name = src_node
-                return manifold_name, port
-    
-            else:
-                return None, port
-    
-def get_heater_chiller(graph, node):
+                return src_node, controller_port
+
+            elif port == vessel_port:
+                return src_node, controller_port
+
+    return controller, controller_port
+
+
+def get_heater_chiller(graph: MultiDiGraph, node: str) -> tuple[str, str]:
+    """Gets the Heater and Chiller nodes from the graph.
+
+    Args:
+        graph (MultiDiGraph): Graph to check
+        node (str): Node to check
+
+    Returns:
+        Tuple[str, str]: Heater and Chiller
+    """
     heater, chiller = None, None
-    neighbors = undirected_neighbors(graph, node)
+
+    # Get all neighbors of the node
+    neighbors = graph.undirected_neighbors(node)
+
+    # Device is its own heater/chiller
+    if graph.nodes[node]["class"] in HEATER_CLASSES:
+        heater = node
+    if graph.nodes[node]["class"] in CHILLER_CLASSES:
+        chiller = node
+
+    # Iterate through each neighbor
     for neighbor in neighbors:
-        if graph.nodes[neighbor]['class'] in HEATER_CLASSES:
+        # Found a heater
+        if graph.nodes[neighbor]["class"] in HEATER_CLASSES:
             heater = neighbor
-        elif graph.nodes[neighbor]['class'] in CHILLER_CLASSES:
+
+        # Found a chiller
+        elif graph.nodes[neighbor]["class"] in CHILLER_CLASSES:
             chiller = neighbor
+
     return heater, chiller
+
+
+def get_buffer_flask(graph: MultiDiGraph, vessel: str, return_single=True) -> str:
+    """Get buffer flask closest to given vessel.
+
+    Args:
+        vessel (str): Node name in graph.
+
+    Returns:
+        str: Node name of buffer flask (unused reactor) nearest vessel.
+    """
+    # Get all reactor IDs
+    flasks = [
+        flask for flask, data in graph_flasks(graph, data=True) if not data["chemical"]
+    ]
+
+    # From remaining reactor IDs, return nearest to vessel.
+    if flasks:
+        if len(flasks) == 1:
+            return flasks[0] if return_single else [flasks[0]]
+
+        # More than one flask
+        else:
+            shortest_paths = []
+            for flask in flasks:
+                shortest_paths.append(
+                    (
+                        flask,
+                        shortest_path_length(graph, source=vessel, target=flask),
+                    )
+                )
+
+            if return_single:
+                return sorted(shortest_paths, key=lambda x: x[1])[0][0]
+
+            else:
+                return [item[0] for item in sorted(shortest_paths, key=lambda x: x[1])]
+
+    return None if return_single else [None, None]
+
 
 def get_nearest_node(
     graph: MultiDiGraph,
     src: str,
     target_vessel_class: str,
     src_port: Optional[str] = None,
+    through: Optional[str] = None,
 ) -> str:
-    """Gets the nearest node from the src of target vessel class
+    """Gets the nearest node from the src of target vessel class.
 
     Args:
         graph (MultiDiGraph): Graph to check
@@ -104,16 +213,17 @@ def get_nearest_node(
     Returns:
         str: Nearest node of vessel class
     """
+
     # Make graph undirected so actual closest waste vessels are found, not
     # closest in liquid flow path. As long as vessels are all attached to a
     # valve which is attached to a waste vessel this should be fine.
     target_vessels = [
-        node for node in graph.nodes()
-        if (graph.nodes[node]['class']
-            == target_vessel_class)
+        node
+        for node in graph.nodes()
+        if (graph.nodes[node]["class"] == target_vessel_class)
     ]
 
-    # Make shortest lenght huge on purpose
+    # Make shortest length huge on purpose
     shortest_path_found = 100000
     closest_target_vessel = None
 
@@ -124,19 +234,31 @@ def get_nearest_node(
             if src_port is None:
                 # Calculate shortest path
                 shortest_path_to_target_vessel = shortest_path_length(
-                graph, source=src, target=target_vessel)
-            
+                    graph, source=src, target=target_vessel
+                )
+                if through:
+                    path_1 = shortest_path_length(
+                        graph,
+                        source=src,
+                        target=through,
+                    )
+                    path_2 = shortest_path_length(
+                        graph,
+                        source=through,
+                        target=target_vessel,
+                    )
+                    shortest_path_to_target_vessel = path_1 + path_2
+
             # Src port specified, filter out paths with invalid ports before
             # looking for shortest path length.
             else:
                 # Get all paths
-                paths = list(all_simple_paths(
-                    graph, source=src, target=target_vessel))
+                paths = list(all_simple_paths(graph, source=src, target=target_vessel))
 
                 # Get valid first edges in path
                 valid_first_edges = []
                 for edge_src, edge_dest, data in graph.edges(data=True):
-                    if edge_src == src and data['port'][0] == src_port:
+                    if edge_src == src and data["port"][0] == src_port:
                         valid_first_edges.append((edge_src, edge_dest))
 
                 # Filter out paths with invalid src ports
@@ -147,22 +269,23 @@ def get_nearest_node(
 
                 # Get shortest path with valid ports
                 if paths:
-                    shortest_path_to_target_vessel = min(
-                        [len(path) for path in paths])
-            
+                    shortest_path_to_target_vessel = min(len(path) for path in paths)
+
             # Shortest so far, set target vessel to node
             if shortest_path_to_target_vessel < shortest_path_found:
                 shortest_path_found = shortest_path_to_target_vessel
                 closest_target_vessel = target_vessel
-        
+
         except NetworkXNoPath:
             pass
 
+    # Return node with the shortest path found
     return closest_target_vessel
 
+
 def get_vessel_stirrer(graph: MultiDiGraph, vessel: str) -> Optional[str]:
-    """Get any stirrer attached to given vessel
-    Heaters can be stirrers in the case of stirrer hot plates
+    """Get any stirrer attached to given vessel Heaters can be stirrers
+    in the case of stirrer hot plates.
 
     Args:
         graph (MultiDiGraph): Graph to search
@@ -174,25 +297,26 @@ def get_vessel_stirrer(graph: MultiDiGraph, vessel: str) -> Optional[str]:
 
     stirrer_neighbors, heater_neighbors = [], []
     stirrer = None
-    
+
     # Iterate through each neighbor node of the vessel
-    for neighbor, data in undirected_neighbors(graph, vessel, data=True):
+    for neighbor, data in graph.undirected_neighbors(vessel, data=True):
         # Found a stirrer
-        if data['class'] in STIRRER_CLASSES:
+        if data["class"] in STIRRER_CLASSES:
             stirrer_neighbors.append(neighbor)
         # Found a heater
-        elif data['class'] in HEATER_CLASSES:
+        elif data["class"] in HEATER_CLASSES:
             heater_neighbors.append(neighbor)
-    
+
     # Return first stirrer found
     if stirrer_neighbors:
         return stirrer_neighbors[0]
-    
+
     # Return first heater/stirrer found
     elif heater_neighbors:
         stirrer = heater_neighbors[0]
-    
+
     return stirrer
+
 
 def get_reagent_vessel(graph: MultiDiGraph, reagent: str) -> Optional[str]:
     """Get vessel containing given reagent.
@@ -205,12 +329,14 @@ def get_reagent_vessel(graph: MultiDiGraph, reagent: str) -> Optional[str]:
     """
 
     for node, data in graph.nodes(data=True):
-        if data['class'] == CHEMPUTER_FLASK:
-            if data['chemical'] == reagent:
+        if data["class"] == CHEMPUTER_FLASK:
+            if data["chemical"] == reagent:
                 return node
+
     return None
 
-def get_backbone(graph, ordered=False):
+
+def get_backbone(graph: MultiDiGraph, ordered: bool = False) -> list[str]:
     """Get list of all valves that have a pump attached.
 
     Args:
@@ -223,55 +349,19 @@ def get_backbone(graph, ordered=False):
     Returns:
         List[str]: List of all backbone valves
     """
-    
-    backbone = []
-    
-    # Iterate through all valves
-    for valve in graph_valves(graph):
-        has_pump = False
-        for _, neighbor_data in undirected_neighbors(
-                graph, valve, data=True):
-            if neighbor_data['class'] == "ChemputerTricontC3000":
-                has_pump = True
-                break
-        if has_pump:
-            backbone.append(valve)
+    backbone = graph.find_backbone()
 
-    # Order not important just return
-    if not ordered:
-        return backbone
+    clean_backbone = []
 
-    # Order from start to finish
-    else:
-        backbone_end_valves = get_backbone_end_valves(graph, backbone)
-        if len(backbone_end_valves) == 2:
-            start = backbone_end_valves[0]
-            end = backbone_end_valves[1]
-            if graph.nodes[start]['x'] > graph.nodes[end]['x']:
-                start = backbone_end_valves[1]
-                end = backbone_end_valves[0]
-            ordered_backbone = [start]
-            node = start
-            while node != end:
-                for neighbor in undirected_neighbors(graph, node):
-                    if (neighbor in backbone
-                            and neighbor not in ordered_backbone):
-                        node = neighbor
-                        ordered_backbone.append(node)
-                        break
-            return ordered_backbone
+    for node in backbone:
+        node_class = graph.nodes[node]["class"]
+        if node_class in VALID_PUMPS + VALID_VALVES:
+            clean_backbone.append(node)
 
-        elif len(backbone_end_valves) == 1:
-            return backbone_end_valves
+    return clean_backbone
 
-        else:
-            raise XDLError(
-                f'No backbone found.\n\
-Backbone end valves: {backbone_end_valves}\n\
-Backbone valves: {backbone}.'
-            )
 
-def get_backbone_end_valves(graph, backbone):
+def get_backbone_end_valves(graph: MultiDiGraph, backbone: list[str]) -> list[str]:
     """Get two valves at each end of backbone.
 
     Args:
@@ -283,17 +373,29 @@ def get_backbone_end_valves(graph, backbone):
     """
 
     backbone_end_valves = []
+
+    if len(backbone) == 1:
+        return [backbone[0], backbone[0]]
+
+    # iterate through all backbone valves
     for valve in backbone:
         valve_neighbors = 0
-        for neighbor, _ in undirected_neighbors(
-                graph, valve, data=True):
+
+        # Iterate through all neighbors of current valve
+        for neighbor, _ in graph.undirected_neighbors(valve, data=True):
+
+            # Neighbor is in backbone, increment counter
             if neighbor in backbone:
                 valve_neighbors += 1
+
+        # One neighbor, add to end valves
         if valve_neighbors == 1:
             backbone_end_valves.append(valve)
+
     return backbone_end_valves
 
-def get_waste_vessel(graph, vessel):
+
+def get_waste_vessel(graph: MultiDiGraph, vessel: str, through: str = None) -> str:
     """Get nearest waste vessel to node.
 
     Args:
@@ -304,14 +406,24 @@ def get_waste_vessel(graph, vessel):
         str: Waste vessel
     """
 
+    # Get waste vessel from valve
     waste = get_waste_on_valve(graph, vessel)
+
+    # Can't find on valve, get nearest waste
     if not waste:
-        waste = get_nearest_node(graph, vessel, CHEMPUTER_WASTE)
+        waste = get_nearest_node(
+            graph=graph,
+            src=vessel,
+            target_vessel_class=CHEMPUTER_WASTE,
+            through=through,
+        )
+
     return waste
 
-def get_waste_on_valve(graph, vessel):
-    """Get waste vessel connected to backbone valve connected to node. If
-    node given is a backbone valve just use that.
+
+def get_waste_on_valve(graph: MultiDiGraph, vessel: str) -> Optional[str]:
+    """Get waste vessel connected to backbone valve connected to node.
+    If node given is a backbone valve just use that.
 
     Args:
         graph (MultiDiGraph): Graph to check
@@ -322,19 +434,21 @@ def get_waste_on_valve(graph, vessel):
     """
 
     # Vessel is valve
-    if graph.nodes[vessel]['class'] == "ChemputerTricontC3000":
+    if graph.nodes[vessel]["class"] == "ChemputerTricontC3000":
         return _waste_on_valve(graph, vessel)
 
-    # vessel is not valve, find connected valve then find waste.
+    # Vessel is not valve, find connected valve then find waste.
     else:
-        for node, data in undirected_neighbors(graph, vessel, data=True):
-            if data['class'] == "ChemputerTricontC3000":
+        for node, data in graph.undirected_neighbors(vessel, data=True):
+            if data["class"] == "ChemputerTricontC3000":
                 waste = _waste_on_valve(graph, node)
                 if waste:
                     return waste
+
     return None
 
-def _waste_on_valve(graph, valve):
+
+def _waste_on_valve(graph: MultiDiGraph, valve: str) -> Optional[str]:
     """Used by get_waste_on_valve to get waste connected to given valve.
 
     Args:
@@ -349,21 +463,23 @@ def _waste_on_valve(graph, valve):
     waste = None
 
     # Iterate through all neighbors of the valve
-    for valve_neighbor, valve_neighbor_data in undirected_neighbors(
-        graph, valve, data=True
+    for valve_neighbor, valve_neighbor_data in graph.undirected_neighbors(
+        valve, data=True
     ):
         # Found a waste vessel
-        if valve_neighbor_data['class'] == CHEMPUTER_WASTE:
+        if valve_neighbor_data["class"] == CHEMPUTER_WASTE:
             waste = valve_neighbor
-        elif valve_neighbor_data['class'] == "ChemputerTricontC3000":
+        elif valve_neighbor_data["class"] == "ChemputerTricontC3000":
             has_pump = True
         if has_pump and waste:
             return waste
+
     return None
 
-def get_flush_tube_vessel(graph, vessel) -> Optional[str]:
-    """Look for gas vessel to flush tube with after Add steps. Vessel must be on
-    the backbone.
+
+def get_flush_tube_vessel(graph: MultiDiGraph, vessel: str) -> Optional[str]:
+    """Look for gas vessel to flush tube with after Add steps. Vessel
+    must be on the backbone.
 
     Args:
         graph (MultiDiGraph): Graph to check
@@ -373,48 +489,57 @@ def get_flush_tube_vessel(graph, vessel) -> Optional[str]:
         str: Flask to use for flushing tube.
             Preference is nitrogen > air > None.
     """
-    inert_gas_flasks = []
-    air_flasks = []
+    inert_gas_flasks, air_flasks = [], []
+
+    # Iterate through all backbone valves
     for valve in get_backbone(graph):
-        for neighbor, data in undirected_neighbors(graph, valve, data=True):
-            if data['class'] == CHEMPUTER_FLASK:
-                for element in data['chemical'].lower().split():
-                    if element in INERT_GAS_SYNONYMS:
-                        inert_gas_flasks.append(neighbor)
+        # Find all vessels that contain inert gas or air
+        for neighbor, data in graph.undirected_neighbors(valve, data=True):
+            if data["class"] == CHEMPUTER_FLASK:
+                if data["chemical"].lower() in INERT_GAS_SYNONYMS:
+                    inert_gas_flasks.append(neighbor)
 
-                    elif element == AIR:
-                        air_flasks.append(neighbor)
+                elif data["chemical"].lower() == AIR:
+                    air_flasks.append(neighbor)
 
+    # Inert gas flasks were found
     if inert_gas_flasks:
+        # Only one, return
         if len(inert_gas_flasks) == 1:
             return inert_gas_flasks[0]
-        else:
-            path_lengths = {}
-            for inert_gas_flask in inert_gas_flasks:
-                path_lengths[inert_gas_flask] = shortest_path_length(
-                    graph, inert_gas_flask, vessel)
-            
-            sorted_dict = dict(sorted(path_lengths.items(), key=lambda item: item[1]))
-            return list(sorted_dict)[0]
 
+        # More than one, get the closest one
+        else:
+            path_lengths = []
+            for inert_gas_flask in inert_gas_flasks:
+                path_lengths.append(
+                    (
+                        inert_gas_flask,
+                        shortest_path_length(graph, inert_gas_flask, vessel),
+                    )
+                )
+            return sorted(path_lengths, key=lambda x: x[1])[0][0]
+
+    # Flasks contianing air found
     elif air_flasks:
+        # Only one, return that
         if len(air_flasks) == 1:
             return air_flasks[0]
+
+        # More than one, return the closest one
         else:
             path_lengths = []
             for air_flask in air_flasks:
                 path_lengths.append(
-                    air_flask,
-                    shortest_path_length(
-                        graph, air_flask, vessel
-                    )
+                    (air_flask, shortest_path_length(graph, air_flask, vessel))
                 )
             return sorted(air_flasks, key=lambda x: x[1])[0][0]
 
     return None
 
-def get_chempiler(graph: MultiDiGraph, device_modules: List = []) -> Chempiler:
-    """Creates a Chempiler object
+
+def get_chempiler(graph: MultiDiGraph, device_modules: list = None) -> Chempiler:
+    """Creates a Chempiler object.
 
     Args:
         graph (MultiDiGraph): Chempiler graph
@@ -427,14 +552,16 @@ def get_chempiler(graph: MultiDiGraph, device_modules: List = []) -> Chempiler:
 
     return Chempiler(
         experiment_code="null",
-        output_dir='',
+        output_dir="",
         simulation=True,
-        device_modules=[ChemputerAPI, commanduinolabware] + device_modules,
-        graph_file=graph
+        device_modules=[ChemputerAPI, SerialLabware, commanduinolabware]
+        + device_modules,
+        graph_file=graph,
     )
 
+
 def get_vessel_type(graph: MultiDiGraph, vessel: str) -> Optional[str]:
-    """Gets the type of vessel from the graph
+    """Gets the type of vessel from the graph.
 
     Args:
         graph (MultiDiGraph): Graph to check
@@ -445,23 +572,33 @@ def get_vessel_type(graph: MultiDiGraph, vessel: str) -> Optional[str]:
     """
 
     # Get the vessel type
-    vessel_class = graph.nodes[vessel]['class']
+    vessel_class = graph.nodes[vessel]["class"]
+
+    # Determine type
+    if vessel_class in REACTIONWARE_GLASS:
+        if vessel_class in FILTER_CLASSES:
+            return "reactionware filter"
+        elif vessel_class in REACTOR_CLASSES:
+            return "reactionware reactor"
     if vessel_class in FILTER_CLASSES:
-        return 'filter'
+        return "filter"
     elif vessel_class in REACTOR_CLASSES:
-        return 'reactor'
+        return "reactor"
     elif vessel_class in SEPARATOR_CLASSES:
-        return 'separator'
+        return "separator"
     elif vessel_class in FLASK_CLASSES:
-        return 'flask'
+        return "flask"
+    # Type not found
     return None
 
-def get_syringe(graph, src, dest):
-    """Determines if a node has a syringe attatched to it
+
+def get_syringe(graph: MultiDiGraph, src: str, dest: str):
+    """Determines if a node has a syringe attatched to it.
 
     Args:
         graph (MultiDiGraph): Graph to check
-        vessel (str): Node to check for
+        src (str): source of movement
+        dest (str): destination
 
     Returns:
         neighbor: pump attatched
@@ -469,14 +606,14 @@ def get_syringe(graph, src, dest):
 
     # Try and find all shortest paths from one node to another
     try:
-        paths = [p for p in nx.all_simple_paths(graph, src, dest)]
+        paths = list(all_simple_paths(graph, src, dest))
     except NetworkXNoPath:
         raise NetworkXNoPath
-    
+
     for path in paths.copy():
         if path[0] == src and path[-1] == dest:
             for node in path[1:-1]:
-                if graph.nodes[node]['class'] == 'ChemputerTricontC3000':
+                if graph.nodes[node]["class"] == "ChemputerTricontC3000":
                     pass
                 else:
                     paths.remove(path)
@@ -484,12 +621,12 @@ def get_syringe(graph, src, dest):
 
     shortest_path = min(paths, key=lambda x: len(x))
     last_syringe = shortest_path[-2]
-    
+
     return last_syringe
 
 
 def node_in_graph(graph: MultiDiGraph, node: str) -> bool:
-    """Determines if a node is present within the graph
+    """Determines if a node is present within the graph.
 
     Args:
         graph (MultiDiGraph): Graph to check
@@ -500,6 +637,7 @@ def node_in_graph(graph: MultiDiGraph, node: str) -> bool:
     """
 
     return node in graph.nodes()
+
 
 def graph_flasks(graph, data=False) -> str:
     """Generator to iterate through all ChemputerFlasks in graph.
@@ -512,8 +650,8 @@ def graph_flasks(graph, data=False) -> str:
         str: Flask from the graph
     """
 
-    for item in graph_iter_class(graph, CHEMPUTER_FLASK, data=data):
-        yield item
+    yield from graph_iter_class(graph, CHEMPUTER_FLASK, data=data)
+
 
 def graph_valves(graph: MultiDiGraph, data: bool = False) -> str:
     """Generator to iterate through all ChemputerValves in graph.
@@ -522,13 +660,13 @@ def graph_valves(graph: MultiDiGraph, data: bool = False) -> str:
         graph (MultiDiGraph): Graph
         data (bool): Give node data in (node, data) tuple. Defaults to False.
     """
-    for item in graph_iter_class(graph, "ChemputerTricontC3000", data=data):
-        yield item
+    yield from graph_iter_class(graph, "ChemputerTricontC3000", data=data)
+
 
 def graph_iter_class(
-    graph: MultiDiGraph, target_class: Union[List, str], data: bool = False
-) -> Tuple[str, Dict[str, str]]:
-    """Iterates through all classes in the graph
+    graph: MultiDiGraph, target_class: Union[list, str], data: bool = False
+) -> tuple[str, dict[str, str]]:
+    """Iterates through all classes in the graph.
 
     Args:
         graph (MultiDiGraph): Graph to check
@@ -545,13 +683,14 @@ def graph_iter_class(
 
     # Iterate through nodes looking for nodes with target class.
     for node, node_data in graph.nodes(data=True):
-        if node_data['class'] in target_class:
+        if node_data["class"] in target_class:
             if data:
                 yield node, node_data
             else:
                 yield node
 
-def graph_wastes(graph: Dict, data: bool = False) -> str:
+
+def graph_wastes(graph: MultiDiGraph, data: bool = False) -> str:
     """Generator to iterate through all ChemputerWastes in graph.
 
     Args:
@@ -562,21 +701,65 @@ def graph_wastes(graph: Dict, data: bool = False) -> str:
         str: Valve from the graph
     """
 
-    for item in graph_iter_class(graph, CHEMPUTER_WASTE, data=data):
-        yield item
+    yield from graph_iter_class(graph, CHEMPUTER_WASTE, data=data)
+
+
+def graph_filters(graph: MultiDiGraph, data: bool = False) -> str:
+    """Generator to iterate through all ChemputerFilters in graph.
+
+    Args:
+        graph (MultiDiGraph): Graph
+        data (bool): Give node data in (node, data) tuple. Defaults to False.
+
+    Yields:
+        str: Valve from the graph
+    """
+
+    yield from graph_iter_class(graph, FILTER_CLASSES, data=data)
+
+
+def graph_reactors(graph: dict, data: bool = False) -> str:
+    """Generator to iterate through all ChemputerReactors in graph.
+
+    Args:
+        graph (MultiDiGraph): Graph
+        data (bool): Give node data in (node, data) tuple. Defaults to False.
+
+    Yields:
+        str: Valve from the graph
+    """
+
+    yield from graph_iter_class(graph, REACTOR_CLASSES, data=data)
+
+
+def graph_separators(graph: dict, data: bool = False) -> str:
+    """Generator to iterate through all ChemputerSeparators in graph.
+
+    Args:
+        graph (MultiDiGraph): Graph
+        data (bool): Give node data in (node, data) tuple. Defaults to False.
+
+    Yields:
+        str: Valve from the graph
+    """
+
+    yield from graph_iter_class(graph, CHEMPUTER_SEPARATOR, data=data)
+
 
 #####################
 #   Reactionware    #
 #####################
 
-def get_reactionware_path(graph: MultiDiGraph, src: str, dest:str = None): 
-    """
-    Get the path to follow to transfer liquids within the monolitic reactionware
-    
+
+def get_reactionware_path(graph: MultiDiGraph, src: str, dest: str = None):
+    """Get the path to follow to transfer liquids within the monolitic
+    reactionware.
+
     Args:
         src: (str) module source
-        dest: (str) destination module. Defaults collector cartridge, which should be the last cartrdige
-    
+        dest: (str) destination module.
+            Defaults collector cartridge, which should be the last cartridge
+
     Returns:
         path, ports: (list)
     """
@@ -584,38 +767,38 @@ def get_reactionware_path(graph: MultiDiGraph, src: str, dest:str = None):
     ports = []
     # Get last reactionware module from src if dest not defined
     if not dest:
-        dest = get_last_reactionware(graph,src)
+        dest = get_last_reactionware(graph, src)
     # If src is already a collector
     if src == dest:
-        _, port = get_pneumatic_controller(graph,src)
+        _, port = get_pneumatic_controller(graph, src)
         ports.append(port)
         return src, ports
     try:
         # Get all paths from src to dest
-        paths = [p for p in nx.all_simple_paths(graph, src, dest)] 
+        paths = list(all_simple_paths(graph, src, dest))
         # Get short path
         path = paths[0]
         for item in path:
             # Get ports to the manifold
-            _, port = get_pneumatic_controller(graph,item)
+            _, port = get_pneumatic_controller(graph, item)
             ports.append(port)
-        return path, ports 
-    except NetworkXNoPath: 
+        return path, ports
+    except NetworkXNoPath:
         raise NetworkXNoPath
 
-def get_reactionware_tree(graph: MultiDiGraph, vessel: str): 
-    """
-    Gets all the reactionware monoliths prior to the src
-        
+
+def get_reactionware_tree(graph: MultiDiGraph, vessel: str):
+    """Gets all the reactionware monoliths prior to the src.
+
     Returns:
         path: (list)
     """
-    # Keep orignal vessel name. Vessel will be renamed 
+    # Keep orignal vessel name. Vessel will be renamed
     # during predecssor search
     original_vessel = vessel
 
     # Set flag for breaking loop
-    done_p = False 
+    done_p = False
     # Past modules of vessel. Vessel can't be connected to it
     prior_modules = []
     prior_ports = []
@@ -623,60 +806,55 @@ def get_reactionware_tree(graph: MultiDiGraph, vessel: str):
     foward_modules = []
     ports_foward = []
     # Iterate through predecessors nodes
-    while True: 
-        if not done_p: 
-            length = len(prior_modules) 
+    while True:
+        if not done_p:
+            length = len(prior_modules)
             # Get all predecessors from vessel
-            predecessor_list = [n for n in graph.predecessors(vessel)]
+            predecessor_list = list(graph.predecessors(vessel))
             for node in predecessor_list:
                 # Add reactionware modules to prior modules
-                if graph.nodes[node]['class'] == "Reactionware":
+                if graph.nodes[node]["class"] in REACTIONWARE_CLASSES:
                     # Add prior modules and ports
                     prior_modules.append(node)
-                    # Any successors of those previous modules
-                    branch_list = [n for n in graph.successors(node)]
-                    # If reactionware is branched, add to prior modules all the different branches
-                    for branch in branch_list:
-                        if branch != original_vessel and graph.nodes[branch]['class'] == "Reactionware":
-                            if branch not in branch_list:
-                                # Add prior modules and ports
-                                prior_modules.append(branch)
                     # Go to the next module
-                    vessel = node 
+                    vessel = node
             # Stop if there is no prior modules, or if count did not increase
-            if len(prior_modules) == length or len(prior_modules) == 0: 
-                done_p = True 
-                break 
-        else: 
-            break 
-    
+            if len(prior_modules) == length or len(prior_modules) == 0:
+                done_p = True
+                break
+        else:
+            break
+
     # Add ports to modules
     for module in prior_modules:
-        _, port = get_pneumatic_controller(graph,module)
+        _, port = get_pneumatic_controller(graph, module)
         prior_ports.append(port)
 
     # Foward modules
-
     # Get the last module, based on the original vessel
     last_reactionware = get_last_reactionware(graph, original_vessel)
     # Get path (inlcuding ports) to the last module
-    foward_modules, ports_foward = get_reactionware_path(graph,original_vessel,last_reactionware)
-    
+    foward_modules, ports_foward = get_reactionware_path(
+        graph, original_vessel, last_reactionware
+    )
+
     return prior_modules, prior_ports, foward_modules, ports_foward
 
+
 def get_trap_waste(graph):
-    """Get vacuum trap vessel connected to backbone valve connected to node. 
-    """
+    """Get vacuum trap vessel connected to backbone valve connected to
+    node."""
     for node in graph.nodes:
-        if graph.nodes[node]['name'] == "Trap":
+        if graph.nodes[node]["name"] == "Trap":
             trap = node
-        if graph.nodes[node]['name'] == 'collector':
+        if graph.nodes[node]["name"] == "collector":
             collector = node
-    
+
     return trap, collector
 
+
 def get_last_reactionware(graph: MultiDiGraph, vessel: str):
-    """Return last reactionware in the monolith 
+    """Return last reactionware in the monolith
     Args:
         vessel (str): Vessel to find the last reactionware connected to
         graph (MultiDiGraph): Graph containing reactionware monolith
@@ -684,65 +862,251 @@ def get_last_reactionware(graph: MultiDiGraph, vessel: str):
         vessel
     """
     while True:
-        neighbor_list = [n for n in graph.successors(vessel)]
+        neighbor_list = list(graph.successors(vessel))
         if len(neighbor_list) > 0:
             neighbor = neighbor_list[0]
-            if graph.nodes[vessel]['class'] == "Reactionware" and \
-                graph.nodes[neighbor]['class'] == "Reactionware":
+            if (
+                graph.nodes[vessel]["class"] in REACTIONWARE_CLASSES
+                and graph.nodes[neighbor]["class"] in REACTIONWARE_CLASSES
+            ):
                 vessel = neighbor
             else:
                 break
         else:
             break
-    return vessel    
+    return vessel
 
-def get_sensors_ports(graph: MultiDiGraph):
-    """Return last reactionware in the monolith 
+
+def get_sensors(graph: MultiDiGraph) -> list[str]:
+    """Return all the sensors present in the graph
     Args:
-        vessel (str): Vessel to find the last reactionware connected to
-        graph (MultiDiGraph): Graph containing reactionware monolith
+        graph (MultiDiGraph): Graph to get node information from.
     Returns:
-        vessel
+        sensors (list)
     """
     sensors = []
-    for _, node in graph.nodes(data=True):
-        if "sensor" in node:
-            _, port = get_pneumatic_controller(graph,node['name'])
-            sensors.append(port)
+    for node in graph.nodes():
+        if graph.nodes[node]["class"] in SENSOR_CLASSES:
+            sensors.append(node)
     return sensors
+
+
+def get_node_temp_range(graph: MultiDiGraph, node: str) -> tuple[float, float]:
+    """Get minimum / maximum temperature that given node can heat or
+    chill to. Assumes node is a heater or a chiller.
+
+    Args:
+        graph (MultiDiGraph): Graph to get node information from.
+        node (str): Node to find temperature range for.
+
+    Returns:
+        Tuple[float, float]: Temperature range node can heat / chill to in
+        ``(min_temp, max_temp)`` tuple.
+    """
+    min_temp, max_temp = None, None
+    node_props = graph.nodes[node]
+
+    # Look for min temp given in graph
+    if "min_temp" in node_props and node_props["min_temp"] not in ["", None]:
+        min_temp = float(node_props["min_temp"])
+
+    # No min temp in graph so use hardcoded min temp
+    else:
+        node_class = node_props["class"]
+        if node_class == POLAR_BEAR_MAX_TEMP:
+            min_temp = POLAR_BEAR_MIN_TEMP
+        if node_class in IKA_RCT_DIGITAL + IKA_RET_CONTROL_VISC:
+            min_temp = CHILLER_MIN_TEMP
+
+    # Look for max temp given in graph
+    if "max_temp" in node_props and node_props["max_temp"] not in ["", None]:
+        max_temp = float(node_props["max_temp"])
+
+    # No max temp in graph so use hardcoded max temp
+    else:
+        node_class = node_props["class"]
+        if node_class == POLAR_BEAR_MAX_TEMP:
+            max_temp = POLAR_BEAR_MAX_TEMP
+        if node_class in IKA_RCT_DIGITAL + IKA_RET_CONTROL_VISC:
+            max_temp = HEATER_MAX_TEMP
+
+    return min_temp, max_temp
+
+
+def get_temperature_controller_sensor(
+    graph: MultiDiGraph, temperature_controller: str
+) -> str:
+    """Get sensor type to use for reading temperature. 'internal' or
+    'external'.
+
+    Args:
+        graph (MultiDiGraph): Graph object with all availalbe nodes in the
+                              system.
+        temperature_controller (str): Name of the temperature controller node.
+
+    Exceptions:
+        raises XDLGraphError when there is no valid definition of a temperature
+            probe.
+    """
+
+    node = graph.nodes[temperature_controller]
+    sensor = node.get("temp_sensor", False)
+    # Default to 'external' for hotplates to align with SL1 behaviour, and cause
+    # clear error rather than hard-to-trace failure of synthesis. This is only
+    # relevant to old graphs that have not been loaded and saved in ChemIDE
+    # since the `temp_sensor` prop was added.
+    if sensor not in VALID_TEMPERATURE_SENSORS:
+        if not sensor:
+            msg = (
+                "No temperature probe has been defined for "
+                f"'{temperature_controller}' in the graph."
+            )
+        else:
+            # Turn the dictionary of valid sensors into a neat human-readable
+            # string.
+            valid_sensors = str(list(VALID_TEMPERATURE_SENSORS.keys()))
+            valid_sensors = " and".join(valid_sensors[1:-1].rsplit(",", 1))
+            msg = (
+                "An invalid value for the temperature probe of "
+                f"'{temperature_controller}' has been given in the "
+                f"graph. Valid values are {valid_sensors}. "
+                f"Received '{sensor}' instead."
+            )
+        raise XDLGraphError(msg)
+    return sensor
+
+
+def convert_sensor_type_to_pylabware2_code(
+    sensor: str, temperature_controller_class: Optional[str] = None
+) -> int:
+    """Converts the sensor type to the sensor code used in PyLabware2.
+
+    Args:
+        sensor (str): Temperature sensor. Currently supported types are
+            'internal' (PyLabware2 code '0') and 'external'
+            (PyLabware2 code '1').
+
+    Exceptions:
+        raises XDLExecutionError when there is no valid definition of a
+            temperature sensor.
+    """
+
+    if temperature_controller_class == POLAR_BEAR_PLUS:
+        sensor_code = VALID_POLAR_BEAR_TEMPERATURE_SENSORS.get(sensor, None)
+        return sensor_code
+
+    sensor_code = VALID_TEMPERATURE_SENSORS.get(sensor, None)
+    if sensor_code is None:
+        raise XDLInvalidTempSensorError(sensor)
+
+    return sensor_code
+
+
+def get_temperature_controller(graph: MultiDiGraph, node: str, temp: float = 25) -> str:
+    """Get temperature controller associated with given node. This will
+    either be the node itself or a neighboring node.
+
+    Args:
+        graph (MultiDiGraph): Graph to get temperature controller from.
+        node (str): Node to get temperature controller associated with it.
+            For example this can be a reactor or flask.
+    """
+
+    # Check if node is a temperature controller
+    node_class = graph.nodes[node]["class"]
+    if node_class in HEATER_CLASSES + CHILLER_CLASSES:
+        return node
+
+    # Find neighboring heater or chiller. Only check for rotavap for node not
+    # neighbors as rotavap can only heat itself.
+    else:
+        heater, chiller = None, None
+        for neighbor, data in graph.undirected_neighbors(node, data=True):
+            if data["class"] in HEATER_CLASSES:
+                heater = neighbor
+            elif data["class"] in CHILLER_CLASSES:
+                chiller = neighbor
+
+        # Try and use chiller
+        if chiller:
+            chiller_class = graph.nodes[chiller]["class"]
+            if (
+                chiller_class == POLAR_BEAR_PLUS
+                and POLAR_BEAR_MIN_TEMP <= temp <= POLAR_BEAR_MAX_TEMP
+            ):
+                return chiller
+            elif CHILLER_MIN_TEMP <= temp <= CHILLER_MAX_TEMP:
+                return chiller
+
+        # Try and use heater
+        elif heater and 18 <= temp <= HEATER_MAX_TEMP:
+            return heater
+        for neighbor, data in graph.undirected_neighbors(node, data=True):
+            if data["class"] in CHILLER_CLASSES + HEATER_CLASSES:
+                return neighbor
+
+    return None
+
+
+def get_stirring_controller(graph: MultiDiGraph, node: str) -> str:
+    """Get stirring controller associated with given node. This will
+    either be the node itself or a neighboring node.
+
+    Args:
+        graph (MultiDiGraph): Graph to get stirring controller from.
+        node (str): Node to get stirring controller associated with it.
+            For example this can be a reactor or flask.
+    """
+
+    # Check if node is a stirring controller
+    node_class = graph.nodes[node]["class"]
+    if node_class in STIRRER_CLASSES + HEATER_CLASSES:
+        return node
+
+    # Find neighboring stirring controller. Only check for rotavap for node not
+    # neighbors as rotavap can only provide stirring for itself.
+    else:
+        for neighbor, data in graph.undirected_neighbors(node, data=True):
+            if data["class"] in STIRRER_CLASSES + HEATER_CLASSES:
+                return neighbor
+
+    return None
 
 
 #####################
 #      SPPS         #
 #####################
 
-def clean_sequence(sequence: Dict[str,dict]) -> Dict[str, dict]:
-    """Cleans the parameters needed for SPPS synthesis 
+
+def clean_sequence(sequence: dict[str, dict]) -> dict[str, dict]:
+    """Cleans the parameters needed for SPPS synthesis
     Args:
         sequence (Dict): pepide sequence to be used
     """
-    
+
     # Remove peptide bound to resin
     sequence.popitem()
-    
+
     # fill out conditions
-    for amino_acid, params in sequence.items():
-        if not 'temp' in params.keys():
-            params['temp'] = PEPTIDE_DEFAULT_TEMP
-        if not 'time' in params.keys():
-            params['time'] = PEPTIDE_DEFAULT_TIME
-        if not 'couplings' in params.keys():
-            params['couplings'] = PEPTIDE_DEFAULT_TIME
+    for _amino_acid, params in sequence.items():
+        if "temp" not in params.keys():
+            params["temp"] = PEPTIDE_DEFAULT_TEMP
+        if "time" not in params.keys():
+            params["time"] = PEPTIDE_DEFAULT_TIME
+        if "couplings" not in params.keys():
+            params["couplings"] = PEPTIDE_DEFAULT_TIME
 
     return sequence
+
 
 #####################
 #      OSPS         #
 #####################
 
-def get_nucleobases_pumps(graph: MultiDiGraph, vessel: str) -> Dict:
-    """Gets all the syringes where the nucleobases will be added, 
-    to use them as mixing vessels before addition 
+
+def get_nucleobases_pumps(graph: MultiDiGraph, vessel: str) -> dict:
+    """Gets all the syringes where the nucleobases will be added,
+    to use them as mixing vessels before addition
     Args:
         graph (MultiDiGraph): graph containing location info
     Returns:
@@ -752,6 +1116,38 @@ def get_nucleobases_pumps(graph: MultiDiGraph, vessel: str) -> Dict:
 
     for node in graph.nodes(data=False):
         if node in NUCLEOBASES:
-            syringes[node] = get_syringe(graph,node,vessel) 
-    
+            syringes[node] = get_syringe(graph, node, vessel)
+
     return syringes
+
+
+def get_solvents(graph: MultiDiGraph) -> list[str]:
+    """Get list of common available solvents in the graph. Reagents list
+    and graph are searched for available solvents.
+
+    Args:
+        reagents (XDL): XDL object to get available solvents from.
+
+    Returns:
+        list[str]: List of common solvents contained in reagents.
+    """
+    solvents = []
+    # Iterate through each node in the graph
+    for node in graph.nodes():
+        # Get the node's properties
+        node_name = graph.nodes[node]["name"]
+        props = graph.nodes[node]
+
+        # Set type to the class property and create hardware component
+        props["type"] = props["class"]
+        # variable is not used at all?
+        # component = Component(node, props["type"])
+
+        # Default flasks with no chemical assigned to empty
+        if (
+            props["type"] == "ChemputerFlask"
+            and node_name.lower() in COMMON_SOLVENT_NAMES
+        ):
+            solvents.append(node_name)
+
+    return sorted(solvents)

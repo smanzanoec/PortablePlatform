@@ -1,8 +1,6 @@
-from typing import List
-
 #: Node classes that do not  affect parallelisation. For example waste vessels
 #: can always be moved to so don't include them in lock matrices.
-IGNORE_NODE_CLASSES: List[str] = ['ChemputerWaste']
+IGNORE_NODE_CLASSES: list[str] = ["ChemputerWaste"]
 
 #: Code indicating that a node is not used for a given step.
 NO_LOCK: int = 0

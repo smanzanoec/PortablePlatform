@@ -8,6 +8,6 @@ tested to a degree on Windows.
 
 Install from source::
 
-   git clone https://gitlab.com/croningroup/personal/smz/baristabotxdl.git
-   cd baristabotxdl
+   git clone https://gitlab.com/croningroup/personal/smz/BaristabotXDL.git
+   cd BaristabotXDL
    pip install -e .

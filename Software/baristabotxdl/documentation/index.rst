@@ -4,7 +4,7 @@
    contain the root `toctree` directive.
 
 ==========================
-ChemputerXDL documentation
+BaristabotXDL documentation
 ==========================
 
 These docs are largely auto-generated. For more useful docs related to XDL usage

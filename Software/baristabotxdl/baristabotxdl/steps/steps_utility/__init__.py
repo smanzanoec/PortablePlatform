@@ -2,9 +2,10 @@ from .cleaning import *
 from .general import *
 from .heatchill import *
 from .liquid_handling import *
-from .stirring import *
-from .vacuum import *
 from .pneumatic_controller import *
-from .purge import Purge, StartPurge, StopPurge
+from .purge import *
+from .separate_phases import SeparatePhases
 from .shutdown import Shutdown
 from .standby import Standby
+from .stirring import *
+from .vacuum import *

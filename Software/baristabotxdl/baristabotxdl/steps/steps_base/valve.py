@@ -1,8 +1,17 @@
-# For type annotations
-from typing import List, Optional, Tuple
+"""
+.. module:: steps-base.valve
+    :platform: Unix, Windows
+    :synopsis: Base steps for valve devices
+
+"""
+
+# XDL
 from xdl.steps.base_steps import AbstractBaseStep
 from xdl.utils.prop_limits import PropLimit
-from ..base_step import ChemputerStep
+
+# Relative
+from baristabotxdl.steps.base_step import ChemputerStep
+
 
 class CValveMoveToPosition(ChemputerStep, AbstractBaseStep):
     """Move valve to given position.
@@ -12,23 +21,20 @@ class CValveMoveToPosition(ChemputerStep, AbstractBaseStep):
         position (int): Position to move valve to.
     """
 
-    PROP_TYPES = {
-        'valve_name': str,
-        'position': int
-    }
+    PROP_TYPES = {"valve_name": str, "position": int}
 
     PROP_LIMITS = {
-        'position': PropLimit(
-            r'(0|1|2|3|4|5)',
+        "position": PropLimit(
+            r"(0|1|2|3|4|5)",
             hint='Expecting int from 0-5, e.g. "0", "5"',
-            default='0'
+            default="0",
         )
     }
 
     def __init__(self, valve_name: str, position: int, **kwargs) -> None:
         super().__init__(locals())
 
-    def locks(self, chempiler) -> Tuple[List[str], List[str], List[str]]:
+    def locks(self, chempiler) -> tuple[list[str], list[str], list[str]]:
         """Returns a series of locked nodes used by the Paralleliser.
 
         Args:
@@ -55,4 +61,5 @@ class CValveMoveToPosition(ChemputerStep, AbstractBaseStep):
         """
         valve = chempiler[self.valve_name]
         valve.move_to_position(self.position)
+
         return True
