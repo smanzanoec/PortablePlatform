@@ -1,0 +1,4 @@
+# Keep the install wheels. Ignore rebuild leftovers such as sdists.
+*
+!.gitignore
+!*.whl
