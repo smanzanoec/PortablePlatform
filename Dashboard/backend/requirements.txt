@@ -1,0 +1,14 @@
+# Public dependencies. For a reproducible install, pin exact versions from a
+# known-good environment with `pip freeze > backend/requirements.lock`.
+fastapi>=0.110
+uvicorn[standard]>=0.29
+sqlmodel>=0.0.16
+pandas>=2.0
+python-multipart>=0.0.9
+websockets>=12
+
+# Hardware and XDL execution also need the Chemputer packages, which are not on
+# PyPI. Install them into the same environment (or the one BBOT_PYTHON points to):
+#   ChemputerAPI, SerialLabware, chempiler, xdl, baristabotxdl
+# The dashboard starts without them; device and run endpoints return an error
+# explaining what is missing.
