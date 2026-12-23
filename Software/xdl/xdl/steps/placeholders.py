@@ -7,7 +7,7 @@ cross-platform standard.
 
 from typing import Callable
 import copy
-from .templates import (
+from xdl.steps.templates import (
     AbstractAddStep,
     AbstractAddSolidStep,
     AbstractCleanVesselStep,
@@ -23,6 +23,7 @@ from .templates import (
     AbstractIrradiateStep,
     AbstractPrecipitateStep,
     AbstractPurgeStep,
+    AbstractResetHandlingStep,
     AbstractRunColumnStep,
     AbstractSeparateStep,
     AbstractStartHeatChillStep,
@@ -33,9 +34,9 @@ from .templates import (
     AbstractStopPurgeStep,
     AbstractStopStirStep,
     AbstractTransferStep,
-    AbstractWashSolidStep
+    AbstractWashSolidStep,
 )
-from ..errors import XDLUnimplementedStepError
+from xdl.errors import XDLUnimplementedStepError
 
 def get_init_method(template_cls: type) -> str:
     """Create executable code string to define __init__ method.
@@ -72,7 +73,7 @@ def get_init_method(template_cls: type) -> str:
         s += f"{prop}='default', "
 
     # Add super call
-    s += f'):\n    {template_cls.__name__}.__init__(self, locals())'
+    s += f'**kwargs):\n    {template_cls.__name__}.__init__(self, locals())'
     return s
 
 def placeholder_step(template_cls: type) -> Callable:
@@ -186,6 +187,9 @@ class Precipitate:
 class Purge:
     pass
 
+@placeholder_step(AbstractResetHandlingStep)
+class ResetHandling:
+    pass
 @placeholder_step(AbstractRunColumnStep)
 class RunColumn:
     pass

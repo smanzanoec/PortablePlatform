@@ -1,12 +1,13 @@
 """Miscellaneous utilities. In future, it would be good to split this into
 separate modules with more meaningful names.
 """
-
-from typing import Any, Optional, Dict
+import os
 import json
+import re
+from typing import Any, Optional, Dict, Union
 from tabulate import tabulate
 
-from .prop_limits import (
+from xdl.utils.prop_limits import (
     PropLimit,
     TEMP_PROP_LIMIT,
     TIME_PROP_LIMIT,
@@ -15,11 +16,11 @@ from .prop_limits import (
     MASS_PROP_LIMIT,
     PRESSURE_PROP_LIMIT,
 )
-from ..constants import JSON_PROP_TYPE
-from ..errors import XDLSanityCheckError
+
+from xdl.constants import JSON_PROP_TYPE
+from xdl.errors import XDLSanityCheckError
 if False:
-    from ..steps import Step
-    from .xdl_base import XDLBase
+    from xdl.steps import Step, XDLBase
 
 def get_port_str(port: str) -> str:
     """Get str representing port for using in human_readable strings.
@@ -293,7 +294,7 @@ def steps_are_equal(step: 'Step', other_step: 'Step') -> bool:
     if step.name != other_step.name:
         return False
     for prop, val in step.properties.items():
-        if prop != 'children':
+        if prop != 'children' and prop != 'context':
             # Accept '' and None as being equal, otherwise JSON loading and
             # XML loading differ as JSON converts empty strings to None.
             if (val in accepted_none_values
@@ -380,3 +381,69 @@ def reagent_volumes_table(reagent_volumes: Dict[str, float]) -> str:
         headers=['Reagent', 'Volume Used'],
         tablefmt='pretty'
     )
+
+def synthesis_id(procedure_attrs: Dict) -> Optional[str]:
+    """Obtains and validates the 'id' attribute of the
+    'Synthesis' section. If no id is found, the id attribute
+    of the XDL object will be set to 'None'.
+
+    Exceptions:
+        Raises ValueError if an invalid value for the 'id'
+         attribute has been specified.
+    """
+    # Regex the string for the synthsis id has to adhere to.
+    rx = (r"^[^0-9.!#$%&'()*+,/;<=>?@^`{|}~\-\[\]\"\s]"
+          r"[^!#$%&'()*+,/;<=>?@^`{|}~\[\]\"\s]*$")
+    synthesis_id = procedure_attrs.get('id', None)
+    if synthesis_id is None:
+        return None
+    else:
+        if re.search(rx, synthesis_id):
+            return synthesis_id
+        else:
+            raise ValueError("""An invalid synthesis id has been """
+                             """provided. Tag names cannot contain """
+                             """any of the characters !"#$%&'()*+,/;"""
+                             """<=>?@[]^`{|}~, nor a space character, """
+                             """and cannot begin with "-", ".", """
+                             """or a numeric digit.""")
+
+def resolve_working_directory(
+    xdl: Union[str, Dict],
+    working_directory: str = None
+) -> str:
+    """ Set up working directory attribute. working_directory will be set
+    according to the following algorithm:
+
+        1. If working_directory is passed to the XDL constructor, it will be
+            used as the working directory, otherwise:
+        2. When the environment variable XDLPATH is defined, the
+            working_directory will be set to XDLPATH, otherwise:
+        3. When XDL is loaded from a XML/JSON syntax file, the
+            working_directory will be set to the folder from which the file
+            was loaded, otherwise:
+        4. When XDL is loaded from a string or json dict, the
+            working_directory will be set to the current working directory.
+
+    Args:
+        xdl (Union[str, Dict]): Path to .xdl, .xdlexe or .json XDL
+            file, XML string, or JSON dict.
+        working_directory (str, optional): working directory for loading XDL
+            blueprints from other files. Defaults to None.
+    """
+    if working_directory:
+        return working_directory
+
+    elif "XDLPATH" in os.environ:
+        return os.environ["XDLPATH"]
+
+    else:
+        if type(xdl) == dict:
+            return os.getcwd()
+
+        if type(xdl) == str:
+            if len(xdl) < 260:
+                if os.path.exists(xdl):
+                    return os.path.dirname(os.path.abspath(xdl))
+            else:
+                return os.getcwd()

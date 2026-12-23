@@ -59,6 +59,7 @@ def test_step_template_missing_prop_type():
             viscous='default',
             dropwise='default',
             purpose='default',
+            amount='default',
             **kwargs
         ):
             super().__init__(locals())
@@ -82,7 +83,7 @@ def test_step_template_incorrect_prop_type():
             'viscous': bool,
             'dropwise': bool,
             'purpose': str,
-            'speed': float,
+            'speed': float
         }
 
         DEFAULT_PROPS = {
@@ -92,7 +93,7 @@ def test_step_template_incorrect_prop_type():
             'stir_speed': None,
             'dropwise': False,
             'purpose': None,
-            'speed': 40,
+            'speed': 40
         }
 
         PROP_LIMITS = {
@@ -112,6 +113,7 @@ def test_step_template_incorrect_prop_type():
             viscous='default',
             dropwise='default',
             purpose='default',
+            amount='default',
             **kwargs
         ):
             super().__init__(locals())
@@ -136,6 +138,7 @@ def test_step_template_missing_default_prop():
             'dropwise': bool,
             'purpose': str,
             'speed': float,
+            'amount': str
         }
 
         DEFAULT_PROPS = {
@@ -146,6 +149,7 @@ def test_step_template_missing_default_prop():
             'dropwise': False,
             'purpose': None,
             'speed': 40,
+            'amount': None
         }
 
         PROP_LIMITS = {
@@ -189,6 +193,7 @@ def test_step_template_invalid_default_prop():
             'dropwise': bool,
             'purpose': str,
             'speed': float,
+            'amount': str
         }
 
         DEFAULT_PROPS = {
@@ -199,6 +204,7 @@ def test_step_template_invalid_default_prop():
             'dropwise': False,
             'purpose': None,
             'speed': 40,
+            'amount': None
         }
 
         PROP_LIMITS = {
@@ -218,6 +224,7 @@ def test_step_template_invalid_default_prop():
             viscous='default',
             dropwise='default',
             purpose='default',
+            amount='default',
             **kwargs
         ):
             super().__init__(locals())
@@ -242,6 +249,7 @@ def test_step_template_missing_prop_limit():
             'dropwise': bool,
             'purpose': str,
             'speed': float,
+            'amount': str
         }
 
         DEFAULT_PROPS = {
@@ -252,6 +260,8 @@ def test_step_template_missing_prop_limit():
             'dropwise': False,
             'purpose': None,
             'speed': 40,
+            'amount': None,
+            'volume': None
         }
 
         PROP_LIMITS = {
@@ -295,6 +305,7 @@ def test_step_template_incorrect_prop_limit():
             'dropwise': bool,
             'purpose': str,
             'speed': float,
+            'amount': str
         }
 
         DEFAULT_PROPS = {
@@ -305,6 +316,8 @@ def test_step_template_incorrect_prop_limit():
             'dropwise': False,
             'purpose': None,
             'speed': 40,
+            'amount': None,
+            'volume': None
         }
 
         PROP_LIMITS = {
@@ -358,6 +371,7 @@ def test_step_template_incorrect_name():
             'dropwise': False,
             'purpose': None,
             'speed': 40,
+            'volume': None
         }
 
         PROP_LIMITS = {

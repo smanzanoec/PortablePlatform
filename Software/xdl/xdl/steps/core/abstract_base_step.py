@@ -2,8 +2,7 @@
 from typing import Dict, Any
 from abc import ABC, abstractmethod
 
-# Relative
-from .step import Step
+from xdl.steps.core.step import Step
 
 
 class AbstractBaseStep(Step, ABC):

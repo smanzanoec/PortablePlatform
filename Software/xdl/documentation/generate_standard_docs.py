@@ -4,8 +4,15 @@ from xdl.constants import XDL_VERSION
 from xdl.platforms import PlaceholderPlatform
 from xdl.utils.schema import generate_schema
 
+#  list of prop names that do not match pattern 
+PROP_NAME_EXCEPTIONS = [
+    'pH',
+    'LED_power',
+    'LED_intensity',
+    'RP_limit'
+]
+
 UNIMPLEMENTED_STEPS = [
-    'Distill',
     'FreezePumpThaw',
     'Microwave',
     'Electrolyse',
@@ -344,8 +351,12 @@ def parse_templates():
                     default_props = []
                 read_default_props = False
 
+            #  read in default props, taking into account any that are
+            #  exceptions to standard pattern - e.g. 'pH'
             if read_default_props:
-                default_props.append(re.match(r"'([a-z_]+)': ", line)[1])
+                prop_name_exceptions = "|" + "|".join(PROP_NAME_EXCEPTIONS)
+                default_props.append(
+                    re.match(rf"'([a-z_]+{prop_name_exceptions})': ", line)[1])
 
             # Read properties
             if read_props:

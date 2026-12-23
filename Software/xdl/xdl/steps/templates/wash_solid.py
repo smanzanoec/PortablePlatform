@@ -1,14 +1,14 @@
 from typing import Union, Dict
-from .abstract_template import AbstractXDLElementTemplate
-from ..base_steps import AbstractStep
-from ...constants import VESSEL_PROP_TYPE, REAGENT_PROP_TYPE
-from ...utils.prop_limits import (
+from xdl.steps.templates.abstract_template import AbstractXDLElementTemplate
+from xdl.steps import AbstractStep
+from xdl.constants import VESSEL_PROP_TYPE, REAGENT_PROP_TYPE
+from xdl.utils.prop_limits import (
     TEMP_PROP_LIMIT,
     TIME_PROP_LIMIT,
     ROTATION_SPEED_PROP_LIMIT,
     WASH_SOLID_STIR_PROP_LIMIT
 )
-from ...utils.vessels import VesselSpec
+from xdl.utils.vessels import VesselSpec
 
 class AbstractWashSolidStep(AbstractXDLElementTemplate, AbstractStep):
     """Wash solid with by adding solvent and filtering.

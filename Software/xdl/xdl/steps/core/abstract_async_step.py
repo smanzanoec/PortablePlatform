@@ -7,9 +7,31 @@ from abc import abstractmethod
 # Other
 from networkx import MultiDiGraph
 
-# Relative
-from .step import Step
-from ..utils import FTNDuration
+from xdl.steps.core.abstract_base_step import AbstractBaseStep
+from xdl.steps.core.step import Step
+from xdl.context import Context
+from xdl.steps.utils import FTNDuration
+
+
+def get_base_steps(step: Step) -> List[AbstractBaseStep]:
+    """Return list of given step's base steps. Recursively descends step tree
+    to find base steps. Here rather than in utils as uses ``AbstractBaseStep``
+    type so would cause circular import.
+
+    Args:
+        step (Step): Step to get base steps from.
+
+    Returns:
+        List[AbstractBaseStep]: List of step's base steps.
+    """
+    base_steps = []
+    for step in step.steps:
+        if isinstance(step, AbstractBaseStep):
+            base_steps.append(step)
+        else:
+            base_steps.extend(get_base_steps(step))
+    return base_steps
+
 
 class AbstractAsyncStep(Step):
     """For executing code asynchronously. Can only be used programmatically,
@@ -23,8 +45,15 @@ class AbstractAsyncStep(Step):
         param_dict (Dict[str, Any]): Step properties dict to initialize step
             with.
     """
+    _context = None
+
     def __init__(self, param_dict: Dict[str, Any]) -> None:
         super().__init__(param_dict)
+
+        if param_dict.get('context'):
+            self.context = param_dict.get('context')
+
+        self._add_context_to_substeps()
         self._should_end = False
 
     def execute(
@@ -34,6 +63,7 @@ class AbstractAsyncStep(Step):
         level: int = 0,
         async_steps: List[str] = [],
         step_indexes: List[int] = None,
+        tracer: List[Dict] = None,
     ) -> bool:
         """Execute step in new thread.
 
@@ -56,12 +86,39 @@ class AbstractAsyncStep(Step):
         self.thread.start()
         return True
 
+    @property
+    def base_steps(self) -> List[AbstractBaseStep]:
+        """Return list of step's base steps.
+
+        Returns:
+            List[AbstractBaseStep]: Step's base steps.
+        """
+        base_steps = []
+        for step in self.steps:
+            if isinstance(step, AbstractBaseStep):
+                base_steps.append(step)
+            else:
+                base_steps.extend(get_base_steps(step))
+        return base_steps
+
+    @property
+    def steps(self):
+        return self.children
+
+    def _add_context_to_substeps(self):
+        """ Add context to steps and substeps.
+        """
+        if hasattr(self, 'children'):
+            for substep in self.children:
+                if not hasattr(substep, 'context') or substep.context is None:
+                    substep.context = Context(parent_context=self.context)
+
     @abstractmethod
     def async_execute(
         self, platform_controller: Any,
         logger: logging.Logger = None,
         level: int = 0,
-        step_indexes: List[int] = None,
+        step_indexes: List[int] = None
     ) -> bool:
         """Abstract method. Should contain the execution logic that will be
         executed in a separate thread. Equivalent to
@@ -128,3 +185,48 @@ class AbstractAsyncStep(Step):
         for step in self.children:
             duration += step.duration(graph)
         return duration
+
+    def __getattr__(self, name: str) -> None:
+        if name == 'context':
+            return self._context
+
+        return super().__getattr__(name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name == 'context':
+            self._context = value
+            self._add_context_to_substeps()
+            return
+
+        return super().__setattr__(name, value)
+
+
+class AbstractAwaitStep(AbstractBaseStep):
+    """
+    Abstract step class to control corresponding asynchronously executed
+    steps.
+
+    Args:
+        parameters (Dict[str, Any]): Step properties for initialization.
+    """
+
+    def __init__(self, parameters: Dict[str, Any]) -> None:
+        super().__init__(parameters)
+
+    @abstractmethod
+    def execute(
+        self,
+        async_steps: List[AbstractAsyncStep],
+        logger: logging.Logger = None,
+        level: int = 0,
+        step_indexes: List[int] = None,
+    ) -> bool:
+        """Core method to execute the step.
+
+        As an abstract await step will just kill the corresponding asynchronous
+        step, but other things could be added on top.
+
+        Args:
+            async_steps (List[AbstractAsyncStep]): List of all asynchronous
+                steps started before the current step is executed.
+        """

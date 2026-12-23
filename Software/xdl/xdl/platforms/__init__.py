@@ -1,2 +1,2 @@
-from .abstract_platform import AbstractPlatform
-from .placeholder import PlaceholderPlatform
+from xdl.platforms.abstract_platform import AbstractPlatform
+from xdl.platforms.placeholder import PlaceholderPlatform

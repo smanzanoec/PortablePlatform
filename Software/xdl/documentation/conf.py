@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.abspath('..'))
 # -- Project information -----------------------------------------------------
 
 project = 'xdl'
-copyright = '2019, Cronin Group, University of Glasgow'  # noqa: A001 VNE003
+copyright = '2021, Cronin Group, University of Glasgow'
 author = 'Cronin Group'
 
 # The short X.Y version
@@ -43,6 +43,8 @@ extensions = [
     'sphinx.ext.viewcode',
     'sphinx.ext.githubpages',
     'sphinx.ext.napoleon',
+    'sphinx.ext.autosectionlabel',
+    'sphinx_rtd_theme'
 ]
 
 # Add any paths that contain templates here, relative to this directory.
@@ -133,7 +135,7 @@ latex_elements = {
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
     (master_doc, 'xdl.tex', 'xdl Documentation',
-     'Cronin Group', 'manual'),
+     'Matthew Craven', 'manual'),
 ]
 
 

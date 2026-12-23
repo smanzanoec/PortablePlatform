@@ -1,23 +1,27 @@
 # Std
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Tuple, Any, Optional
 import copy
 import uuid
 
 # Other
 from networkx import MultiDiGraph
 
-# Relative
-from ..utils import FTNDuration
-from ...localisation import LOCALISATIONS
-from ...utils import XDLBase
-from ...utils.localisation import conditional_human_readable
-from ...utils.misc import format_property, SanityCheck
-from ...utils.vessels import VesselSpec
-from ...errors import (
+from xdl.context import Context
+from xdl.steps.utils import FTNDuration
+from xdl.localisation import LOCALISATIONS
+from xdl.utils import XDLBase
+from xdl.utils.localisation import conditional_human_readable
+from xdl.utils.misc import format_property, SanityCheck
+from xdl.utils.vessels import VesselSpec
+from xdl.errors import (
+    BPReagentNotMappedError,
+    BPVesselNotMappedError,
     XDLUndeclaredDefaultPropError,
     XDLUndeclaredAlwaysWriteError,
     XDLUndeclaredInternalPropError,
-    XDLUndeclaredPropLimitError
+    XDLUndeclaredPropLimitError,
+    XDLReagentNotDeclaredError,
+    XDLVesselNotDeclaredError,
 )
 
 
@@ -43,10 +47,50 @@ class Step(XDLBase):
     # steps or steps do not conform to cross platform standard.
     localisation: Dict[str, str] = LOCALISATIONS
 
-    def __init__(self, param_dict: Dict[str, Any]) -> None:
-        super().__init__(param_dict)
+    def __init__(
+        self,
+        param_dict: Dict[str, Any],
+        context: Optional[Context] = None,
+        **kwargs
+    ):
+
+        self.init_props = {**param_dict, **kwargs}
+        #  keep track of whether step has been spawned from an Blueprint.
+        #  This info is required as in some cases blueprint-spawned steps
+        #  need a different Context container (e.g. when using specific
+        #  equivalence references for blueprint-spawned steps only)
+        self.blueprint_spawned = False
+
+        #  Check whether final Step object or a blueprint step. NOTE: this is
+        #  different from the `blueprint_spawned` prop, which is a flag for
+        #  Step objects that have been derived from a blueprint step (see below)
+        self.blueprint_step = (
+            True if self.init_props.get('blueprint_step') else False
+        )
+        if self.blueprint_step:
+            self.blueprint_spawned = True
+        self.blueprint_name = self.init_props.get('blueprint_id')
+
+        #  full prop validation only occurs for final steps. steps instantiated
+        #  from blueprints may have missing or placeholder values. These steps
+        #  are instantiated with full, valid props on compilation
+        if not self.blueprint_step:
+            self._construct_validate(param_dict=param_dict)
 
         self.uuid = str(uuid.uuid4())
+
+        #  this will only ever be specified when spawned from an Blueprint
+        if 'blueprint' in param_dict:
+            self.blueprint_spawned = param_dict['blueprint']
+
+    def _construct_validate(self, param_dict: Dict[str, Any]):
+        """
+        Validate and sanitise props for step.
+
+        Args:
+            param_dict (Dict[str, Any]): dict of step properties.
+        """
+        super().__init__(param_dict)
 
         # Validate prop types
         self._validate_prop_types()
@@ -86,6 +130,62 @@ class Step(XDLBase):
             if always_write not in self.PROP_TYPES:
                 raise XDLUndeclaredAlwaysWriteError(self.name, always_write)
 
+    def _validate_vessel_and_reagent_props_step(
+        self, step, reagent_ids, vessel_ids
+    ):
+        """Validate that all vessels and reagents used in given step are
+        declared in corresponding sections of XDL.
+
+        Args:
+            step (Step): Step to validate all vessels and reagents declared.
+            reagent_ids (List[str]): List of all declared reagent ids.
+            vessel_ids (List[str]): List of all declared vessel ids.
+
+        Raises:
+            XDLReagentNotDeclaredError: If reagent used in step but not declared
+            XDLVesselNotDeclaredError: If vessel used in step but not declared
+        """
+        for prop, prop_type in step.PROP_TYPES.items():
+            # Check vessel has been declared
+            if prop_type == 'vessel':
+                vessel = step.properties[prop]
+                if vessel and vessel not in vessel_ids:
+                    if step.blueprint_spawned:
+                        raise BPVesselNotMappedError(vessel)
+                    else:
+                        raise XDLVesselNotDeclaredError(vessel)
+
+            # Check reagent has been declared
+            elif prop_type == 'reagent':
+                reagent = step.properties[prop]
+                if reagent and reagent not in reagent_ids:
+                    if step.blueprint_spawned:
+                        raise BPReagentNotMappedError(reagent)
+
+                        # check that default blueprint reagent is also in XDL
+                        # synthesis section
+                    else:
+                        raise XDLReagentNotDeclaredError(reagent)
+
+        # Check child steps, don't need to check substeps as they aren't
+        # obligated to have all vessels used explicitly declared.
+        if hasattr(step, 'children'):
+            for substep in step.children:
+                substep._validate_vessel_and_reagent_props_step(
+                    step=substep,
+                    reagent_ids=reagent_ids,
+                    vessel_ids=vessel_ids
+                )
+
+    def compile_step(self, graph: MultiDiGraph):
+        if not self._compiled:
+            self.on_prepare_for_execution(graph)
+        self._compiled = True
+
+    def update_step(self, graph: MultiDiGraph):
+        self.on_prepare_for_execution(graph)
+        self._compiled = True
+
     def on_prepare_for_execution(self, graph: MultiDiGraph) -> None:
         """Abstract method to be overridden with logic to set internal
         properties during procedure compilation. Doesn't use ``@abstractmethod``
@@ -101,6 +201,12 @@ class Step(XDLBase):
                 is compiling to.
         """
         pass
+
+    def register_prep_function(self, function, graph):
+        """
+        Registration of function to be called to prepare the step for execution.
+        """
+        function(graph, self)
 
     def sanity_checks(self, graph: MultiDiGraph) -> List[SanityCheck]:
         """Abstract methods that should return a list of ``SanityCheck`` objects
@@ -202,7 +308,7 @@ class Step(XDLBase):
 
         Returns:
             Dict[str, float]: Dict of volumes of reagents consumed in format
-            ``{ reagent_id: volume_consumed... }``.
+            ``{ reagent_id: volume_consumedxdl.. }``.
         """
         return {}
 
@@ -244,12 +350,14 @@ class Step(XDLBase):
     @property
     def name(self) -> str:
         """Get class name."""
+        if self.blueprint_step:
+            return self.blueprint_name
         return type(self).__name__
 
     @property
     def vessel_specs(self) -> Dict[str, VesselSpec]:
         """Return dictionary of required specifications of vessels used by the
-        step. ``{ prop_name: vessel_spec... }``
+        step. ``{ prop_name: vessel_specxdl.. }``
 
         Returns:
             Dict[str, VesselSpec]: Dict of required specification of vessels
@@ -265,6 +373,27 @@ class Step(XDLBase):
         completely replaced by ``vessel_specs``.
         """
         return {}
+
+    @property
+    def equiv_reference(self) -> Optional[str]:
+        if hasattr(self, 'context'):
+            if hasattr(self.context, 'equiv_reference'):
+                return self.context.equiv_reference
+        return None
+
+    @property
+    def equiv_amount(self) -> Optional[str]:
+        if hasattr(self, 'context'):
+            if hasattr(self.context, 'equiv_amount'):
+                return self.context.equiv_amount
+        return None
+
+    @property
+    def base_scale(self) -> Optional[str]:
+        if hasattr(self, 'context'):
+            if hasattr(self.context, 'base_scale'):
+                return self.context.base_scale
+        return None
 
     def __eq__(self, other: Any) -> bool:
         """Allow ``step == other_step`` comparisons."""
@@ -314,28 +443,3 @@ class Step(XDLBase):
         considered and it is simply ``not __eq__(other)``.
         """
         return not self.__eq__(other)
-
-    def __deepcopy__(self, memo):
-        """Allow ``copy.deepcopy(step)`` to be called. Default deepcopy works,
-        but not on Python 3.6, so that is what this is for. When Python 3.6 is
-        not supported this can go.
-        """
-        # Copy children
-        children = []
-        if 'children' in self.properties and self.children:
-            for child in self.children:
-                children.append(child.__deepcopy__(memo))
-
-        # Copy properties
-        copy_props = {}
-        for k, v in self.properties.items():
-            if k != 'children':
-                copy_props[k] = v
-
-        if children:
-            copy_props['children'] = children
-
-        # Make new self
-        copied_self = type(self)(**copy_props)
-
-        return copied_self

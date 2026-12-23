@@ -3,22 +3,41 @@ from typing import List, Dict, Any
 import logging
 import copy
 from abc import abstractmethod
-
-# Other
 from networkx import MultiDiGraph
 
-# Relative
-from .step import Step
-from .abstract_async_step import AbstractAsyncStep
-from ..logging import start_executing_step_msg, finished_executing_step_msg
-from ..utils import FTNDuration
-from ...utils.graph import get_graph
-from ...utils.logging import get_logger, log_duration
-from ...errors import (
-    XDLError,
+from xdl.steps.core.step import Step
+from xdl.steps.core.abstract_async_step import AbstractAsyncStep
+from xdl.steps.core.abstract_base_step import AbstractBaseStep
+from xdl.steps.logging import (
+    start_executing_step_msg,
+    finished_executing_step_msg
 )
+from xdl.steps.utils import FTNDuration
+from xdl.utils.tracer import update_tracer
+from xdl.utils.logging import get_logger, log_duration
+from xdl.errors import XDLError
 if False:
-    from ...execution import AbstractXDLExecutor
+    from xdl.execution import AbstractXDLExecutor
+
+
+def get_base_steps(step: Step) -> List[AbstractBaseStep]:
+    """Return list of given step's base steps. Recursively descends step tree
+    to find base steps. Here rather than in utils as uses ``AbstractBaseStep``
+    type so would cause circular import.
+
+    Args:
+        step (Step): Step to get base steps from.
+
+    Returns:
+        List[AbstractBaseStep]: List of step's base steps.
+    """
+    base_steps = []
+    for step in step.steps:
+        if isinstance(step, AbstractBaseStep):
+            base_steps.append(step)
+        else:
+            base_steps.extend(get_base_steps(step))
+    return base_steps
 
 
 class AbstractDynamicStep(Step):
@@ -48,6 +67,21 @@ class AbstractDynamicStep(Step):
         # intialized or not. Start block can just be [].
         self.start_block = None
         self.started = False
+
+    @property
+    def base_steps(self) -> List[AbstractBaseStep]:
+        """Return list of step's base steps.
+
+        Returns:
+            List[AbstractBaseStep]: Step's base steps.
+        """
+        base_steps = []
+        for step in self.steps:
+            if isinstance(step, AbstractBaseStep):
+                base_steps.append(step)
+            else:
+                base_steps.extend(get_base_steps(step))
+        return base_steps
 
     @abstractmethod
     def on_start(self) -> List[Step]:
@@ -120,7 +154,6 @@ class AbstractDynamicStep(Step):
         """
         self.executor = executor
         self.graph = graph
-        self.on_prepare_for_execution(get_graph(graph))
         self.start_block = self.on_start()
         self.executor.prepare_block_for_execution(self.graph, self.start_block)
 
@@ -130,6 +163,7 @@ class AbstractDynamicStep(Step):
         logger: logging.Logger = None,
         level: int = 0,
         step_indexes: List[int] = None,
+        tracer: List = None,
     ) -> None:
         """Execute step lifecycle. :py:meth:`on_start`, followed by
         :py:meth:`on_continue` repeatedly until an empty list is returned,
@@ -148,6 +182,8 @@ class AbstractDynamicStep(Step):
             bool: ``True`` if execution should continue, ``False`` if execution
             should stop.
         """
+        tracer = tracer or []
+
         if logger is None:
             logger = get_logger()
 
@@ -196,6 +232,7 @@ class AbstractDynamicStep(Step):
             step_indexes.append(0)
             step_indexes[level + 1] = substep_index
             step_indexes = step_indexes[:level + 2]
+            update_tracer(tracer, step)
             logger.info(start_executing_step_msg(step, step_indexes))
             self.executor.execute_step(
                 platform_controller,

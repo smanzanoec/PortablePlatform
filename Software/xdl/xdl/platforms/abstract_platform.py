@@ -1,16 +1,20 @@
+import inspect
 from typing import Optional, Callable, Union, List, Dict, Any, Type
 from networkx import MultiDiGraph
 import json
 import abc
-from ..utils.schema import generate_schema
-from ..execution.abstract_executor import AbstractXDLExecutor
-from ..steps import Step, AbstractBaseStep
-from ..reagents import Reagent
-from ..hardware import Component
-from ..metadata import Metadata
-from ..localisation import LOCALISATIONS
+
+import xdl.variables as variables
+
+from xdl.utils.schema import generate_schema
+from xdl.execution.abstract_executor import AbstractXDLExecutor
+from xdl.steps import Step, AbstractBaseStep
+from xdl.reagents import Reagent
+from xdl.hardware import Component
+from xdl.metadata import Metadata
+from xdl.localisation import LOCALISATIONS
 if False:
-    from ..xdl import XDL
+    from xdl import XDL
 
 class AbstractPlatform(object):
     """Container class to hold everything necessary for a platform to be used
@@ -48,6 +52,13 @@ class AbstractPlatform(object):
             e.g. ``{ 'Add': Add... }``.
         """
         return None
+
+    @property
+    def variable_library(self) -> Dict[str, Type[variables.Variable]]:
+        def is_variable(cls):
+            return inspect.isclass(cls) and issubclass(cls, variables.Variable)
+
+        return {m[0]: m[1] for m in inspect.getmembers(variables, is_variable)}
 
     @abc.abstractmethod
     def graph(
@@ -99,6 +110,11 @@ class AbstractPlatform(object):
             described above.
         """
         return LOCALISATIONS
+
+    def get_graph(graph_file: Union[str, Dict], **kwargs):
+        """TODO: Add docstring
+        """
+        pass
 
     @property
     def declaration(self) -> Dict[str, Any]:

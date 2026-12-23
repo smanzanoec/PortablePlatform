@@ -37,7 +37,7 @@ tutorial.
         # Instantiate XDL object from test XDL file and generic `bigrig.json` graph.
         xdl_f = os.path.join(FOLDER, 'quantitative_transfer.xdl')
         graph_f = os.path.join(FOLDER, 'bigrig.json')
-        x = XDL(xdl_f)
+        x = XDL(xdl_f, platform=ChemputerPlatform)
         x.prepare_for_execution(graph_f)
 
         # Test that steps are as expected.

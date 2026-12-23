@@ -8,12 +8,17 @@ from abc import ABC, abstractmethod
 from networkx import MultiDiGraph
 import termcolor
 
-# Relative
-from .step import Step
-from .abstract_base_step import AbstractBaseStep
-from ..logging import start_executing_step_msg, finished_executing_step_msg
-from ..utils import pretty_props_table, FTNDuration
-from ...utils.logging import get_logger, log_duration
+from xdl.steps.core.step import Step
+from xdl.steps.core import AbstractBaseStep, AbstractAwaitStep
+from xdl.steps.logging import (
+    start_executing_step_msg,
+    finished_executing_step_msg
+)
+from xdl.steps.utils import pretty_props_table, FTNDuration
+from xdl.utils.tracer import update_tracer
+from xdl.utils.logging import get_logger, log_duration
+from xdl.context import Context
+from xdl.constants import DONE
 
 
 def get_base_steps(step: Step) -> List[AbstractBaseStep]:
@@ -35,6 +40,7 @@ def get_base_steps(step: Step) -> List[AbstractBaseStep]:
             base_steps.extend(get_base_steps(step))
     return base_steps
 
+
 class AbstractStep(Step, ABC):
     """Abstract base class for all steps that contain other steps.
     Subclasses must implement steps and human_readable, and can also override
@@ -50,13 +56,17 @@ class AbstractStep(Step, ABC):
     """
 
     _steps = []
+    _context = None
 
-    def __init__(self, param_dict: Dict[str, Any]) -> None:
-        super().__init__(param_dict)
+    def __init__(self, param_dict: Dict[str, Any], **kwargs) -> None:
+        super().__init__(param_dict, **kwargs)
+
+        if param_dict.get('context'):
+            self.context = param_dict.get('context')
 
         # Initialise internal steps list and properties associated with this
         # steps list.
-        self._steps = self.get_steps()
+        self._update_steps()
         self._last_props = self._copy_props()
 
     @property
@@ -89,36 +99,44 @@ class AbstractStep(Step, ABC):
         # faster.
         should_update = False
         for k, v in self.properties.items():
-            if self._last_props[k] != v:
+            if (k in self._last_props) and (self._last_props[k] != v):
+                should_update = True
+                break
+
+            if k not in self._last_props:
                 should_update = True
                 break
 
         # If self.properties has changed, update self._steps
         if should_update:
-            self._steps = self.get_steps()
+            self._update_steps()
             self._last_props = self._copy_props()
 
         return self._steps
 
+    def _update_steps(self):
+        """ Add context to steps and substeps when adding new steps.
+        """
+        self._steps = self.get_steps()
+        self._add_context_to_substeps()
+
+    def _add_context_to_substeps(self):
+        """ Add context to steps and substeps.
+        """
+        for substep in self._steps:
+            if self.context:
+                if not hasattr(substep, 'context') or substep.context is None:
+                    substep.context = Context(parent_context=self.context)
+
     def _copy_props(self) -> Dict[str, Any]:
-        """Return deep copy of ``self.properties`` for use when deciding whether
+        """Return copy of ``self.properties`` for use when deciding whether
         to use cached :py:attr:`_steps` or not.
 
         Returns:
-            Dict[str, Any]: Deep copy of ``self.properties`` for use when
+            Dict[str, Any]: copy of ``self.properties`` for use when
                 deciding whether to use cached :py:attr:`_steps` or not.
         """
-        copy_props = {}
-        for k, v in self.properties.items():
-            # Don't copy callable. For example, if this is a class method,
-            # copying will copy the entire object, meaning that any comparison
-            # with the previous method will show them to be unequal, even if
-            # the method hasn't actually changed.
-            if callable(v):
-                copy_props[k] = v
-            else:
-                copy_props[k] = copy.deepcopy(v)
-        return copy_props
+        return self.properties.copy()
 
     @abstractmethod
     def get_steps(self) -> List[Step]:
@@ -185,6 +203,7 @@ class AbstractStep(Step, ABC):
         level: int = 0,
         async_steps: List[str] = [],
         step_indexes: List[int] = None,
+        tracer: List[Dict] = None
     ) -> bool:
         """
         Execute self with given platform controller object.
@@ -194,8 +213,9 @@ class AbstractStep(Step, ABC):
                 controller object.
             logger (logging.Logger): Logger to handle output step output.
             level (int): Level of recursion in step execution.
-            async_steps  (List[str]): List of currently executing async steps.
-                Used by any ``Await`` steps encountered.
+            async_steps  (List[str]): List of currently executing asynchronous
+                steps. Used by any instance of ``AbstractAwaitStep`` steps
+                encountered.
             step_indexes (List[int]): Indexes into steps list and substeps
                 lists.
 
@@ -203,6 +223,9 @@ class AbstractStep(Step, ABC):
             bool: ``True`` if execution should continue, ``False`` if execution
             should stop.
         """
+        tracer = tracer or []
+
+        result = True
         if logger is None:
             logger = get_logger()
 
@@ -234,6 +257,8 @@ class AbstractStep(Step, ABC):
             step_indexes[level] = i
             step_indexes = step_indexes[:level + 1]
 
+            update_tracer(tracer, step)
+
             # Log step execution
             logger.info(
                 start_executing_step_msg(
@@ -241,8 +266,9 @@ class AbstractStep(Step, ABC):
 
             # Execute step
             try:
-                # Await async step finishing
-                if step.name == 'Await':
+                # Execute all "await" steps for the corresponding
+                # Asynchronous steps
+                if isinstance(step, AbstractAwaitStep):
                     keep_going = step.execute(
                         async_steps,
                         logger=self.logger,
@@ -274,19 +300,13 @@ class AbstractStep(Step, ABC):
                         logger.info(
                             finished_executing_step_msg(step, step_indexes))
                     else:
-                        # Store all Async steps
-                        if step.name == "Async":
-                            # Need this to avoid adding same asyn step when Repeat
-                            # is used
-                            if step not in async_steps:
-                                async_steps.append(step)
-
-                        # Execute step
                         keep_going = step.execute(
                             platform_controller,
                             self.logger,
                             level=level,
-                            step_indexes=step_indexes)
+                            step_indexes=step_indexes,
+                            tracer=tracer
+                        )
 
                     # Log base step  end timestamp here, as it is easier than
                     # adding to all base step `execute` methods.
@@ -314,13 +334,15 @@ class AbstractStep(Step, ABC):
             # continue.
             if not keep_going:
                 return False
+            elif keep_going is DONE:
+                result = keep_going
 
         # Log step end timestamp
         log_duration(self, 'end')
         logger.info(finished_executing_step_msg(self, self_step_indexes))
 
         # Return `keep_going` flag as `True`.
-        return True
+        return result
 
     @property
     def base_steps(self) -> List[AbstractBaseStep]:
@@ -386,3 +408,16 @@ class AbstractStep(Step, ABC):
             if isinstance(substep, AbstractStep):
                 for subsubstep in substep.step_tree:
                     yield subsubstep
+
+    def __getattr__(self, name: str) -> None:
+        if name == 'context':
+            return self._context
+
+        return super().__getattr__(name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name == 'context':
+            self._context = value
+            self._add_context_to_substeps()
+        else:
+            super().__setattr__(name, value)

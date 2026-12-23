@@ -1,10 +1,10 @@
 from typing import Dict
-from .abstract_template import AbstractXDLElementTemplate
-from ..base_steps import AbstractStep
-from ...constants import VESSEL_PROP_TYPE
-from ...utils.prop_limits import (
+from xdl.steps.templates.abstract_template import AbstractXDLElementTemplate
+from xdl.steps import AbstractStep
+from xdl.constants import VESSEL_PROP_TYPE
+from xdl.utils.prop_limits import (
     TIME_PROP_LIMIT, ROTATION_SPEED_PROP_LIMIT, STIR_PURPOSE_PROP_LIMIT)
-from ...utils.vessels import VesselSpec
+from xdl.utils.vessels import VesselSpec
 
 class AbstractStirStep(AbstractXDLElementTemplate, AbstractStep):
     """Stir vessel for given time.

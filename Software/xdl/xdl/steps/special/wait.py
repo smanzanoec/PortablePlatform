@@ -6,10 +6,9 @@ import time
 # Other
 from networkx import MultiDiGraph
 
-# Relative
-from ..core import AbstractBaseStep
-from ..utils import FTNDuration
-from ...utils.prop_limits import TIME_PROP_LIMIT
+from xdl.steps import AbstractBaseStep
+from xdl.steps.utils import FTNDuration
+from xdl.utils.prop_limits import TIME_PROP_LIMIT
 
 
 class Wait(AbstractBaseStep):

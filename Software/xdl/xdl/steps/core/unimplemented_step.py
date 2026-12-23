@@ -1,5 +1,5 @@
 from typing import Dict, Any
-from .step import Step
+from xdl.steps.core.step import Step
 
 class UnimplementedStep(Step):
     """Abstract base class for steps that have no implementation but are

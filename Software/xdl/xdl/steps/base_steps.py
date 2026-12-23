@@ -4,8 +4,9 @@ core folder. To avoid breaking imports in other packages they are imported to
 this file. Future imports should import from `xdl.steps.core`.
 """
 
-from .core import (
+from xdl.steps.core import (
     AbstractAsyncStep,
+    AbstractAwaitStep,
     AbstractBaseStep,
     AbstractDynamicStep,
     AbstractStep,

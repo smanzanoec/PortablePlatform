@@ -1,4 +1,4 @@
-from typing import Any, Union, List
+from typing import Any, Dict, List
 import hashlib
 import logging
 import copy
@@ -6,22 +6,24 @@ from abc import ABC
 from networkx.readwrite import node_link_data
 from networkx import MultiDiGraph
 
-from .utils import do_sanity_check
-from ..steps.special_steps import Async, Await, Repeat
-from ..steps.base_steps import (
-    Step, AbstractDynamicStep, AbstractBaseStep,
+from xdl.execution.utils import do_sanity_check
+from xdl.steps.base_steps import (
+    Step,
+    AbstractDynamicStep,
+    AbstractBaseStep,
+    AbstractAsyncStep,
+    AbstractAwaitStep
 )
-from ..steps.logging import (
-    start_executing_step_msg, finished_executing_step_msg)
-from ..steps import NON_RECURSIVE_ABSTRACT_STEPS
-from ..errors import (
+from xdl.utils.tracer import update_tracer
+from xdl.steps import NON_RECURSIVE_ABSTRACT_STEPS
+from xdl.errors import (
     XDLExecutionOnDifferentGraphError,
     XDLExecutionBeforeCompilationError
 )
-from ..utils.logging import get_logger, log_duration
-from ..utils.graph import get_graph
+from xdl.utils.logging import get_logger, log_duration
+
 if False:
-    from ..xdl import XDL
+    from xdl import XDL
 
 class AbstractXDLExecutor(ABC):
     """Abstract class for XDL executor. The main functionality of this class is
@@ -75,11 +77,7 @@ class AbstractXDLExecutor(ABC):
             str(node_link_data(graph)).encode('utf-8')
         ).hexdigest()
 
-    def prepare_for_execution(
-        self,
-        graph_file: Union[str, MultiDiGraph],
-        **kwargs
-    ) -> None:
+    def prepare_for_execution(self, graph: MultiDiGraph, **kwargs) -> None:
         """Abstract compile method. Should convert :py:attr:`_xdl` into an
         executable form.
 
@@ -118,7 +116,7 @@ class AbstractXDLExecutor(ABC):
             graph_file (Union[str, MultiDiGraph]): Path to graph file, or loaded
                 graph to compile procedure with.
         """
-        self._graph = get_graph(graph_file)
+        self._graph = graph
         self.add_internal_properties()
         self.perform_sanity_checks()
         self._prepared = True
@@ -169,9 +167,12 @@ class AbstractXDLExecutor(ABC):
         if steps is None:
             steps = self._xdl.steps
 
+        def prep_function(graph, step):
+            self.add_internal_properties_to_step(graph, step)
+
         # Iterate through each step
         for step in steps:
-            self.add_internal_properties_to_step(graph, step)
+            step.register_prep_function(prep_function, graph)
 
     def add_internal_properties_to_step(
             self, graph: MultiDiGraph, step: Step) -> None:
@@ -192,12 +193,8 @@ class AbstractXDLExecutor(ABC):
         if isinstance(step, AbstractDynamicStep):
             step.prepare_for_execution(graph, self)
 
-        # If the step has children, add internal properties to all children
-        if 'children' in step.properties:
-            self.add_internal_properties(graph, step.children)
-
-        # Recursive steps, add internal proerties to all substeps
-        if not isinstance(step, NON_RECURSIVE_ABSTRACT_STEPS):
+        # Recursive steps, add internal properties to all substeps
+        elif not isinstance(step, NON_RECURSIVE_ABSTRACT_STEPS):
             self.add_internal_properties(graph, step.steps)
 
     def prepare_dynamic_steps_for_execution(
@@ -229,9 +226,10 @@ class AbstractXDLExecutor(ABC):
         self,
         platform_controller: Any,
         step: Step,
-        async_steps: List[Async] = [],
-        step_indexes: List[int] = [],
+        async_steps: List[AbstractAsyncStep] = [],
+        step_indexes: List[int] = None,
         level: int = 0,
+        tracer: Dict = None
     ) -> bool:
         """Execute single step.
 
@@ -239,8 +237,9 @@ class AbstractXDLExecutor(ABC):
             platform_controller (Any): Platform controller to use to execute
                 step.
             step (Step): Step to execute.
-            async_steps (List[Async]): List of async steps to pass to step
-                execute method if step is an Await step.
+            async_steps (List[AbstractAsyncStep]): List of asynchronous steps
+                to pass to step execute method if step is an a instance of
+                ``AbstractAwaitStep``.
 
         Returns:
             bool:
@@ -253,52 +252,21 @@ class AbstractXDLExecutor(ABC):
         # platform controllers. Potentially start blocks should be saved to
         # XDLEXE.
         if hasattr(platform_controller, 'graph'):
-            self.prepare_dynamic_steps_for_execution(
-                step, platform_controller.graph.graph)
+            def inner(graph=platform_controller.graph, step=step):
+                self.prepare_dynamic_steps_for_execution(
+                    step, platform_controller.graph)
+            step.register_prep_function(inner, platform_controller.graph)
 
         try:
             # Wait for async step to finish executing
-            if type(step) == Await:
+            if isinstance(step, AbstractAwaitStep):
+                update_tracer(tracer, step)
                 keep_going = step.execute(
                     async_steps,
                     logger=self.logger,
                     level=level,
                     step_indexes=step_indexes
                 )
-
-            # Execute Repeat like this so any nested Async steps get added to
-            # async_steps
-            elif type(step) is Repeat:
-                # Log Repeat step start
-                self.logger.info(start_executing_step_msg(
-                    step, step_indexes=step_indexes))
-
-                # Get log message for finish before step_indexes are changed
-                finish_msg = finished_executing_step_msg(
-                    step, step_indexes)
-
-                # Execute repeat children steps
-                for i, substep in enumerate(step.steps):
-
-                    # Update step indexes
-                    step_indexes.append(0)
-                    step_indexes = step_indexes[:level + 2]
-                    step_indexes[-1] = i
-
-                    # Log step start
-                    self.logger.info(start_executing_step_msg(
-                        substep, step_indexes=step_indexes))
-
-                    # Execute step
-                    keep_going = self.execute_step(
-                        platform_controller,
-                        substep, async_steps,
-                        step_indexes=step_indexes,
-                        level=level + 1
-                    )
-
-                # Log Repeat step finish
-                self.logger.info(finish_msg)
 
             # Normal step execution
             else:
@@ -307,6 +275,7 @@ class AbstractXDLExecutor(ABC):
                 # Log step start timestamp
                 if is_base_step:
                     log_duration(step, 'start')
+                    update_tracer(tracer, step)
 
                 # Execute step, don't pass `step_indexes` to base steps as they
                 # don't use it and don't take it as an argument in the `execute`
@@ -315,6 +284,7 @@ class AbstractXDLExecutor(ABC):
                     keep_going = step.execute(
                         platform_controller, self.logger, level=level)
                 else:
+                    update_tracer(tracer, step)
                     keep_going = step.execute(
                         platform_controller,
                         self.logger,
@@ -322,14 +292,15 @@ class AbstractXDLExecutor(ABC):
                         # going on
                         step_indexes=copy.copy(step_indexes),
                         level=level,
+                        tracer=tracer
                     )
 
                 # Log step end timestamp
                 if is_base_step:
                     log_duration(step, 'end')
 
-                # Store all Async steps so that they can be awaited.
-                if type(step) == Async:
+                # Store all asynchronous steps so that they can be awaited.
+                if isinstance(step, AbstractAsyncStep):
 
                     # Need this check to stop Async inside Repeat adding the
                     # same step multiple times.
@@ -344,7 +315,7 @@ class AbstractXDLExecutor(ABC):
 
         return keep_going
 
-    def execute(self, platform_controller: Any) -> None:
+    def execute(self, platform_controller: Any, tracer: Dict = None) -> None:
         """Execute XDL procedure with given platform controller.
         The same graph must be passed to the platform controller and to
         prepare_for_execution.
@@ -359,6 +330,8 @@ class AbstractXDLExecutor(ABC):
             XDLExecutionBeforeCompilationError: Trying to execute XDL object
                 before it has been compiled.
         """
+        self.tracer = tracer or []
+
         # XDLEXE, check graph hashes match
         if not self._prepared_for_execution and self._xdl.compiled:
 
@@ -367,7 +340,8 @@ class AbstractXDLExecutor(ABC):
 
                 # Check graph hashes match
                 if self._xdl.graph_sha256 == self._graph_hash(
-                        platform_controller.graph.graph):
+                    platform_controller.graph
+                ):
 
                     self.logger.info('Executing xdlexe, graph hashes match.')
                     self._prepared_for_execution = True
@@ -394,8 +368,8 @@ class AbstractXDLExecutor(ABC):
 
                 step_indexes = [i]
 
-                # Store all Async steps so that they can be awaited.
-                if type(step) == Async:
+                # Store all asynchronous steps so that they can be awaited.
+                if isinstance(step, AbstractAsyncStep):
                     async_steps.append(step)
 
                 # Execute step
@@ -403,7 +377,8 @@ class AbstractXDLExecutor(ABC):
                     platform_controller,
                     step,
                     async_steps=async_steps,
-                    step_indexes=step_indexes
+                    step_indexes=step_indexes,
+                    tracer=tracer
                 )
 
                 # If return value of step execution requests execution break,

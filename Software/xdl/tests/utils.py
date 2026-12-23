@@ -1,26 +1,67 @@
 import os
 import sys
+import stat
 import shutil
+from typing import List
 from xdl import XDL
 from xdl.steps import Step, AbstractBaseStep, UnimplementedStep
 from chempiler import Chempiler
+from chemputerxdl import ChemputerPlatform
 import ChemputerAPI
 import commanduinolabware
 
 HERE = os.path.abspath(os.path.dirname(__file__))
+CHEMPILER_OUTPUT = os.path.join(HERE, 'chempiler_output')
+
+def remove_dir(path):
+    """
+    Recursively remove all files in a directory or a single target file.
+    Should be ompatible with both Windows and Unix os.
+
+    Args:
+        path (str): full path to directory.
+    """
+    if os.path.isdir(path):
+        shutil.rmtree(path, onerror=_error_handler)
+
+    else:
+        if os.path.exists(path):
+            os.remove(path)
+
+def _error_handler(func, path, exc_info):
+    """
+    Error handler for error caused by ``shutil.rmtree``.
+
+    If the error is due to an access error (read only file)
+    it attempts to add write permission and then retries.
+    Otherwise, it re-raises the error.
+
+    Usage : ``shutil.rmtree(path, onerror=_error_handler)``
+    Adapted from StackOverflow solution:
+    ```https://stackoverflow.com/questions/2656322/
+            shutil-rmtree-fails-on-windows-with-access-is-denied```
+    """
+    if not os.access(path, os.W_OK):
+        # Is the error an access error ?
+        os.chmod(path, stat.S_IWUSR)
+        func(path)
 
 def get_chempiler(graph_file: str) -> Chempiler:
-    if os.path.isdir(os.path.join(HERE, 'chempiler_output')):
-        shutil.rmtree(os.path.join(HERE, 'chempiler_output'))
+    remove_dir(CHEMPILER_OUTPUT)
+
     return Chempiler(
         experiment_code='test',
-        output_dir=os.path.join(HERE, 'chempiler_output'),
+        output_dir=CHEMPILER_OUTPUT,
         simulation=True,
         graph_file=graph_file,
-        device_modules=[ChemputerAPI, commanduinolabware])
+        device_modules=[ChemputerAPI, commanduinolabware]
+    )
 
-
-def generic_chempiler_test(xdl_file: str, graph_file: str) -> None:
+def generic_chempiler_test(
+    xdl_file: str,
+    graph_file: str,
+    tracer: List = None
+) -> None:
     """Given XDL file and graph file, try and execute Chempiler simulation
     of XDL.
 
@@ -28,7 +69,7 @@ def generic_chempiler_test(xdl_file: str, graph_file: str) -> None:
         xdl_file (str): Path to XDL file.
         graph_file (str): Path to graph file.
     """
-    x = XDL(xdl_file)
+    x = XDL(xdl_file, platform=ChemputerPlatform)
     for i in reversed(range(len(x.steps))):
         if isinstance(x.steps[i], UnimplementedStep):
             x.steps.pop(i)
@@ -39,7 +80,7 @@ def generic_chempiler_test(xdl_file: str, graph_file: str) -> None:
     with open(os.devnull, 'w') as devnull:
         sys.stdout = devnull
         chempiler = get_chempiler(graph_file)
-        x.execute(chempiler)
+        x.execute(chempiler, interactive=False, tracer=tracer)
     sys.stdout = old_stdout
 
 def remove_confirm_steps(step: Step) -> None:

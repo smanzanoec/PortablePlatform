@@ -1,82 +1,37 @@
-from typing import Dict, List, Any, Tuple
-from lxml import etree
-from .validation import check_attrs_are_valid
-from .utils import read_file
-from ..constants import SYNTHESIS_ATTRS
-from ..errors import XDLError
-from ..steps import Step, AbstractBaseStep
-from ..reagents import Reagent
-from ..hardware import Hardware, Component
-from ..metadata import Metadata
+from __future__ import annotations
+
+import os
+import xml.etree.ElementTree as ET
+from copy import copy
+from typing import Dict, List, Any, Tuple, Union, Optional
+
+from xdl.readwrite.validation import check_attrs_are_valid
+from xdl.readwrite.utils import read_file
+from xdl.context import Context
+from xdl.constants import (
+    SYNTHESIS_ATTRS,
+    STEP_SECTIONS
+)
+from xdl.errors import XDLAttrDuplicateID, XDLDuplicateParameterID, XDLError
+from xdl.steps import Step, AbstractBaseStep, Repeat
+from xdl.blueprints import Blueprint
+from xdl.reagents import Reagent
+from xdl.hardware import Component
+from xdl.parameters import Parameter
+from xdl.variables import Variable
+from xdl.metadata import Metadata
 
 # For type annotations
 if False:
-    from ..platforms import AbstractPlatform
-
-def xdl_file_to_objs(
-    xdl_file: str,
-    platform: 'AbstractPlatform',
-) -> Dict[str, Any]:
-    """Given XDL file return steps, hardware and reagents.
-
-    Args:
-        xdl_file (str): Path to XDL file.
-        platform (AbstractPlatform): Platform to use when constructing step
-            objects from XDL file.
-
-    Returns:
-        Dict[str, Any]: All information necessary to initialise XDL object in
-        form ``{ 'steps': steps, 'hardware': hardware, 'reagents': reagents }``
-    """
-    xdlstr = read_file(xdl_file)
-    return xdl_str_to_objs(xdl_str=xdlstr, platform=platform)
-
-def xdl_str_to_objs(
-    xdl_str: str,
-    platform: 'AbstractPlatform',
-) -> Dict[str, Any]:
-    """Given XDL str return steps, hardware and reagents.
-
-    Args:
-        xdl_str (str): XDL XML string.
-        platform (AbstractPlatform): Platform to use when constructing step
-            objects from XDL file.
-
-    Returns:
-        Dict[str, Any]: All information necessary to initialise XDL object in
-        form ``{ 'steps': steps, 'hardware': hardware, 'reagents': reagents }``
-    """
-    if xdl_str:
-        steps, step_record = steps_from_xdl(xdl_str, platform)
-        hardware = hardware_from_xdl(xdl_str)
-        reagents = reagents_from_xdl(xdl_str)
-        metadata = metadata_from_xdl(xdl_str)
-        synthesis_attrs = synthesis_attrs_from_xdl(xdl_str)
-
-        # Loading xdlexe if graph_sha256 in synthesis_attrs
-        if 'graph_sha256' in synthesis_attrs:
-            assert len(steps['no_section']) == len(step_record)
-            for i, step in enumerate(steps['no_section']):
-                apply_step_record(step, step_record[i])
-
-        parsed_xdl = {
-            'steps': steps,
-            'hardware': hardware,
-            'reagents': reagents,
-            'metadata': metadata,
-        }
-        parsed_xdl['procedure_attrs'] = synthesis_attrs
-        return parsed_xdl
-    else:
-        raise XDLError('Empty XDL given.')
-    return None
+    from xdl.platforms import AbstractPlatform
 
 def apply_step_record(step: Step, step_record_step: Tuple[str, Dict]):
     assert step.name == step_record_step[0]
     for prop in step.properties:
-        # Comments don't need to be applied to step record. No point adding
-        # comment to substep in xdlexe.
-        if prop == 'comment':
+
+        # Comments or context don't need to be applied to step record.
+        # No point adding comment or context to substep in xdlexe.
+        if prop in ['comment', 'context']:
             continue
 
         if prop != 'children' and prop != 'uuid':
@@ -96,51 +51,68 @@ version of XDL.")
         for j, substep in enumerate(step.steps):
             apply_step_record(substep, step_record_step[2][j])
 
-def synthesis_attrs_from_xdl(xdl_str: str) -> Dict[str, Any]:
-    """Return attrs from ``<Synthesis>`` tag. This used to do more but now only
-    handles ``graph_sha256`` attr. If it looks like no other attrs will be used
-    in the future this function could be simplified.
+def synthesis_attrs_from_xdl(xdl_tree: ET.ElementTree) -> Dict[str, Any]:
+    """Return attrs from ``<Synthesis>`` tag.
 
     Arguments:
-        xdl_str (str): XDL XML string.
+        xdl_tree (ET.ElementTree): ElementTree constructed from XML string.
 
     Returns:
         Dict[str, Any]: Attr dict from ``<Synthesis>`` tag.
     """
-    raw_attr = etree.fromstring(xdl_str).attrib
+    raw_attr = {}
+    for element in xdl_tree.iter():
+        raw_attr.update(element.attrib)
     processed_attr = {}
     for attr in SYNTHESIS_ATTRS:
         if attr['name'] in raw_attr:
             processed_attr[attr['name']] = raw_attr[attr['name']]
     return processed_attr
 
-def metadata_from_xdl(xdl_str: str) -> Metadata:
+def metadata_from_xdl(xdl_tree: ET.ElementTree) -> Metadata:
     """Given XDL str return Metadata object.
 
     Arguments:
-        xdl_str (str): XDL XML string.
+        xdl_tree (ET.ElementTree): ElementTree constructed from XML string.
 
     Returns:
         Hardware: Metadata object with any parameters included in XDL loaded
     """
-    xdl_tree = etree.fromstring(xdl_str)
     for element in xdl_tree.findall('*'):
+        if element.tag == 'Metadata':
+            return Metadata(**element.attrib)
+    for element in xdl_tree.find('*'):
         if element.tag == 'Metadata':
             return Metadata(**element.attrib)
     return Metadata()
 
-def steps_from_xdl(xdl_str: str, platform: 'AbstractPlatform') -> List[Step]:
-    """Given XDL str return list of Step objects.
+def steps_from_xdl(
+    xdl_tree: ET.ElementTree,
+    platform: 'AbstractPlatform',
+    context: Context,
+    blueprints: Optional[List[Blueprint]] = None,
+    parameters: Optional[List[Parameter]] = None
+) -> List[Step]:
+    """Given standard, non-blueprint XDL ElementTree return list of
+    Step objects.
 
     Arguments:
-        xdl_str (str): XDL XML string.
+        xdl_tree (ET.ElementTree): ElementTree constructed from XML string.
         platform (AbstractPlatform): Platform to use when constructing step
             objects from XDL file.
+        blueprints (List[Blueprint], optional): list of Blueprint objects
+            used to instantiate XDL2 blueprint steps.
+        parameters (List[Parameter], optional): list of Parameter objects
+            from XDL file.
 
     Returns:
         List[Step]: List of Step objects corresponding to procedure described
         in ``xdl_str``.
     """
+
+    if not blueprints:
+        blueprints = getattr(context, 'blueprints')
+
     steps = {
         'no_section': [],
         'prep': [],
@@ -148,41 +120,87 @@ def steps_from_xdl(xdl_str: str, platform: 'AbstractPlatform') -> List[Step]:
         'workup': [],
         'purification': [],
     }
-    xdl_tree = etree.fromstring(xdl_str)
+    step_record = None
+
     for element in xdl_tree.findall('*'):
         if element.tag == 'Procedure':
             step_record = get_full_step_record(element)
             for child in element.findall('*'):
-                if child.tag == 'Prep':
+                if child.tag in STEP_SECTIONS:
                     for step in child.findall('*'):
-                        steps['prep'].append(
-                            xdl_to_step(step, platform.step_library))
-
-                elif child.tag == 'Reaction':
-                    for step in child.findall('*'):
-                        steps['reaction'].append(
-                            xdl_to_step(step, platform.step_library))
-
-                elif child.tag == 'Workup':
-                    for step in child.findall('*'):
-                        steps['workup'].append(
-                            xdl_to_step(step, platform.step_library))
-
-                elif child.tag == 'Purification':
-                    for step in child.findall('*'):
-                        steps['purification'].append(
-                            xdl_to_step(step, platform.step_library))
-
+                        steps[child.tag.lower()].append(
+                            xdl_to_step(
+                                xdl_step_element=step,
+                                step_type_dict=platform.step_library,
+                                context=context,
+                                platform=platform,
+                                blueprints=blueprints,
+                                parameters=parameters
+                            )
+                        )
                 else:
                     steps['no_section'].append(
-                        xdl_to_step(child, platform.step_library))
+                        xdl_to_step(
+                            xdl_step_element=child,
+                            step_type_dict=platform.step_library,
+                            context=context,
+                            platform=platform,
+                            blueprints=blueprints,
+                            parameters=parameters
+                        )
+                    )
     return steps, step_record
 
-def get_base_steps(step: etree._Element) -> List[AbstractBaseStep]:
+def extract_tags(
+    xdl_tree: ET.ElementTree, xpath: str, recursive=False
+) -> Tuple[str, Dict]:
+    """Parse XDL XML tree for a given XPath (part of the XML document).
+
+    Args:
+        xdl_tree (ET.ElementTree): ElementTree constructed from XML string.
+        xpath (str): path to extract.
+        recursive (bool, optional): If true, will look for 'children'
+            within element and save them as an element attribute.
+            Defaults to False.
+
+    Returns:
+        Tuple[str, Dict]: [description]
+    """
+    result = []
+    for element in xdl_tree.findall(xpath):
+        attrib = dict(element.attrib)
+        if recursive:
+            children = extract_tags(element, "*", recursive=True)
+            if children:
+                attrib["children"] = children
+        # result.append((element.tag, attrib))
+        result.append(element)
+    return result
+
+def blueprints_from_xdl(
+    xdl_tree: ET.ElementTree,
+    platform: 'AbstractPlatform',
+    context: Context
+) -> List[Blueprint]:
+    #  iterate through elements in tree, parsing blueprints and steps
+    elements = xdl_tree.iter()
+    blueprints = []
+    for element in elements:
+        if element.tag == 'Blueprint':
+            blueprints.append(
+                xdl_to_blueprint(
+                    xdl_blueprint_element=element,
+                    platform=platform,
+                    context=context
+                )
+            )
+    return blueprints
+
+def get_base_steps(step: ET.Element) -> List[AbstractBaseStep]:
     """Return all base steps from step XML tree, recursively.
 
     Args:
-        step (etree._Element): Step XML tree to get base steps from.
+        step (ET.Element): Step XML tree to get base steps from.
     """
     base_steps = []
     children = step.findall('*')
@@ -193,75 +211,221 @@ def get_base_steps(step: etree._Element) -> List[AbstractBaseStep]:
         return [step]
     return base_steps
 
-def hardware_from_xdl(xdl_str: str) -> Hardware:
-    """Given XDL str return Hardware object.
+def find_element(
+    xml_obj: Union[ET.Element, ET.ElementTree],
+    tag: str = 'Synthesis',
+    recursive: bool = False
+) -> Optional[ET.Element]:
+    """Searches XML Element or ElementTree for child element with matching
+    tag. Currently used to get `Synthesis` element from XDL2 XMLs.
 
-    Arguments:
-        xdl_str (str): XDL XML string.
+    Args:
+        xml_obj (Union[ET.Element, ET.ElementTree]): XML Element or
+            ElementTree.
+        tag (str, optional): tag to search for in xml_obj.
+            Defaults to 'Synthesis'.
+        recursive (bool, optional): True to search recursively through whole
+            tree. False to look only at direct children. Defaults to False.
+    Returns:
+        Optional[ET.Element]: `Synthesis` Element if found in xml_obj;
+            otherwise NoneType.
+    """
+    #  for recursive search, flag this in ElementPath
+    if recursive:
+        tag = f'.//{tag}'
+
+    return xml_obj.find(tag)
+
+def xdl_to_blueprint_step(
+    element: ET.Element,
+    step_type_dict: Dict[str, type],
+    context: Context
+) -> Step:
+    """
+    Generate a blueprint Step template from XML blueprint step element.
+
+    Args:
+        element (ET.Element): XML Element.
 
     Returns:
-        Hardware: Hardware object containing all Component objects described
-        by XDL.
+        Step: Step object. This will later be replaced with fully instantiated,
+            final step(s) upon compilation.
     """
-    return Hardware(components_from_xdl(xdl_str))
+    children = [
+        xdl_to_blueprint_step(
+            element=child,
+            step_type_dict=step_type_dict,
+            context=context) for child in element.findall("*")
+    ]
+    attrib = dict(element.attrib)
+    if children:
+        attrib["children"] = children
 
-def components_from_xdl(xdl_str: str) -> List[Component]:
-    """Given XDL str return list of Component objects.
+    if element.tag in step_type_dict:
+
+        step_type = step_type_dict[element.tag]
+
+        attrib_copy = copy(attrib)
+
+        for attr in attrib_copy:
+
+            # resolve any Repeat arguments for general reagent or hardware
+            if '.' in attr and issubclass(step_type, Repeat):
+                arg, spec = attr.split('.')
+
+                if spec in {
+                    **Reagent.PROP_TYPES,
+                    **Component.PROP_TYPES,
+                    'type': str,
+                    'kind': str
+                }:
+
+                    if 'loop_variables' not in attrib:
+                        attrib['loop_variables'] = {
+                            arg: (spec, attrib[attr])
+                        }
+
+                    else:
+                        attrib['loop_variables'][arg] = (spec, attrib[attr])
+
+                    attrib.pop(attr)
+
+        check_attrs_are_valid(
+            {k: v for k, v in attrib.items() if not k.startswith('param.')},
+            step_type
+        )
+
+    return Step(
+        param_dict={
+            **{
+                'blueprint': True,
+                'blueprint_id': element.tag,
+                'blueprint_step': True
+            },
+            **attrib
+        },
+        context=Context(parent_context=context)
+    )
+
+def xdl_to_blueprint(
+    xdl_blueprint_element: ET.Element,
+    platform: 'AbstractPlatform',
+    context: Context
+) -> Blueprint:
+    """Given XDL blueprint element return corresponding Blueprint object.
 
     Arguments:
-        xdl_str (str): XDL XML string.
+        xdl_blueprint_element (ET.Element): XDL step lxml element.
+
+    Args:
+        xdl_blueprint_element (ET.Element): [description]
 
     Returns:
-        List[Component]: List of Component objects corresponding to
-        components described in ``xdl_str``.
+        Blueprint: Blueprint object for spawning steps as required.
     """
-    components = []
-    xdl_tree = etree.fromstring(xdl_str)
-    for element in xdl_tree.findall('*'):
-        if element.tag == 'Hardware':
-            for component_xdl in element.findall('*'):
-                components.append(xdl_to_component(component_xdl))
-    return components
+    element_attrs = xdl_blueprint_element.attrib
+    blueprint_dict = {
+        'steps': {
+            **{section: [] for section in STEP_SECTIONS},
+            **{'no_section': []}
+        },
+        'hardware': [],
+        'reagents': [],
+        'parameters': [],
+        'id': element_attrs['id'],
+        'props': element_attrs,
+        'base_scale': None
+    }
 
-def reagents_from_xdl(xdl_str: str) -> List[Reagent]:
-    """Given XDL str return list of Reagent objects.
+    for child in xdl_blueprint_element.findall('*'):
+        if child.tag in ['Hardware', 'Parameters']:
+            for grandchild in child.findall('*'):
+                blueprint_dict[child.tag.lower()].append(
+                    (grandchild.attrib['id'], dict(grandchild.attrib))
+                )
+        elif child.tag == 'Reagents':
+            for grandchild in child.findall('*'):
+                if 'id' in grandchild.attrib:
+                    blueprint_dict[child.tag.lower()].append(
+                        (grandchild.attrib['id'], dict(grandchild.attrib))
+                    )
+                elif 'name' in grandchild.attrib:
+                    blueprint_dict[child.tag.lower()].append(
+                        (grandchild.attrib['name'], dict(grandchild.attrib))
+                    )
 
-    Arguments:
-        xdl_str (str): XDL XML string.
+        elif child.tag == 'Procedure':
 
-    Returns:
-        List[Reagent]: List of Reagent objects corresponding to reagents
-        described in ``xdl_str``.
-    """
-    reagents = []
-    xdl_tree = etree.fromstring(xdl_str)
-    for element in xdl_tree.findall('*'):
-        if element.tag == 'Reagents':
-            for reagent_xdl in element.findall('*'):
-                reagents.append(xdl_to_reagent(reagent_xdl))
-    return reagents
+            if 'base_scale' in child.attrib:
+                blueprint_dict['base_scale'] = child.attrib['base_scale']
+            for grandchild in child.findall('*'):
+                if grandchild.tag in STEP_SECTIONS:
+                    step_section = blueprint_dict[
+                        'steps'][grandchild.tag]
+                    for great_grandchild in grandchild.findall('*'):
+                        step_section.append(
+                            xdl_to_blueprint_step(
+                                element=great_grandchild,
+                                step_type_dict=platform.step_library,
+                                context=context)
+                        )
+                else:
+                    step_section = blueprint_dict['steps']['no_section']
+                    step_section.append(
+                        xdl_to_blueprint_step(
+                            element=grandchild,
+                            step_type_dict=platform.step_library,
+                            context=context
+                        )
+                    )
+    return Blueprint(**blueprint_dict, context=context, platform=platform)
 
 def xdl_to_step(
-    xdl_step_element: etree._Element,
-    step_type_dict: Dict[str, type]
+    xdl_step_element: ET.Element,
+    step_type_dict: Dict[str, type],
+    context: Context,
+    platform: 'AbstractPlatform',
+    blueprints: Optional[List[Blueprint]] = None,
+    parameters: Optional[List[Parameter]] = None
 ) -> Step:
     """Given XDL step element return corresponding Step object.
 
     Arguments:
-        xdl_step_element (etree._Element): XDL step lxml element.
+        xdl_step_element (ET.Element): XDL step lxml element.
         step_type_dict: Dict[str, type]: Dict of step names to step classes,
             e.g. ``{ 'Add': Add... }``
-
+        context (Context): Context container class for bringing root XDL
+            attributes (e.g. reagents, hardware) in scope within steps.
+        blueprint (bool, False): specifies whether step can be instantiated as
+            is, or if it is part of a blueprint XDL. Defaults to False.
+        blueprints (List[Blueprint]): list of blueprints associated with the
+            xdl file. Defaults to None.
+        parameters (List[Parameter]): list of parameters associated with the
+            xdl file. Defaults to None.
+        platform (AbstractPlatform): Platform to use when constructing step
+            objects from XDL file.
 
     Returns:
         Step: Step object corresponding to step in ``xdl_step_element``.
     """
+    #  valid XML tags corresponding to a step can either be a standard step or
+    #  a blueprint (from which standard steps can later be spawned)
+    blueprint_ids = [bp.id for bp in blueprints] if blueprints else []
+    valid_tags = blueprint_ids + [step_name for step_name in step_type_dict]
+
+    if not blueprints:
+        blueprints = []
+
+    if not context.invalid_steps:
+        context.update(invalid_steps=[])
+
     # Check if step name is valid and get step class.
-    if xdl_step_element.tag not in step_type_dict:
-        raise XDLError(f'{xdl_step_element.tag} is not a valid step type.')
+    if xdl_step_element.tag not in valid_tags:
+        context.invalid_steps.append(xdl_step_element.tag)
 
     child_element_tags = [e.tag for e in xdl_step_element.findall('*')]
     children_steps = []
+
     # Nested elements like Repeat have Steps and Children elements
     # instead of just raw steps
     if 'Steps' in child_element_tags and 'Children' in child_element_tags:
@@ -269,63 +433,196 @@ def xdl_to_step(
             if child_element.tag == 'Children':
                 for child_step in child_element.findall('*'):
                     children_steps.append(
-                        xdl_to_step(child_step, step_type_dict))
+                        xdl_to_step(
+                            xdl_step_element=child_step,
+                            step_type_dict=step_type_dict,
+                            context=context,
+                            platform=platform,
+                            blueprints=blueprints,
+                            parameters=parameters
+                        )
+                    )
+
     else:
         children = xdl_step_element.findall('*')
         for child in children:
-            children_steps.append(xdl_to_step(child, step_type_dict))
+            children_steps.append(
+                xdl_to_step(
+                    xdl_step_element=child,
+                    step_type_dict=step_type_dict,
+                    context=context,
+                    platform=platform,
+                    blueprints=blueprints,
+                    parameters=parameters
+                )
+            )
 
-    step_type = step_type_dict[xdl_step_element.tag]
     # Check all attributes are valid.
     attrs = dict(xdl_step_element.attrib)
-    check_attrs_are_valid(attrs, step_type)
-    for attr in attrs:
+
+    blueprint_step = False
+
+    # treat invalid as blueprint steps (will be resolved after _load_xdl)
+    if (xdl_step_element.tag in blueprint_ids) or (
+        xdl_step_element.tag not in step_type_dict
+    ):
+        step_type = Step
+        blueprint_step = True
+        attrs['blueprint_id'] = xdl_step_element.tag
+
+    else:
+        step_type = step_type_dict[xdl_step_element.tag]
+
+    attrs_copy = copy(attrs)
+    parameter_ids = [p.id for p in parameters]
+
+    for attr in attrs_copy:
         if attrs[attr].lower() == 'none':
             attrs[attr] = None
+
+        # resolve any parameter values
+        if attr.startswith('param.') or attrs[attr] in parameter_ids:
+
+            value = attrs[attr]
+            if attr.startswith('param.'):
+                attrs.pop(attr)
+                attr = attr.split('.')[-1]
+
+            attrs[attr] = map_xdl_to_parameter(
+                value=value,
+                parameters=parameters
+            )
+
+        # resolve any Repeat arguments for general reagent or hardware
+        elif '.' in attr and issubclass(step_type, Repeat):
+
+            arg, spec = attr.split('.')
+
+            if spec in {
+                **Reagent.PROP_TYPES,
+                **Component.PROP_TYPES,
+                'type': str,
+                'kind': str
+            }:
+                reagent_ids = [r.name for r in context.reagents]
+                component_ids = [c.id for c in context.hardware]
+                all_ids = [*reagent_ids, *parameter_ids, *component_ids]
+
+                if arg in all_ids:
+                    raise XDLAttrDuplicateID(arg, f'{arg} used as a general \
+variable in Repeat but also found as an id in Reagents, Parameters or Hardware.\
+ Loop variable')
+                if 'loop_variables' not in attrs:
+                    attrs['loop_variables'] = {arg: (spec, attrs[attr])}
+
+                else:
+                    attrs['loop_variables'][arg] = (spec, attrs[attr])
+
+                attrs.pop(attr)
+
+    attrs['blueprint_step'] = blueprint_step
+
+    check_attrs_are_valid(attrs, step_type)
+
+    attrs['context'] = context
 
     if (not issubclass(step_type, AbstractBaseStep)
             and 'children' in step_type.__init__.__annotations__):
         attrs['children'] = children_steps
 
+    attrs['param_dict'] = {'blueprint_step': blueprint_step}
+
     # Try to instantiate step, any invalid values given will throw an error
     # here.
     step = step_type(**attrs)
+
     return step
 
-def xdl_to_component(xdl_component_element: etree._Element) -> Component:
+def xdl_to_component(xdl_component_element: ET.Element) -> Component:
     """Given XDL component element return corresponding Component object.
 
     Arguments:
-       xdl_component_element (etree._Element): XDL component lxml element.
+       xdl_component_element (ET.Element): XDL component lxml element.
 
     Returns:
         Component: Component object corresponding to component in
         ``xdl_component_element``.
     """
     attrs = dict(xdl_component_element.attrib)
+
     # Check 'id' is in attrs..
     if 'id' not in attrs:
         raise XDLError(
             "'id' attribute not specified for component.")
+
     #  Check 'type' is in attrs.
     if 'type' not in attrs:
         raise XDLError(
             f"'type' attribute not specified for {attrs['id']} component.")
     check_attrs_are_valid(attrs, Component)
+
     # Rename 'type' attr to 'component_type' to avoid conflict with Python
     # built-in function type.
     attrs['component_type'] = attrs['type']
     del attrs['type']
+
     # Try to instantiate components, any invalid values given will throw an
     # error here.
     component = Component(**attrs)
     return component
 
-def xdl_to_reagent(xdl_reagent_element: etree._Element) -> Reagent:
+def xdl_to_parameter(xdl_parameter_element: ET.Element) -> Parameter:
+    """Given XDL parameter element return corresponding Parameter object.
+
+    Arguments:
+       xdl_parameter_element (ET.Element): XDL component lxml element.
+
+    Returns:
+        Parameter: Parameter object corresponding to parameter in
+        ``xdl_parameter_element``.
+    """
+    attrs = dict(xdl_parameter_element.attrib)
+    # Check 'id' is in attrs..
+    if 'id' not in attrs:
+        raise XDLError(
+            "'id' attribute not specified for parameter.")
+
+    check_attrs_are_valid(attrs, Parameter)
+
+    # Rename 'type' attr to 'parameter_type' to avoid conflict with Python
+    # built-in function type.
+    attrs['parameter_type'] = attrs['type']
+    del attrs['type']
+
+    # Try to instantiate components, any invalid values given will throw an
+    # error here.
+    parameter = Parameter(**attrs)
+    return parameter
+
+def xdl_to_variable(
+    xdl_variable_element: ET.Element, platform: 'AbstractPlatform'
+) -> Variable:
+    """Given XDL variable element return corresponding Variable object.
+
+    Arguments:
+       xdl_variable_element (ET.Element): XDL component lxml element.
+
+    Returns:
+        Variable: Variable object corresponding to variable in
+        ``xdl_variable_element``.
+    """
+    attrs = dict(xdl_variable_element.attrib)
+
+    vars_dict = platform.variable_library
+    step_type = vars_dict[xdl_variable_element.tag]
+
+    return step_type(**attrs)
+
+def xdl_to_reagent(xdl_reagent_element: ET.Element) -> Reagent:
     """Given XDL reagent element return corresponding Reagent object.
 
     Arguments:
-        xdl_reagent_element (etree._Element): XDL reagent lxml element.
+        xdl_reagent_element (ET.Element): XDL reagent lxml element.
 
     Returns:
         Reagent: Reagent object corresponding to reagent in
@@ -333,17 +630,49 @@ def xdl_to_reagent(xdl_reagent_element: etree._Element) -> Reagent:
     """
     # Check attrs are valid for Reagent
     attrs = dict(xdl_reagent_element.attrib)
-
     # Try to instantiate Reagent object and return it.
     reagent = Reagent(**attrs)
+
     return reagent
 
+def map_xdl_to_parameter(
+    value: str,
+    parameters: List[Parameter]
+) -> Any:
+    """
+    Map a non-blueprint (global) parameter to a Parameter value.
+
+    Args:
+        value (str): string to be mapped to a Parameter (must match a parameter
+        id to be matched).
+        parameters (List[Parameter]): List of Parameter objects to map to.
+
+    Returns:
+        parameter.value (Any): final mapped parameter value
+    """
+
+    if not parameters:
+        return None
+
+    parameter_match = [
+        p for p in parameters if p.id == value
+    ]
+
+    if not parameter_match:
+        return None
+
+    if len(parameter_match) > 1:
+        XDLDuplicateParameterID(parameter=value, matches=parameter_match)
+
+    parameter = parameter_match[0]
+
+    return parameter.value
 
 ##########################
 # .xdlexe interpretation #
 ##########################
 
-def get_full_step_record(procedure_tree: etree._Element) -> List[Tuple]:
+def get_full_step_record(procedure_tree: ET.Element) -> List[Tuple]:
     """Get the full step record for the procedure section of a xdlexe file.
     The step record is a nested representation of all steps and properties.
     It is needed so that top level steps can be initialised, and then properties
@@ -351,7 +680,7 @@ def get_full_step_record(procedure_tree: etree._Element) -> List[Tuple]:
     steps. This allows editing of the xdlexe.
 
     Args:
-        procedure_tree (etree._Element): XML tree of procedure section of XDL.
+        procedure_tree (ET.Element): XML tree of procedure section of XDL.
 
     Returns:
         List[Tuple]: Returns step record in format
@@ -363,11 +692,11 @@ def get_full_step_record(procedure_tree: etree._Element) -> List[Tuple]:
     return step_record
 
 def get_single_step_record(
-        step_element: etree._Element) -> Tuple[str, Dict, List]:
+        step_element: ET.Element) -> Tuple[str, Dict, List]:
     """Get step record for a single step.
 
     Args:
-        step_element (etree._Element): XML tree for single step.
+        step_element (ET.Element): XML tree for single step.
 
     Returns:
         Tuple[str, Dict, List]: Step record in the form
@@ -388,3 +717,49 @@ def get_single_step_record(
         for step in step_element.findall('*'):
             children.append(get_single_step_record(step))
     return (step_element.tag, step_element.attrib, children)
+
+def return_bps_from_folder(
+    folder: str,
+    context: Context,
+    platform: 'AbstractPlatform',
+) -> List[Blueprint]:
+    """
+    Given a folder, this function searches that folder for any .xdl files.
+    From those files, it collates any blueprints and returns a list of
+    Blueprint objects.
+
+    Args:
+        folder (str): folder to search for blueprint-containing '.xdl' files.
+        context (Context): Context container class for bringing root XDL
+            attributes (e.g. reagents, hardware) in scope within steps.
+        platform (AbstractPlatform): Platform to use when constructing step
+            objects from XDL file.
+
+    Returns:
+        List[Blueprint]: list of blueprints associated with the xdl files
+         in the folder.
+    """
+
+    xdl_files = [
+        os.path.join(folder, f) for f in os.listdir(
+            folder) if f.endswith('.xdl')]
+
+    all_blueprints = []
+
+    if xdl_files:
+
+        for xdl_file in xdl_files:
+
+            xdl_tree = ET.ElementTree(
+                ET.fromstring(read_file(xdl_file))
+            )
+            all_blueprints.extend(blueprints_from_xdl(
+                xdl_tree=xdl_tree,
+                platform=platform,
+                context=context))
+
+        if all_blueprints:
+            for blueprint in all_blueprints:
+                blueprint.context.update(working_directory_bps=all_blueprints)
+
+    return all_blueprints

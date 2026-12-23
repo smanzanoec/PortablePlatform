@@ -10,11 +10,10 @@ import logging
 import json
 import secrets
 from threading import Thread
-from ..constants import CHEMIFY_API_URL
-from ..xdl import XDL
-from ..utils.graph import get_graph
-from ..steps import NON_RECURSIVE_ABSTRACT_STEPS, Step
-from ..errors import XDLError
+from xdl.constants import CHEMIFY_API_URL
+from xdl import XDL
+from xdl.steps import NON_RECURSIVE_ABSTRACT_STEPS, Step
+from xdl.errors import XDLError
 
 #: socketio Client global variable
 sio = socketio.Client()
@@ -299,7 +298,7 @@ class XDLExecutionClient(object):
         self._logger.info(
             f'Executing step: {step_name} {properties}\n')
 
-        graph = get_graph(json.loads(graph))
+        graph = self._platform.get_graph(json.loads(graph))
 
         # If client not bound to platform controller, create temporary instance
         # just for executing this step.
@@ -347,7 +346,7 @@ class XDLExecutionClient(object):
             }
         """
         # Load graph
-        self._graph = get_graph(json.loads(graph))
+        self._graph = self._platform.get_graph(json.loads(graph))
 
         # Load xdlexe
         error = self._load_xdlexe(xdlexe)

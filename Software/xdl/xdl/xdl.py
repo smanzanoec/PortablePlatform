@@ -1,21 +1,27 @@
-from typing import List, Dict, Any, Union, Optional
-import os
-import copy
-import logging
-import json
-import re
-import datetime
-import tabulate
+from __future__ import annotations
 
-from .errors import (
-    XDLReagentNotDeclaredError,
-    XDLVesselNotDeclaredError,
+import datetime
+import json
+import logging
+import os
+import re
+import sys
+import tabulate
+from copy import copy
+import xml.etree.ElementTree as ET
+from typing import List, Dict, Any, Union, Optional
+
+from xdl.constants import XDL_1_ROOT, XDL_2_ROOT, CORE_CONTEXT_ATTRS
+from xdl.errors import (
+    XDLError,
     XDLInvalidFileTypeError,
     XDLInvalidPlatformControllerError,
     XDLStepIndexError,
     XDLStepNotInStepsListError,
     XDLExecutionBeforeCompilationError,
     XDLInvalidPlatformError,
+    XDLNoPlatformSuppliedError,
+    XDLPlatformMismatchError,
     XDLInvalidInputError,
     XDLFileNotFoundError,
     XDLInvalidArgsError,
@@ -25,25 +31,78 @@ from .errors import (
     XDLDurationBeforeCompilationError,
     XDLReagentVolumesBeforeCompilationError,
     XDLInvalidStepsTypeError,
+    XDLInvalidEquivalentsInput,
+    XDLEquivReferenceNotInReagents,
+    XDLAttrDuplicateID,
+    XDLXMLInvalidRoot
 )
-from .hardware import Hardware
-from .metadata import Metadata
-from .platforms.abstract_platform import AbstractPlatform
-from .reagents import Reagent
-from .readwrite.utils import read_file
-from .readwrite.xml_interpreter import xdl_str_to_objs
-from .readwrite.xml_generator import xdl_to_xml_string
-from .readwrite.json import xdl_to_json, xdl_from_json_file, xdl_from_json
-from .steps import Step, AbstractBaseStep
-from .steps.utils import FTNDuration
-from .utils.logging import get_logger
-from .utils.vessels import VesselSpec
-from .utils.misc import (
+from xdl.hardware import Hardware
+from xdl.metadata import Metadata
+from xdl.parameters import Parameter
+from xdl.platforms.abstract_platform import AbstractPlatform
+from xdl.reagents import Reagent
+from xdl.blueprints import Blueprint
+from xdl.context import Context
+from xdl.readwrite.utils import read_file
+from xdl.readwrite.xml_interpreter import (
+    return_bps_from_folder,
+    extract_tags,
+    xdl_to_reagent,
+    xdl_to_parameter,
+    xdl_to_component,
+    xdl_to_blueprint,
+    steps_from_xdl,
+    metadata_from_xdl,
+    synthesis_attrs_from_xdl,
+    apply_step_record
+)
+from xdl.readwrite.xml_generator import xdl_to_xml_string
+from xdl.readwrite.json import xdl_to_json, xdl_from_json_file, xdl_from_json
+from xdl.steps import Step, AbstractBaseStep
+from xdl.steps.utils import FTNDuration
+from xdl.utils.logging import get_logger
+from xdl.utils.vessels import VesselSpec
+from xdl.utils.misc import (
     steps_are_equal,
     xdl_elements_are_equal,
-    reagent_volumes_table
+    reagent_volumes_table,
+    resolve_working_directory
 )
-from .utils.localisation import get_available_languages
+from xdl.utils.localisation import get_available_languages
+from xdl.variables import Variable
+
+class XDLStepsList(list):
+    def __init__(
+        self,
+        context: Context,
+        steps: Optional[List[Step]] = None,
+        blueprints: bool = False
+    ):
+        """Container class for list of XDL steps.
+
+        Args:
+            steps (Union[List[Step], List[Tuple[str, Dict[str, Any]]]]): list
+                of XDL steps. These can be final, full steps or blueprint step
+                templates.
+            context (Context): Context container class.
+            blueprints (bool, optional): specifies whether there are potentially
+                uninstantiated blueprints in steps. Defaults to False.
+        """
+        self.steps = steps if steps else []
+        self.context = context
+        self.blueprints = blueprints
+
+        super().__init__(steps)
+
+    def insert(self, index, item):
+        if not item.blueprint_spawned:
+            setattr(item, 'context', self.context)
+        super().insert(index, item)
+
+    def append(self, item):
+        if not item.blueprint_spawned:
+            item.context = self.context
+        super().append(item)
 
 class XDL(object):
     """
@@ -58,14 +117,18 @@ class XDL(object):
         steps (List[Step]): List of Step objects.
         hardware (Hardware): Hardware object containing all
             components in XDL.
+        parameters (Dict[Str, Any]): Dict of Parameter id's and corresponding
+            values, to be used to overwrite any default parameter values.
         reagents (List[Reagent]): List of Reagent objects containing reagents
             used in ``steps``.
         logging_level (int): Logging level to use when creating
             :py:attr:`logger`. Defaults to ``logging.INFO``.
         log_folder (str): Folder to save log files in. If ``None``, logs will
             not be saved to a file.
-        platform (AbstractPlatform): Optional. Target platform. If not given or
-            given as ``None``, ``chemputerxdl.ChemputerPlatform`` will be used.
+        platform (AbstractPlatform): Optional. Target platform.
+        working_directory (str): working directory for loading XDL blueprints
+            from other files. If None, working directory will be set based on
+                XDL file location or using the environment variable XDLPATH.
 
     Raises:
         ValueError: If insufficient args provided to instantiate object.
@@ -75,9 +138,10 @@ class XDL(object):
             procedure.
         reagents (List[Reagent]): List Reagent objects representing reagents
             used in :py:attr:`steps`.
+        parameters (List[Parameter]): List of Parameter objects that may be used
+            in steps with the relevant id.
         platform (AbstractPlatform): Target platform for XDL. Even if not
             physically executing, platform is used to create step trees.
-            Defaults to ``chemputerxdl.ChemputerPlatform``.
         _xdl_file (str): File name XDL was initialized from. ``None`` if object
             not initialized from file.
         compiled (bool): ``True`` if XDL procedure has been compiled and is
@@ -85,6 +149,10 @@ class XDL(object):
         graph_sha256 (str): Graph hash of the graph the procedure was compiled
             with. If procedure has not been compiled, ``None``.
         logger (logging.Logger): Logger object for all your logging needs.
+        context (Context): Container for objects required by steps.
+        working_directory (str): working directory for loading XDL blueprints
+            from other files. If None, working directory will be set based on
+                XDL file location or using the environment variable XDLPATH.
     """
     # File name XDL was initialised from
     _xdl_file = None
@@ -102,15 +170,42 @@ class XDL(object):
         steps: List[Step] = None,
         hardware: Hardware = None,
         reagents: List[Reagent] = None,
+        parameters: Dict[str, Any] = None,
+        variables: List[Variable] = None,
         logging_level: int = logging.INFO,
         platform: AbstractPlatform = None,
+        working_directory: str = None,
+        **kwargs
     ) -> None:
+        self.context = Context(parent_context=None)
         self._initialize_logging(logging_level)
-        self._load_platform(platform)
-        self._load_xdl(xdl, steps=steps, hardware=hardware, reagents=reagents)
+        self._internal_platform = kwargs.get("internal_platform") or platform
+        self._load_platform()
+        self.working_directory = resolve_working_directory(
+            xdl=xdl,
+            working_directory=working_directory
+        )
+        self.context.update(working_directory=self.working_directory)
 
+        #  assume no blueprints in XDL unless found
+        self.major_version = None
+        self.blueprints = None
+        self._load_xdl(
+            xdl,
+            steps=steps,
+            hardware=hardware,
+            reagents=reagents,
+            parameters=parameters,
+            variables=variables
+        )
+
+        self._resolve_invalid_steps()
         self.executor = self.platform.executor(self)
         self.compiled = self.graph_sha256 is not None
+
+        self.context.update(
+            reagents=self.reagents,
+            parameters=self.parameters)
 
         self._validate_loaded_xdl()
 
@@ -124,32 +219,31 @@ class XDL(object):
         self.logger.setLevel(logging_level)
         self.logging_level = logging_level
 
-    def _load_platform(self, platform: AbstractPlatform) -> None:
+    def _load_platform(self) -> None:
         """Initialise given platform. If ``None`` given then initialise
         ``ChemputerPlatform`` otherwise platform should be a subclass of
         ``AbstractPlatform``.
 
-        Args:
-            platform (AbstractPlatform)
-
         Raises:
+            XDLNoPlatformSuppliedError: No platform given
             XDLInvalidPlatformError: If platform is not ``None`` or a
                 subclass of ``AbstractPlatform``.
         """
-        if platform is None:
-            from chemputerxdl import ChemputerPlatform
-            self.platform = ChemputerPlatform()
-        elif issubclass(platform, AbstractPlatform):
-            self.platform = platform()
+        if self._internal_platform is None:
+            raise XDLNoPlatformSuppliedError()
+        elif issubclass(self._internal_platform, AbstractPlatform):
+            self.platform = self._internal_platform()
         else:
-            raise XDLInvalidPlatformError(platform)
+            raise XDLInvalidPlatformError(self._internal_platform)
 
     def _load_xdl(
         self,
         xdl: Union[str, Dict],
         steps: List[Step],
         reagents: List[Reagent],
-        hardware: Hardware
+        hardware: Hardware,
+        parameters: List[Parameter],
+        variables: List[Variable]
     ) -> None:
         """Load XDL from given arguments. Valid argument combinations are
         just xdl, or all of steps, reagents and hardware. xdl can be a path to a
@@ -162,6 +256,10 @@ class XDL(object):
             reagents (List[Reagent]): List of Reagent objects to instantiate XDL
                 with.
             hardware (Hardware): Hardware object to instantiate XDL with.
+            parameters (List[Parameter]): List of Parameter objects to
+                instantiate XDL with.
+            variables (List[Variable]): List of Variable objects to
+                instantiate XDL with.
 
         Raises:
             XDLFileNotFoundError: xdl file given, but file not found.
@@ -173,6 +271,13 @@ class XDL(object):
         # Fallback metadata if not loaded from file
         self.metadata = Metadata()
 
+        self.parameters = []
+
+        if parameters:
+            self.parameters = [Parameter(
+                id=p,
+                value=parameters[p]) for p in parameters]
+
         # Load from XDL file or string
         if xdl:
             # Load from JSON dict
@@ -180,8 +285,14 @@ class XDL(object):
                 self._load_xdl_from_json_dict(xdl)
 
             elif type(xdl) == str:
+
                 # Load from file
                 if os.path.exists(xdl):
+
+                    if len(xdl) > 260 and sys.platform.startswith('win'):
+                        self.logger.warning(f"WARNING: some Windows machines have \
+filepath limits of 260, length of current xdl filepath = {len(xdl)}")
+
                     self._load_xdl_from_file(xdl)
 
                 # Incorrect file path, raise error.
@@ -201,6 +312,10 @@ class XDL(object):
               and reagents is not None
               and hardware is not None):
             self.hardware, self.reagents = hardware, reagents
+
+            # add context to step properties before loading them
+            for step in steps:
+                step.context = self.context
             self._load_steps(steps)
             self.executor = self.platform.executor(self)
 
@@ -214,11 +329,16 @@ class XDL(object):
         Args:
             xdl_json (Dict): XDL JSON dict.
         """
-        parsed_xdl = xdl_from_json(xdl_json, self.platform)
+        parsed_xdl = xdl_from_json(
+            xdl_json=xdl_json,
+            platform=self.platform,
+            context=self.context)
         self._load_steps(parsed_xdl['steps'])
         self.hardware = parsed_xdl['hardware']
         self.reagents = parsed_xdl['reagents']
         self.metadata = parsed_xdl['metadata']
+        self.parameters = parsed_xdl['parameters']
+        self.variables = parsed_xdl['variables']
 
     def _load_xdl_from_file(self, xdl_file):
         """Load XDL from .xdl, .xdlexe or .json file.
@@ -239,11 +359,21 @@ class XDL(object):
 
         # Load from .json file
         elif file_ext == '.json':
-            parsed_xdl = xdl_from_json_file(xdl_file, self.platform)
+            parsed_xdl = xdl_from_json_file(
+                xdl_json_file=xdl_file,
+                platform=self.platform,
+                context=self.context)
+
+            if parsed_xdl['root'] == XDL_2_ROOT:
+                self.major_version = 2
+
             self._load_steps(parsed_xdl['steps'])
             self.hardware = parsed_xdl['hardware']
             self.reagents = parsed_xdl['reagents']
             self.metadata = parsed_xdl['metadata']
+            self.parameters = parsed_xdl['parameters']
+            self.variables = parsed_xdl['variables']
+            self.blueprints = parsed_xdl['blueprints']
 
         # Invalid file type, raise error
         else:
@@ -255,15 +385,87 @@ class XDL(object):
         Args:
             xdl_str (str): XML string of XDL.
         """
-        parsed_xdl = xdl_str_to_objs(
-            xdl_str=xdl_str, platform=self.platform)
+        if type(xdl_str) == str:
+            xdl_str = ET.ElementTree(ET.fromstring(xdl_str))
 
-        self._load_graph_hash(xdl_str)
+        root = xdl_str.getroot().tag
 
-        self._load_steps(parsed_xdl['steps'])
-        self.hardware = parsed_xdl['hardware']
-        self.reagents = parsed_xdl['reagents']
-        self.metadata = parsed_xdl['metadata']
+        if root not in [XDL_1_ROOT, XDL_2_ROOT]:
+            raise XDLXMLInvalidRoot(
+                invalid_root=root,
+                valid_roots=[XDL_1_ROOT, XDL_2_ROOT]
+            )
+
+        if root == XDL_2_ROOT:
+            self.major_version = 2
+
+        synthesis_tree = xdl_str
+
+        #  check for XDL2 synthesis
+        for element in xdl_str.findall('*'):
+            if element.tag == 'Synthesis':
+                for child in element.findall('*'):
+                    if child.tag == 'Procedure':
+                        synthesis_tree = ET.ElementTree(element)
+
+        xdl_elems = {
+            'steps': extract_tags(
+                synthesis_tree, 'Procedure/*', recursive=True
+            ),
+            'reagents': extract_tags(synthesis_tree, 'Reagents/Reagent'),
+            'variables': extract_tags(synthesis_tree, 'Variables/*'),
+            'parameters': extract_tags(synthesis_tree, 'Parameters/Parameter'),
+            'hardware': extract_tags(synthesis_tree, 'Hardware/Component'),
+            'blueprints': extract_tags(xdl_str, 'Blueprint')
+            # **kwargs
+        }
+
+        self.hardware = Hardware(
+            [xdl_to_component(c) for c in xdl_elems['hardware']]
+        )
+        self.reagents = [xdl_to_reagent(r) for r in xdl_elems['reagents']]
+        self.metadata = metadata_from_xdl(xdl_str)
+
+        constructor_parameters = {p.id: p for p in self.parameters}
+        self.parameters = [xdl_to_parameter(p) for p in xdl_elems['parameters']]
+
+        # overwrite parameter value
+        for param in self.parameters:
+            if param.id in constructor_parameters:
+                param.value = constructor_parameters[param.id].value
+
+        # or create new parameter
+        for param in constructor_parameters:
+            if param not in [p.id for p in self.parameters]:
+                self.parameters.append(constructor_parameters[param])
+
+        self.variables = [
+            self.platform.variable_library[v.tag](**v.attrib)
+            for v in xdl_elems['variables']
+        ]
+        self.blueprints = [xdl_to_blueprint(
+            xdl_blueprint_element=bp,
+            platform=self.platform,
+            context=self.context
+        ) for bp in xdl_elems['blueprints']]
+        self.procedure_attrs = synthesis_attrs_from_xdl(xdl_str)
+
+        steps, step_record = steps_from_xdl(
+            xdl_tree=synthesis_tree,
+            platform=self.platform,
+            context=self.context,
+            blueprints=self.blueprints,
+            parameters=self.parameters
+        )
+
+        # Loading xdlexe if graph_sha256 in synthesis_attrs
+        if 'graph_sha256' in self.procedure_attrs:
+            self.graph_sha256 = self.procedure_attrs['graph_sha256']
+            assert len(steps['no_section']) == len(step_record)
+            for i, step in enumerate(steps['no_section']):
+                apply_step_record(step, step_record[i])
+
+        self._load_steps(steps)
 
     def _load_graph_hash(self, xdl_str: str) -> Optional[str]:
         """Obtain graph hash from given xdl string. If xdl string is not xdlexe,
@@ -274,62 +476,191 @@ class XDL(object):
             self.graph_sha256 = graph_hash_search[1]
 
     def _validate_loaded_xdl(self):
-        """Validate loaded XDL at end of ``__init__``"""
-        # Validate all vessels and reagents used in procedure are declared in
-        # corresponding sections of XDL. Don't do this if XDL object is compiled
-        # (xdlexe) as there will be lots of undeclared vessels from the graph.
-        if not self.compiled:
-            self._validate_vessel_and_reagent_props()
+        """Validate loaded XDL at end of ``__init__``
 
-    def _validate_vessel_and_reagent_props(self):
-        """Validate that all vessels and reagents used in procedure are declared
+        Validate that all vessels and reagents used in procedure are declared
         in corresponding sections of XDL.
 
         Raises:
             XDLReagentNotDeclaredError: If reagent used in step but not declared
             XDLVesselNotDeclaredError: If vessel used in step but not declared
         """
-        reagent_ids = [reagent.name for reagent in self.reagents]
-        vessel_ids = [vessel.id for vessel in self.hardware]
-        for step in self.steps:
-            self._validate_vessel_and_reagent_props_step(
-                step, reagent_ids, vessel_ids
-            )
+        # Validate all vessels and reagents used in procedure are declared in
+        # corresponding sections of XDL. Don't do this if XDL object is compiled
+        # (xdlexe) as there will be lots of undeclared vessels from the graph.
+        if not self.compiled:
 
-    def _validate_vessel_and_reagent_props_step(
-            self, step, reagent_ids, vessel_ids):
-        """Validate that all vessels and reagents used in given step are
-        declared in corresponding sections of XDL.
+            reagent_ids = [reagent.name for reagent in self.reagents]
+            vessel_ids = [vessel.id for vessel in self.hardware]
+            parameter_ids = [
+                param.id for param in self.parameters
+            ] if self.parameters else []
 
-        Args:
-            step (Step): Step to validate all vessels and reagents declared.
-            reagent_ids (List[str]): List of all declared reagent ids.
-            vessel_ids (List[str]): List of all declared vessel ids.
+            # make sure no IDs are duplicated across different sections
+            all_ids = [*reagent_ids, *vessel_ids, *parameter_ids]
+
+            if sorted(set(all_ids)) != sorted(all_ids):
+                duplicates = set([i for i in all_ids if all_ids.count(i) > 1])
+                raise XDLAttrDuplicateID(
+                    id=str(duplicates),
+                    target_class="Reagents, Hardware and Parameter"
+                )
+
+            for step in self.steps:
+                if not step.blueprint_spawned and type(step) != tuple:
+                    step._validate_vessel_and_reagent_props_step(
+                        step=step,
+                        reagent_ids=reagent_ids,
+                        vessel_ids=vessel_ids
+                    )
+            #  validate XDL2-specific XML blueprints
+            if self.major_version == 2:
+                self._validate_xdl2_blueprints()
+
+    def _validate_xdl2_blueprints(self):
+        """Validate XML Blueprints. Checks that there is no duplication of
+        blueprints, reagents or parameters.
 
         Raises:
-            XDLReagentNotDeclaredError: If reagent used in step but not declared
-            XDLVesselNotDeclaredError: If vessel used in step but not declared
+            XDLAttrDuplicateID: raised if two or more blueprints, reagents or
+                parameters share the same name / id. NOTE: ids must be
+                unique across combined main synthesis + blueprints.
+            XDLMissingStepError: raised if one or more blueprint step cannot be
+                looked up in platform's step library.
         """
-        for prop, prop_type in step.PROP_TYPES.items():
-            # Check vessel has been declared
-            if prop_type == 'vessel':
-                vessel = step.properties[prop]
-                if vessel and vessel not in vessel_ids:
-                    raise XDLVesselNotDeclaredError(vessel)
-
-            # Check reagent has been declared
-            elif prop_type == 'reagent':
-                reagent = step.properties[prop]
-                if reagent and reagent not in reagent_ids:
-                    raise XDLReagentNotDeclaredError(reagent)
-
-        # Check child steps, don't need to check substeps as they aren't
-        # obligated to have all vessels used explicitly declared.
-        if hasattr(step, 'children'):
-            for substep in step.children:
-                self._validate_vessel_and_reagent_props_step(
-                    substep, reagent_ids, vessel_ids
+        #  check there are no duplicate ids
+        for bp in self.blueprints:
+            if len([b for b in self.blueprints if b.id == bp.id]) > 1:
+                raise XDLAttrDuplicateID(
+                    id=bp.id,
+                    target_class='Blueprint'
                 )
+
+            #  ensure no parameters in blueprint have duplicate parameter ids
+            for parameter in bp.internal_parameters:
+                matches = [
+                    p for p in bp.internal_parameters if p[0] == parameter[0]
+                ]
+
+                if len(matches) > 1:
+                    raise XDLAttrDuplicateID(
+                        id=parameter[0],
+                        target_class='Parameter'
+                    )
+
+            #  eensure no reagents in blueprint have duplicate reagents ids
+            for reagent in bp.reagents:
+                matches = [r for r in bp.reagents if r[1] == reagent[0]]
+                if len(matches) > 1:
+                    raise XDLAttrDuplicateID(
+                        id=reagent[0],
+                        target_class='Reagent'
+                    )
+
+            reagent_ids = [reagent[0] for reagent in bp.reagents]
+            vessel_ids = [vessel[0] for vessel in bp.hardware]
+            parameter_ids = [
+                param[0] for param in bp.internal_parameters
+            ] if bp.internal_parameters else []
+
+            # make sure no IDs are duplicated across different sections
+            all_ids = [*reagent_ids, *vessel_ids, *parameter_ids]
+            if sorted(set(all_ids)) != sorted(all_ids):
+                duplicates = set([i for i in all_ids if all_ids.count(i) > 1])
+                raise XDLAttrDuplicateID(
+                    id=str(duplicates),
+                    target_class="Blueprint Reagents, Hardware and Parameter"
+                )
+
+    def _load_steps_from_blueprints(self):
+        """Loads steps from XDL XMLBLueprint Step templates.
+        """
+        final_steps = []
+
+        for step in self.steps:
+            substeps = []
+            substeps.extend(self._instantiate_step(step))
+            if hasattr(step, 'children'):
+                child_steps = []
+                for child_step in step.children:
+                    child_steps.extend(self._instantiate_step(child_step))
+                step.children = child_steps
+            if final_steps:
+                final_steps.extend(substeps)
+            else:
+                final_steps = XDLStepsList(
+                    steps=substeps,
+                    context=self.context
+                )
+        self.steps = final_steps
+
+    def _instantiate_step(self, step: Step) -> List[Step]:
+
+        steps = []
+        if step.blueprint_step:
+            blueprint_steps = self._instantiate_steps_from_blueprint(step)
+            if steps:
+                steps.extend(blueprint_steps)
+            else:
+                steps = blueprint_steps
+        else:
+            if steps:
+                steps.append(step)
+            else:
+                steps = XDLStepsList(
+                    steps=[step],
+                    context=self.context
+                )
+        return steps
+
+    def _instantiate_steps_from_blueprint(
+        self,
+        blueprint_step: Step
+    ) -> Optional[List[Step]]:
+
+        final_steps = []
+
+        if blueprint_step.blueprint_step:
+            blueprint = copy(self._lookup_blueprint(blueprint_step.name))
+
+            # need to give blueprint access to xdl bp step so that it can use
+            # init props to resolve equiv references when spawning context
+            blueprint._xdl_bp_step = blueprint_step
+
+            bp_equiv_reference = blueprint_step.init_props.get(
+                'equiv_reference'
+            )
+            bp_equiv_amount = blueprint_step.init_props.get('equiv_amount')
+
+            # if not bp-specific equivalence references, use context
+            if not bp_equiv_reference or not bp_equiv_amount:
+                if hasattr(self.context, 'equiv_reference'):
+                    bp_equiv_reference = self.context.equiv_reference
+                    bp_equiv_amount = self.context.equiv_amount
+
+            blueprint.context = blueprint.spawn_context(
+                equiv_reference=bp_equiv_reference,
+                equiv_amount=bp_equiv_amount
+            )
+            blueprint.context.update(parent_context=self.context)
+            blueprint_substeps = blueprint.spawn_steps_from_bp_step(
+                xdl_bp_step=blueprint_step,
+                xdl_reagents=self.reagents,
+                xdl_hardware=self.hardware,
+                xdl_parameters=self.parameters,
+                xdl_variables=self.variables,
+            )
+
+            for bp_step in blueprint_substeps:
+                if final_steps:
+                    final_steps.append(bp_step)
+                else:
+                    final_steps = XDLStepsList(
+                        steps=[bp_step],
+                        context=blueprint.context,
+                        blueprints=False
+                    )
+        return final_steps
 
     def _load_steps(
             self, steps: Union[List[Step], Dict[str, List[Step]]]) -> None:
@@ -344,45 +675,67 @@ class XDL(object):
                 Otherwise a dict with keys 'no_section', 'prep', 'reaction',
                 'workup', 'purification', and values of lists of steps.
         """
-        self.steps = []
+        self.steps = XDLStepsList(steps=[], context=self.context)
         self.no_section_steps = []
         self.prep_steps = []
         self.reaction_steps = []
         self.workup_steps = []
         self.purification_steps = []
 
+        #  assume no blueprint steps by default
+        blueprints = False
+
+        #  check whether XDL2; if so, there are potnetially uninstantiated
+        #  blueprint steps in step list
+        if self.major_version == 2:
+            blueprints = True
+
         # Load simple list of steps with no sections
         if type(steps) == list:
-            self.steps = steps
+            self.steps = XDLStepsList(
+                steps=steps,
+                context=self.context,
+                blueprints=blueprints
+            )
             self.no_sections_steps = [step.uuid for step in steps]
 
         # Load steps passed by sections
         elif type(steps) == dict:
-            self.steps = []
+
+            self.steps = XDLStepsList(
+                steps=[],
+                context=self.context,
+                blueprints=blueprints
+            )
             # Loose steps with no section
             for step in steps['no_section']:
                 self.steps.append(step)
-                self.no_section_steps.append(step.uuid)
+                if isinstance(step, Step):
+                    self.no_section_steps.append(step.uuid)
 
             # Prep steps
             for step in steps['prep']:
                 self.steps.append(step)
-                self.prep_steps.append(step.uuid)
+                if isinstance(step, Step):
+                    self.prep_steps.append(step.uuid)
 
             # Reaction steps
             for step in steps['reaction']:
                 self.steps.append(step)
-                self.reaction_steps.append(step.uuid)
+                if isinstance(step, Step):
+                    self.reaction_steps.append(step.uuid)
 
             # Workup steps
             for step in steps['workup']:
                 self.steps.append(step)
-                self.workup_steps.append(step.uuid)
+                if isinstance(step, Step):
+                    self.workup_steps.append(step.uuid)
 
             # Purification stepss
             for step in steps['purification']:
                 self.steps.append(step)
-                self.purification_steps.append(step.uuid)
+                if isinstance(step, Step):
+                    self.purification_steps.append(step.uuid)
 
         else:
             raise XDLInvalidStepsTypeError(type(steps))
@@ -462,14 +815,16 @@ class XDL(object):
 
         # Calculate volume of liquid reagents consumed by procedure
         reagents_consumed = {}
+
         for step in self.steps:
             step_reagents_consumed = step.reagents_consumed(
                 self.executor._graph)
             for reagent, volume in step_reagents_consumed.items():
-                if reagent in reagents_consumed:
-                    reagents_consumed[reagent] += volume
-                else:
-                    reagents_consumed[reagent] = volume
+                if volume:
+                    if reagent in reagents_consumed:
+                        reagents_consumed[reagent] += volume
+                    else:
+                        reagents_consumed[reagent] = volume
 
         # Return pretty printed table str
         if fmt:
@@ -553,6 +908,8 @@ class XDL(object):
         interactive: bool = True,
         save_path: str = None,
         sanity_check: bool = True,
+        equiv_reference: str = None,
+        equiv_amount: str = None,
         **kwargs
     ) -> None:
         """Check hardware compatibility and prepare XDL for execution on given
@@ -562,7 +919,14 @@ class XDL(object):
             graph_file (str, optional): Path to graph file. May be GraphML file,
                 JSON file with graph in node link format, or dict containing
                 graph in same format as JSON file.
+            equiv_reference (str, optional): reagent to act as a reference
+                when calculating equivalents.
+            equiv_amount (str, optional): amount of reference reagent equal to
+                one equivalent (including units) e.g "2.0 g".
+                Valid units include mol, g, mL.
+
         """
+
         # Not already compiled, try to compile procedure.
         if not self.compiled:
 
@@ -570,6 +934,31 @@ class XDL(object):
             # XDL object.
             if self._xdl_file:
                 save_path = self._xdl_file.replace('.xdl', '.xdlexe')
+
+            if (equiv_amount and not equiv_reference) or (
+                not equiv_amount and equiv_reference
+            ):
+                raise XDLInvalidEquivalentsInput(equiv_amount, equiv_reference)
+
+            #  equiv_reference must be in reagents
+            if (
+                equiv_reference
+                and equiv_reference not in [r.name for r in self.reagents]
+            ):
+                raise XDLEquivReferenceNotInReagents(
+                    self.reagents,
+                    equiv_reference
+                )
+
+            # update context with equivalence amount and reference, if supplied
+            if equiv_amount and equiv_reference:
+                self.context.update(
+                    equiv_reference=equiv_reference,
+                    equiv_amount=equiv_amount,
+                    reagents=self.reagents
+                )
+
+            self._load_steps_from_blueprints()
 
             # Compile procedure
             self.executor.prepare_for_execution(
@@ -582,6 +971,7 @@ class XDL(object):
             # Save XDLEXE, switch self.compiled flag to True, and log reagent
             # volumes consumed by procedure and estimated duration.
             if self.executor._prepared_for_execution:
+
                 # Save XDLEXE
                 self.graph_sha256 = self.executor._graph_hash()
                 if save_path:
@@ -598,13 +988,69 @@ class XDL(object):
                 self.compiled = True
                 self.logger.info(
                     f'Reagents Consumed\n{self.reagent_volumes(fmt=True)}\n')
-                self.logger.info(f'{self.duration(fmt=True)}\n')
+
+                # On really long procedures, this can break the ChemIDE
+                # self.logger.info(f'{self.duration(fmt=True)}\n')
 
         # XDL object already compiled, raise error
-        else:
+        elif self.major_version != 2:
             raise XDLDoubleCompilationError()
 
-    def execute(self, platform_controller: Any, step: int = None) -> None:
+    def _lookup_blueprint(self, blueprint_id: str) -> Blueprint:
+        """Lookup Blueprint object from str id.
+
+        Args:
+            blueprint_id (str): id for target Blueprint object.
+
+        Returns:
+            Blueprint: Blueprint object.
+        """
+        for blueprint in self.blueprints:
+            if blueprint.id == blueprint_id:
+                return blueprint
+
+    def _resolve_invalid_steps(self):
+        """ Attempts to resolve any invalid steps as Blueprint steps
+        from blueprints present in the working_directory.
+
+        Retrieves list of Blueprints present in working_directory and
+        adds them to self.blueprints if their 'id' matches an invalid_step tag.
+        """
+        if hasattr(self.context, 'invalid_steps'):
+            if self.working_directory and self.context.invalid_steps:
+                wd_bps = return_bps_from_folder(
+                    folder=self.working_directory,
+                    context=self.context,
+                    platform=self.platform
+                )
+
+                for s in self.context.invalid_steps:
+                    matching_bps = [bp for bp in wd_bps if (bp.id == s)]
+                    if matching_bps:
+
+                        # raise error if more than 1 matching blueprint is found
+                        if len(matching_bps) > 1:
+                            raise XDLError(f'More than one blueprint found ({matching_bps}) for \
+                                {s} in {self.working_directory}.')
+                        else:
+                            self.blueprints.append(matching_bps[0])
+
+                    # raise error if step cannot be resolved from blueprints
+                    else:
+                        raise XDLError(f'{s} is not a valid step type.')
+
+            # raise error if invalid steps cannot be resolved
+            if not self.working_directory and self.context.invalid_steps:
+                raise XDLError(
+                    f'{self.context.invalid_steps} are not a valid step types.')
+
+    def execute(
+        self,
+        platform_controller: Any,
+        step: int = None,
+        interactive: bool = True,
+        tracer: List[Dict] = None,
+    ) -> None:
         """Execute XDL using given platform controller object.
         XDL object must either be loaded from a xdlexe file, or it must have
         been prepared for execution.
@@ -613,15 +1059,22 @@ class XDL(object):
             platform_controller (Any): Platform controller object instantiated
             with modules and graph to run XDL on.
         """
+        self.tracer = tracer or []
+
         # Check step not accidentally passed as platform controller
         if type(platform_controller) in [int, str, list, dict]:
             raise XDLInvalidPlatformControllerError(platform_controller)
 
         # Check XDL object has been compiled
         if self.compiled:
+
             # Execute full procedure
             if step is None:
-                self.executor.execute(platform_controller)
+                self.executor.execute(
+                    platform_controller,
+                    interactive,
+                    tracer=tracer
+                )
 
             # Execute individual step.
             else:
@@ -647,6 +1100,7 @@ class XDL(object):
                     platform_controller,
                     step,
                     step_indexes=[step_index],
+                    tracer=tracer,
                 )
 
         # XDL object not compiled, raise error
@@ -710,6 +1164,31 @@ class XDL(object):
     # Magic Methods #
     #################
 
+    def __setattr__(self, name: str, value: Any):
+        """
+        Overwrite of setattr for XDL object to ensure that certain attrs
+        (listed in `CORE_CONTEXT_ATTRS`) are always kept up-to-date in context.
+        This way there is no need to worry about continuously updating context
+        for these attrs.
+
+        Args:
+            name (str): attr.
+            value (Any): value for attribute.
+        """
+
+        #  set the attribute as normal - both for core context attrs and
+        #  regularattrs
+        object.__setattr__(self, name, value)
+
+        #  update context if attr is one of the core context attributes
+        if name in CORE_CONTEXT_ATTRS:
+            self.context.update(**{name: value})
+
+            if self.blueprints:
+                for blueprint in self.blueprints:
+                    if hasattr(blueprint, 'context'):
+                        blueprint.context.parent_context.update(**{name: value})
+
     def __str__(self):
         return self.as_string()
 
@@ -717,13 +1196,34 @@ class XDL(object):
         """Allow two XDL objects to be added together. Steps, reagents and
         components of this object are added to the new object lists first,
         followed by the same lists of the other object.
+
+        The final XDL reagents and components will be a set of the two original
+        XDL objects.
         """
-        reagents, steps, components = [], [], []
+        # Two platforms do not match, raise error
+        if type(self.platform) != type(other.platform):
+            raise XDLPlatformMismatchError
+
+        reagents, steps, components, parameters = [], [], [], []
         for xdl_obj in [self, other]:
             reagents.extend(xdl_obj.reagents)
             steps.extend(xdl_obj.steps)
             components.extend(list(xdl_obj.hardware))
-        new_xdl_obj = XDL(steps=steps, reagents=reagents, hardware=components)
+            parameters.extend(xdl_obj.parameters)
+
+        reagents = list(set(reagents))
+        components = list(set(components))
+        parameters = list(set(parameters))
+
+        # Adding 2 XDL objects together should have the same platform
+        # so just use the __class__ of the current instance
+        new_xdl_obj = XDL(
+            steps=steps,
+            reagents=reagents,
+            hardware=components,
+            parameters=parameters,
+            platform=self.platform.__class__
+        )
         return new_xdl_obj
 
     def __eq__(self, other: 'XDL') -> bool:
@@ -763,34 +1263,3 @@ class XDL(object):
                 return False
 
         return True
-
-    def __deepcopy__(self, memo) -> 'XDL':
-        """Allow `copy.deepcopy(xdl)` to be called. Default does not work on
-        Python 3.6 so that is why this method is here. Once 3.6 is no longer
-        supported this method can go.
-        """
-        copy_steps = []
-        copy_reagents = []
-        copy_hardware = []
-
-        # Copy steps
-        for step in self.steps:
-            copy_steps.append(copy.deepcopy(step, memo))
-
-        # Copy reagents
-        for reagent in self.reagents:
-            copy_props = copy.deepcopy(reagent.properties)
-            copy_reagents.append(type(reagent)(**copy_props))
-
-        # Copy hardware
-        for component in self.hardware:
-            copy_props = copy.deepcopy(component.properties)
-            copy_hardware.append(type(component)(**copy_props))
-
-        # Return new XDL object
-        return XDL(
-            steps=copy_steps,
-            reagents=copy_reagents,
-            hardware=Hardware(copy_hardware),
-            logging_level=self.logging_level
-        )

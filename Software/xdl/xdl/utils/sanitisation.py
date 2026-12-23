@@ -4,7 +4,8 @@ and converting values to floats in standard units.
 
 from typing import Union, Dict, Callable
 import re
-from .prop_limits import (
+
+from xdl.utils.prop_limits import (
     POSITIVE_FLOAT_PROP_LIMIT,
     POSITIVE_INT_PROP_LIMIT,
     BOOL_PROP_LIMIT,
@@ -171,8 +172,54 @@ def microgram_to_grams(x: float) -> float:
     """
     return x * 10**-6
 
+def mmol_to_mol(x: float) -> float:
+    """Converts mmol to mol
 
-#: Dict of units in lower case and functions to convert them to standard units.
+    Args:
+        x (float): Value in mmol
+
+    Returns:
+        float: Value in mol
+    """
+    return x * 10**-3
+
+def nmol_to_mol(x: float) -> float:
+    """Converts nmol to mol
+
+    Args:
+        x (float): Value in nmol
+
+    Returns:
+        float: Value in mol
+    """
+    return x * 10**-9
+
+def kilowatt_to_watt(x: float) -> float:
+    """Convert power in kW to W.
+
+    Args:
+        x (float): Power in kW.
+
+    Returns:
+        float: Power in Watt
+    """
+    return x * 10**3
+
+def megawatt_to_watt(x: float) -> float:
+    """Convert power in mW to W.
+
+    Args:
+        x (float): Power in mW.
+
+    Returns:
+        float: Power in Watt
+    """
+    return x * 10**6
+
+
+#: Dict of units and functions to convert them to standard units. The majority
+#  of units are not case-sensitive. In the event that a unit is present in
+#  more than one case, this unit must be expressed in proper case.
 #: Standard units are mL (volume), grams (mass), mbar (pressure),
 #: seconds (time), °C (temperature), RPM (rotation speed) and nm (length).
 UNIT_CONVERTERS: Dict[str, Callable] = {
@@ -258,9 +305,48 @@ UNIT_CONVERTERS: Dict[str, Callable] = {
     'rpm': lambda x: x,
 
     'nm': lambda x: x,
+
+    'mol': no_conversion,
+    'mmol': mmol_to_mol,
+    'nmol': nmol_to_mol,
+
+    'g/mol': no_conversion,
+    'mg/mol': milligram_to_grams,
+    'ug/mol': microgram_to_grams,
+
+    'g/mL': no_conversion,
+    'mg/mL': milligram_to_grams,
+    'ug/mL': microgram_to_grams,
+    'g/cm3': no_conversion,
+    'mg/cm3': milligram_to_grams,
+    'ug/cm3': microgram_to_grams,
+
+    'mol/L': no_conversion,
+    'mmol/L': mmol_to_mol,
+    'mmol/mL': no_conversion,
+    'M': no_conversion,
+    'mM': mmol_to_mol,
+    'nM': nmol_to_mol,
+
+    'equivalent': no_conversion,
+    'equivalents': no_conversion,
+    'equiv': no_conversion,
+    'equivs': no_conversion,
+    'eq': no_conversion,
+
+    'mol/eq': no_conversion,
+    'mmol/eq': mmol_to_mol,
+
+    'W': no_conversion,
+    'kW': kilowatt_to_watt,
+    'mW': megawatt_to_watt
 }
 
-def convert_val_to_std_units(val: Union[str, float]) -> float:
+
+def convert_val_to_std_units(
+    val: Union[str, float],
+    case_sensitive: bool = False
+) -> float:
     """Given str of value with/without units, convert it into standard unit and
     return float value. If given value is float, return unchanged.
 
@@ -276,7 +362,6 @@ def convert_val_to_std_units(val: Union[str, float]) -> float:
         val (Union[str, float]): Value (and units) as str, or float. If no units
             are specified it is assumed value is already in default units. If
             value if float it is returned unchanged.
-
     Returns:
         float: Value in default units.
     """
@@ -294,8 +379,13 @@ def convert_val_to_std_units(val: Union[str, float]) -> float:
         if unit_search:
             unit = unit_search[0]
 
+            #  some units are case-sensitive with uppercase characters ('M',
+            #  'mM')
+            if unit not in UNIT_CONVERTERS:
+                unit = unit.lower()
+
             # Convert number to standard units
-            return UNIT_CONVERTERS[unit.lower()](number)
+            return UNIT_CONVERTERS[unit](number)
 
         # No unit found, just return number
         else:
@@ -303,3 +393,107 @@ def convert_val_to_std_units(val: Union[str, float]) -> float:
 
     # Can't even find number in string, return val unchanged.
     return val
+
+
+def amount_str_to_units(amount: str) -> str:
+    """
+    'amount' prop can be in any one of several sets of units (g, mol, equivs).
+    To keep track of these units when performing calculations, this prop
+    is not sanitised directly in XDLBase. Instead, the units are parsed here
+    so units can be tracked easily in steps.
+
+    Returns:
+        str: standardised units
+    """
+    # Get unit from string
+    if amount:
+        unit_search = re.search(UNITS_REGEX_PATTERN, amount)
+        if unit_search:
+            unit = unit_search[0]
+
+            if unit.lower() in VOLUME_UNITS:
+                return 'mL'
+            elif unit.lower() in MASS_UNITS:
+                return 'g'
+            elif unit.lower() in MOLE_UNITS:
+                return 'mol'
+            elif unit.lower() in EQUIV_UNITS:
+                return 'equivalents'
+
+    return None
+
+def amount_to_float(amount: str) -> float:
+    """
+    'amount' prop can be in any one of several sets of units (g, mol, equivs).
+    To keep track of these units when performing calculations, this prop
+    is not sanitised directly in XDLBase. Instead, the final float value of
+    amount is parsed here so it can be tracked easily in steps.
+    """
+    return convert_val_to_std_units(amount)
+
+
+#  full list of acceptable volume units - these can be converted to mL
+VOLUME_UNITS = [
+    'ml',
+    'millilitre',
+    'milliliter',
+    'milliliters',
+    'millilitres',
+    'cm3',
+    'cc',
+    'cl',
+    'centilitre',
+    'centiliter',
+    'centilitres',
+    'centiliters',
+    'dl',
+    'decilitre',
+    'deciliter',
+    'decilitres',
+    'deciliters',
+    'l',
+    'liter',
+    'litre',
+    'liters',
+    'litres',
+    'μl',
+    'ul',
+    'microlitre',
+    'microliter',
+    'microlitres',
+    'microliters',
+]
+
+# full list of acceptable mass units - these can be converted to g
+MASS_UNITS = [
+    'kg',
+    'kilogram',
+    'kilograms',
+    'g',
+    'gram',
+    'grams',
+    'mg',
+    'milligram',
+    'milligrams',
+    'ug',
+    'μg',
+    'microgram',
+    'micrograms'
+]
+
+#  full list of mol units - these can be converted to mol
+MOLE_UNITS = [
+    'mol',
+    'mmol'
+]
+
+#  full list of equivalent units - these can all be used to refer to
+#  'equivalents'
+EQUIV_UNITS = [
+    'eq',
+    'eqs',
+    'equiv',
+    'equivs',
+    'equivalent',
+    'equivalents'
+]

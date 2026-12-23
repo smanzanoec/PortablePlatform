@@ -2,14 +2,17 @@ from typing import List
 import logging
 import time
 
-from .async_step import Async
-from ..core import (
-    AbstractBaseStep
+from xdl.steps.core import (
+    AbstractAsyncStep, AbstractAwaitStep
 )
-from ..logging import start_executing_step_msg, finished_executing_step_msg
+from xdl.steps.logging import (
+    start_executing_step_msg,
+    finished_executing_step_msg
+)
+from xdl.utils.logging import get_logger
 
 
-class Await(AbstractBaseStep):
+class Await(AbstractAwaitStep):
     """Wait for Async step with given pid to finish executing.
 
     Args:
@@ -26,7 +29,7 @@ class Await(AbstractBaseStep):
 
     def execute(
         self,
-        async_steps: List[Async],
+        async_steps: List[AbstractAsyncStep],
         logger: logging.Logger = None,
         level: int = 0,
         step_indexes: List[int] = None,
@@ -42,8 +45,9 @@ class Await(AbstractBaseStep):
                 while not async_step.finished:
                     time.sleep(1)
                 # Reset async step so it can be used again, for example in
-                # Repeat step. Remove step, because of id number
+                # Repeat step.
                 async_steps.remove(async_step)
+                break
 
         # Log step finish
         logger.info(finished_executing_step_msg(self, step_indexes))

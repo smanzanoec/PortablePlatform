@@ -1,14 +1,16 @@
 from typing import Dict
-from .abstract_template import AbstractXDLElementTemplate
-from ..base_steps import AbstractStep
-from ...constants import VESSEL_PROP_TYPE
-from ...utils.prop_limits import (
+from xdl.steps.templates.abstract_template import AbstractXDLElementTemplate
+from xdl.steps import AbstractStep
+from xdl.constants import VESSEL_PROP_TYPE
+from xdl.utils.prop_limits import (
     TEMP_PROP_LIMIT,
     TIME_PROP_LIMIT,
     ROTATION_SPEED_PROP_LIMIT,
     WAVELENGTH_PROP_LIMIT,
+    COLOR_PROP_LIMIT,
+    POWER_PROP_LIMIT
 )
-from ...utils.vessels import VesselSpec
+from xdl.utils.vessels import VesselSpec
 
 class AbstractIrradiateStep(AbstractXDLElementTemplate, AbstractStep):
     """Irradiate reaction mixture with light of given wavelength.
@@ -16,35 +18,55 @@ class AbstractIrradiateStep(AbstractXDLElementTemplate, AbstractStep):
     Name: Irradiate
 
     Mandatory props:
-        vessel (vessel): Vessel to irradiate.
-        wavelength (float): Wavelength of light to irradiate vessel with.
-        time (float): Time to stir vessel for at given temp.
-        temp (float): Temperature to heat/chill vessel to.
-        stir (bool): If ``True`` then stir vessel.
-        stir_speed (float): Speed in RPM at which to stir.
+        vessel (str): Vessel containing reaciton mixture to irradiate.
+        time (float): Time to irradiate the vessel for.
+        wavelength (float): Wavelength of the irradiation in nm. Supply either
+            this or color.
+        color (str): color of the light. Possible values: red, green, blue,
+            white, UV365, UV395. Supply either this or wavelength.
+        LED_power (float): Power of LED. Accepts W, kW, mW
+        temp (float): Temperature to perform the irradiation at.
+        stir (bool): If True, stir the reaction vessel during the process.
+        stir_speed (float): Stirring speed in RPM.
+        LED_intensity (float): LED output power in percentages derived based
+            on LED_power.
+        cooling_power (float): cooling fan output power in percentages
+        derived based on temp.
     """
+
     MANDATORY_NAME = 'Irradiate'
 
     MANDATORY_PROP_TYPES = {
         'vessel': VESSEL_PROP_TYPE,
-        'wavelength': float,
         'time': float,
+        'wavelength': float,
+        'color': str,
+        'LED_power': float,
         'temp': float,
         'stir': bool,
         'stir_speed': float,
+        'LED_intensity': float,
+        'cooling_power': float,
     }
 
     MANDATORY_DEFAULT_PROPS = {
+        'wavelength': None,
+        'color': None,
+        'LED_power': None,
         'temp': None,
         'stir': True,
-        'stir_speed': None,
+        'stir_speed': '250 RPM',
+        'LED_intensity': None,
+        'cooling_power': None,
     }
 
     MANDATORY_PROP_LIMITS = {
-        'temp': TEMP_PROP_LIMIT,
         'time': TIME_PROP_LIMIT,
+        'wavelength': WAVELENGTH_PROP_LIMIT,
+        'color': COLOR_PROP_LIMIT,
+        'LED_power': POWER_PROP_LIMIT,
+        'temp': TEMP_PROP_LIMIT,
         'stir_speed': ROTATION_SPEED_PROP_LIMIT,
-        'wavelength': WAVELENGTH_PROP_LIMIT
     }
 
     @property

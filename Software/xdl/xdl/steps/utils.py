@@ -4,9 +4,8 @@ from typing import Dict, Any, Union
 # Other
 import tabulate
 
-# Relative
-from ..utils.sanitisation import convert_val_to_std_units
-from ..utils.prop_limits import TIME_PROP_LIMIT
+from xdl.utils.sanitisation import convert_val_to_std_units
+from xdl.utils.prop_limits import TIME_PROP_LIMIT
 
 
 class FTNDuration:

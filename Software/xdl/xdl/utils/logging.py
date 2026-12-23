@@ -5,7 +5,7 @@ import logging
 import json
 import time
 if False:
-    from ..steps import Step
+    from xdl.steps import Step
 
 # The reason for having all handlers as global variables is to avoid adding
 # duplicate handlers when you do repeated calls of `logger.addHandler(handler)`.

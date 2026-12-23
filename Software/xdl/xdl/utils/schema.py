@@ -2,7 +2,7 @@
 not really high priority.
 """
 
-from ..reagents import Reagent
+from xdl.reagents import Reagent
 def add_metadata_namespace():
     schema = ""
     schema += "\n      <xs:element name=\"Metadata\" minOccurs=\"0\" maxOccurs=\"1\">"

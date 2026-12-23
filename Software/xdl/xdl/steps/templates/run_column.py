@@ -1,6 +1,6 @@
-from .abstract_template import AbstractXDLElementTemplate
-from ..base_steps import AbstractStep
-from ...constants import VESSEL_PROP_TYPE
+from xdl.steps.templates.abstract_template import AbstractXDLElementTemplate
+from xdl.steps import AbstractStep
+from xdl.constants import VESSEL_PROP_TYPE
 
 class AbstractRunColumnStep(AbstractXDLElementTemplate, AbstractStep):
     """Placeholder. Needs done properly in future.

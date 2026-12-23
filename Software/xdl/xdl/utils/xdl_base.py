@@ -1,17 +1,19 @@
 from typing import Dict, Any, List, Union
 import json
 import copy
-from .sanitisation import (
-    DEFAULT_PROP_LIMITS, convert_val_to_std_units, parse_bool)
-from .logging import get_logger
-from ..errors import (
+from xdl.utils.sanitisation import (
+    DEFAULT_PROP_LIMITS, convert_val_to_std_units, parse_bool
+)
+from xdl.utils.logging import get_logger
+from xdl.errors import (
     XDLMissingDefaultPropError,
     XDLMissingPropTypeError,
     XDLFailedPropLimitError,
     XDLTypeConversionError,
 )
-from ..utils.prop_limits import PropLimit
-from ..constants import VESSEL_PROP_TYPE, REAGENT_PROP_TYPE, JSON_PROP_TYPE
+
+from xdl.utils.prop_limits import PropLimit
+from xdl.constants import VESSEL_PROP_TYPE, REAGENT_PROP_TYPE, JSON_PROP_TYPE
 
 class XDLBase(object):
     """Base object for Step, Component and Reagent objects. The functionality
@@ -131,7 +133,9 @@ class XDLBase(object):
     # as described by the prop specification variables above.
     properties: Dict[str, Any] = {}
 
-    def __init__(self, param_dict: Dict[str, Any]) -> None:
+    SPECIAL_PROPS = ['kwargs', 'context']
+
+    def __init__(self, param_dict: Dict[str, Any], **kwargs) -> None:
         """Initialize properties dict and loggger."""
         # Make copies so that class attributes remain unaffected.
         self.PROP_TYPES = copy.copy(self.PROP_TYPES)
@@ -150,6 +154,12 @@ class XDLBase(object):
         properties = {
             k: v for k, v in param_dict.items() if k in self.PROP_TYPES
         }
+
+        if 'context' in param_dict:
+            properties['context'] = param_dict['context']
+            self.PROP_TYPES['context'] = None
+            self.DEFAULT_PROPS['context'] = None
+
         # If comment not given, add blank comment
         if 'comment' not in properties:
             properties['comment'] = ''
@@ -247,7 +257,7 @@ class XDLBase(object):
         """
 
         # Return children unchanged.
-        if prop == 'children':
+        if prop in ['children', 'context']:
             return value
 
         # If string, remove any double spaces and strip
@@ -275,11 +285,16 @@ class XDLBase(object):
                 return ''
             return str(value)
 
+        elif prop_type == Dict:
+            if type(value) == str:
+                return eval(value)
+
         # float prop type, convert str to standard units. If value is not a str
         # try to cast to float, if TypeError or ValueError is raised, raise
         # XDLTypeConversionError.
         elif prop_type == float:
             if type(value) == str:
+
                 return convert_val_to_std_units(value)
             else:
                 try:
@@ -461,19 +476,3 @@ class XDLBase(object):
         # attr not in self.properties, return as normal
         else:
             return object.__getattribute__(self, name)
-
-    def __deepcopy__(self, memo):
-        """Allow ``copy.deepcopy(step)`` to be called. Default deepcopy works,
-        but not on Python 3.6, so that is what this is for. When Python 3.6 is
-        not supported this can go.
-        """
-        # Copy properties
-        copy_props = {}
-        for k, v in self.properties.items():
-            if k != 'children':
-                copy_props[k] = v
-
-        # Make new self
-        copied_self = type(self)(**copy_props)
-
-        return copied_self

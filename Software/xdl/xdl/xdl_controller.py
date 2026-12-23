@@ -1,12 +1,13 @@
 import re
-from .steps import (
+from xdl.steps import (
     Step,
     AbstractStep,
     AbstractBaseStep,
     AbstractAsyncStep,
     AbstractDynamicStep
 )
-from .utils.graph import get_graph
+from xdl.platforms import AbstractPlatform
+from commanduinolabware import CommanduinoLabware
 
 
 def make_xdl_controller(platform):
@@ -56,10 +57,18 @@ def get_method_name(class_name):
     return re.sub(r'(?<!^)([A-Z])', r'_\1', class_name).lower()
 
 
-def xdl_controller_init(self, platform, platform_controller, graph_file):
+def xdl_controller_init(
+    self,
+    platform: AbstractPlatform,
+    platform_controller,
+    graph_file
+):
     """Initialise XDL controller."""
-    self.graph = get_graph(graph_file)
+    CommanduinoLabware.reset()
     self.platform = platform()
+    self.graph = self.platform.get_graph(
+        graph_file,
+        device_modules=platform_controller.device_modules)
     self.executor = self.platform.executor()
     self.platform_controller = platform_controller
 

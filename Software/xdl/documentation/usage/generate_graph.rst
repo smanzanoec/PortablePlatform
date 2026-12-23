@@ -8,7 +8,7 @@ Python
 
     from xdl import XDL
 
-    xdl_obj = XDL('procedure.xdl')
+    xdl_obj = XDL('procedure.xdl', platform)
 
     xdl_obj.graph('template_graph.json')
 

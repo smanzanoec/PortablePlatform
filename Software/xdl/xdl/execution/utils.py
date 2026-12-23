@@ -1,6 +1,8 @@
 from networkx import MultiDiGraph
 
-from ..steps import Step, AbstractDynamicStep, NON_RECURSIVE_ABSTRACT_STEPS
+from xdl.steps import (
+    Step, AbstractDynamicStep, NON_RECURSIVE_ABSTRACT_STEPS, Repeat
+)
 
 def do_sanity_check(graph: MultiDiGraph, step: Step) -> None:
     """Perform sanity checks defined in step ``sanity_checks`` methods
@@ -20,11 +22,12 @@ def do_sanity_check(graph: MultiDiGraph, step: Step) -> None:
 
     # Iterate through any child steps
     if 'children' in step.properties:
-        for child in step.children:
-            do_sanity_check(graph, child)
+        if not isinstance(step, Repeat):
+            for child in step.children:
+                do_sanity_check(graph, child)
 
     # Recursive step
-    if not isinstance(step, NON_RECURSIVE_ABSTRACT_STEPS):
+    elif not isinstance(step, NON_RECURSIVE_ABSTRACT_STEPS):
         # Iterate through substep and perform sanity check
         for substep in step.steps:
             do_sanity_check(graph, substep)

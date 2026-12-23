@@ -1,5 +1,10 @@
 import sys
 
+from typing import List, Union, Dict
+
+if False:
+    from  xdl.platforms import AbstractPlatform
+
 ###############
 # Base Errors #
 ###############
@@ -45,7 +50,8 @@ class XDLInvalidFileTypeError(XDLError):
 class XDLInvalidSaveFormatError(XDLError):
     """Tried to save XDL with invalid file format."""
 
-    def  __init__(self, file_format):
+
+    def  __init__(self, file_format: str):
         self.file_format = file_format
 
     def  __str__(self):
@@ -55,7 +61,7 @@ class XDLInvalidSaveFormatError(XDLError):
 class XDLVesselNotDeclaredError(XDLError):
     """Vessel used in procedure but not declared in Hardware section."""
 
-    def __init__(self, vessel):
+    def __init__(self, vessel: str):
         self.vessel = vessel
 
     def __str__(self):
@@ -65,17 +71,48 @@ class XDLVesselNotDeclaredError(XDLError):
 class XDLReagentNotDeclaredError(XDLError):
     """Reagent used in procedure but not declared in Reagents section."""
 
-    def __init__(self, reagent):
+    def __init__(self, reagent: str):
         self.reagent = reagent
 
     def __str__(self):
         return f'"{self.reagent}" used as reagent in procedure but not declared\
  in <Reagents> section of XDL'
 
+class BPVesselNotMappedError(XDLError):
+    """Vessel used in blueprint procedure but not mapped when BP step used"""
+
+    def __init__(self, vessel: str):
+        self.vessel = vessel
+
+    def __str__(self):
+        return f'"{self.vessel}" used as vessel in blueprint procedure but not \
+mapped to vessel from Synthesis <Hardware> section of XDL.'
+
+class BPReagentNotMappedError(XDLError):
+    """Reagent used in procedure but not declared in Reagents section."""
+
+    def __init__(self, reagent: str):
+        self.reagent = reagent
+
+    def __str__(self):
+        return f'"{self.reagent}" used as reagent in blueprint procedure but \
+not mapped to reagent from Synthesis <Reagents> section of XDL'
+
+class XDLDuplicateParameterID(XDLError):
+    """Parameters can not be resolved as there is a duplicate parameter id"""
+
+    def __init__(self, parameter: str, matches: List):
+        self.parameter = parameter
+        self.matches = matches
+
+    def __str__(self):
+        return f'Parameter "{self.parameter}" could not be mapped as there are \
+multiple values given with the same ID ({[m.id for m in self.matches]})'
+
 class XDLFileNotFoundError(XDLError):
     """File given for loading xdl does not exist."""
 
-    def __init__(self, file_name):
+    def __init__(self, file_name: str):
         self.file_name = file_name
 
     def __str__(self):
@@ -86,7 +123,7 @@ class XDLInvalidInputError(XDLError):
     JSON dict.
     """
 
-    def __init__(self, input_str):
+    def __init__(self, input_str: str):
         self.input_str = input_str
 
     def __str__(self):
@@ -102,6 +139,85 @@ class XDLInvalidArgsError(XDLError):
  file or XDL string, or steps, reagents and hardware arguments must\
  all be given with lists of instantiated objects.'
 
+class XDLXMLInvalidRoot(XDLError):
+    """Invalid tag for root node in XDL XML.
+    """
+    def __init__(self, invalid_root: str, valid_roots: List[str]):
+        self.invalid_root = invalid_root
+        self.valid_roots = valid_roots
+
+    def __str__(self):
+        return f'{self.invalid_root} is not a valid root node for XDL XML. \
+Please choose from the following valid root tags: {",".join(self.valid_roots)}'
+
+class XDLMissingBlueprintElement(XDLError):
+    """Tag for blueprint-step is not defined in or accessible from XDL XML.
+    """
+    def __init__(self, tag: str, blueprint_tags: List[str]):
+        self.tag = tag
+        self.blueprint_tags = blueprint_tags
+
+    def __str__(self):
+        return f'{self.tag} is not specified in Blueprint XML. The following \
+blueprint XML tags are present in your XDL file: \
+{", ".join(self.blueprint_tags)}.'
+
+class XDLMismatchedBlueprintID(XDLError):
+    """Mismatch in blueprint id when attempting to spawn steps from a blueprint
+    -containing XDL XML.
+    """
+    def __init__(self, blueprint_id: str, target_id: str):
+        self.mismatched_id = blueprint_id
+        self.valid_id = target_id
+
+    def __str__(self):
+        return f'{self.mismatched_id} does not match id for the \
+{self.valid_id} blueprint.'
+
+class XDLNoParameterValue(XDLError):
+    """ No 'value' set for Parameter.
+    """
+    def __init__(self, parameter_id):
+        self.id = parameter_id
+
+    def __str__(self):
+        return f'No value for the Parameter "{self.id}". A default value can be \
+specified via "value"="example_value" in the Parameters section or a value \
+can be set when when declaring a blueprint ({self.id}="example_value")'
+
+class XDLInvalidBlueprintMappingID(XDLError):
+    """Reagent id does not map to any available reagents in Blueprint.
+    """
+    def __init__(
+        self,
+        id: str,
+        valid_ids: List[str],
+        target_class: Union['Component', 'Reagent', 'Parameter']
+    ):
+        self.id = id
+        self.valid_ids = valid_ids
+        self.target_class = target_class
+
+    def __str__(self):
+        return f'{self.id} is not a valid Blueprint {self.target_class} id. \
+Valid {self.target_class} ids for this blueprint: {", ".join(self.valid_ids)}'
+
+class XDLAttrDuplicateID(XDLError):
+    """Raised if two or more Blueprint, Reagent, Parameter or Component objects
+    in the same XDL have the same id / name.
+    """
+    def __init__(
+        self,
+        id: str,
+        target_class: Union['Blueprint', 'Reagent', 'Parameter', 'Component']
+    ):
+        self.id = id
+        self.target_class = target_class
+
+    def __str__(self):
+        return f'{self.target_class}s must have unique ids. {self.id} is used \
+at least twice.'
+
 #########
 # Graph #
 #########
@@ -109,7 +225,7 @@ class XDLInvalidArgsError(XDLError):
 class XDLGraphInvalidFileTypeError(XDLGraphError):
     """Invalid file type given for loading graph."""
 
-    def __init__(self, graph_file):
+    def __init__(self, graph_file: str):
         self.graph_file = graph_file
 
     def __str__(self):
@@ -119,7 +235,7 @@ class XDLGraphInvalidFileTypeError(XDLGraphError):
 class XDLGraphFileNotFoundError(XDLGraphError):
     """File path given for graph does not exist."""
 
-    def __init__(self, graph_file):
+    def __init__(self, graph_file: str):
         self.graph_file = graph_file
 
     def __str__(self):
@@ -128,7 +244,7 @@ class XDLGraphFileNotFoundError(XDLGraphError):
 class XDLGraphTypeError(XDLGraphError):
     """Object with invalid type given to instantiate graph."""
 
-    def __init__(self, graph_file):
+    def __init__(self, graph_file: str):
         self.graph_file = graph_file
 
     def __str__(self):
@@ -153,7 +269,7 @@ class XDLDoubleCompilationError(XDLCompilationError):
 class XDLInvalidPlatformControllerError(XDLExecutionError):
     """Invalid platform controller supplied."""
 
-    def __init__(self, platform_controller):
+    def __init__(self, platform_controller: str):
         self.platform_controller = platform_controller
 
     def __str__(self):
@@ -199,7 +315,7 @@ class XDLExecutionOnDifferentGraphError(XDLExecutionError):
 class XDLStepIndexError(XDLError):
     """User supplies a step index out of bounds of step list."""
 
-    def __init__(self, step_index, len_steps):
+    def __init__(self, step_index: int, len_steps: int):
         self.step_index = step_index
         self.len_steps = len_steps
 
@@ -227,6 +343,23 @@ class XDLInvalidPlatformError(XDLError):
         return f'{self.platform} is an invalid platform. Platform must\
  be "chemputer" or a subclass of AbstractPlatform.'
 
+class XDLNoPlatformSuppliedError(XDLError):
+    """User has not supplied an appropriate platform."""
+    def __init__(self):
+        pass
+
+    def __str__(self):
+        return 'No XDL platform has been supplied. Please supply an appropriate\
+ XDLPlatform to execute with your XDL.'
+
+class XDLPlatformMismatchError(XDLError):
+    def __init__(self):
+        pass
+
+    def __str__(self):
+        return 'XDL platforms differ when adding two XDL objects together.\
+ Please ensure that both platforms are the same class of Platform.'
+
 class XDLLanguageUnavailableError(XDLError):
     """User requests human readable in a language that is unavailable."""
 
@@ -239,6 +372,15 @@ class XDLLanguageUnavailableError(XDLError):
         if self.available_languages is not None:
             s += f'Available languages: {", ".join(self.available_languages)}'
         return s
+
+class XDLMissingStepError(XDLError):
+    def __init__(self, step_name: str, platform: 'AbstractPlatform'):
+        self.step_type = step_name
+        self.valid_steps = [step for step in platform.step_library]
+
+    def __str__(self):
+        return f'{self.step_type} is not a valid step. Available steps: \
+{", ".join(self.valid_steps)}.'
 
 class XDLInvalidStepsTypeError(XDLError):
     def __init__(self, steps_type):
@@ -255,6 +397,17 @@ class XDLUnimplementedStepError(XDLCompilationError):
     def __str__(self):
         return f'"{self.step_name}" is an unimplemented step.\
  Unable to compile.'
+
+class XDLTracerError(XDLError):
+    def __init__(self, step_name, properties, step_list_index):
+        self.step_name = step_name
+        self.properties = properties
+        self.step_list_index = step_list_index
+
+    def __str__(self):
+        return (f'End of Tracer reached. Could not find step \n{self.step_name}\n'
+                f'with the following properties:\n{self.properties}\n'
+                f'at the index {self.step_list_index} of the step list.')
 
 ##################
 # Step Templates #
@@ -451,3 +604,42 @@ class XDLTypeConversionError(XDLValueError):
     def __str__(self):
         return f'{self.xdl_element_name}: Unable to convert {self.prop} value\
  {self.value} to {self.prop_type}.'
+
+class XDLInvalidEquivalentsInput(XDLError):
+    """
+    Invalid prepare_for_execution input for equivalents. Both equiv_amount
+    and equiv_reference must be supplied.
+    """
+
+    def __init__(self, equiv_amount, equiv_reference):
+        
+        if not equiv_amount:
+            self.provided = "equiv_reference"
+            self.notprovided = "equiv_amount"
+
+        if not equiv_reference:
+            self.provided = "equiv_amount"
+            self.notprovided = "equiv_reference"
+
+    def __str__(self):
+        return f'Must provide both equivalents arguments. {self.provided} \
+     \n\n provided but not {self.notprovided}.'
+
+class XDLEquivReferenceNotInReagents(XDLError):
+    """
+    ``equiv_reference`` passed in to prepare_for_execution method does not
+    match any reagents.
+    """    
+
+    def __init__(self, reagents, equiv_reference):
+        self.reagents = reagents
+
+        if reagents is not None:
+            self.reagents = ", ".join([r.name for r in reagents])
+
+        self.equiv_reference = equiv_reference
+
+    def __str__(self):
+        return f"Equivalent reference {self.equiv_reference} does not map to \
+any reagents. Either update Reagents section of XDL or choose one of the \
+following reagents as an equivalent reference:\n{self.reagents}."

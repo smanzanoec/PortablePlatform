@@ -4,7 +4,6 @@ API Reference
    :maxdepth: 4
 
    xdl
-   blueprints/index
    execution/index
    hardware/index
    localisation/index

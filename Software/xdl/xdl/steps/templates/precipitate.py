@@ -1,14 +1,14 @@
 from typing import Dict
-from .abstract_template import AbstractXDLElementTemplate
-from ..base_steps import AbstractStep
-from ...constants import VESSEL_PROP_TYPE, REAGENT_PROP_TYPE
-from ...utils.prop_limits import (
+from xdl.steps.templates.abstract_template import AbstractXDLElementTemplate
+from xdl.steps import AbstractStep
+from xdl.constants import VESSEL_PROP_TYPE, REAGENT_PROP_TYPE
+from xdl.utils.prop_limits import (
     TEMP_PROP_LIMIT,
     TIME_PROP_LIMIT,
     ROTATION_SPEED_PROP_LIMIT,
     VOLUME_PROP_LIMIT
 )
-from ...utils.vessels import VesselSpec
+from xdl.utils.vessels import VesselSpec
 
 class AbstractPrecipitateStep(AbstractXDLElementTemplate, AbstractStep):
     """Cause precipitation by optionally adding a reagent, then changing
@@ -23,6 +23,8 @@ class AbstractPrecipitateStep(AbstractXDLElementTemplate, AbstractStep):
         stir_speed (float): Speed in RPM at which to stir.
         reagent (str): Optional reagent to add to trigger precipitation.
         volume (float): Volume of reagent to add to trigger precipitation.
+        amount (str): amount of reagent to add in moles, grams or equivalents
+        to trigger precipitation.
         add_time (float): Time to add reagent over.
     """
     MANDATORY_NAME = 'Precipitate'
@@ -34,6 +36,7 @@ class AbstractPrecipitateStep(AbstractXDLElementTemplate, AbstractStep):
         'stir_speed': float,
         'reagent': REAGENT_PROP_TYPE,
         'volume': float,
+        'amount': str,
         'add_time': float,
     }
 
@@ -43,6 +46,7 @@ class AbstractPrecipitateStep(AbstractXDLElementTemplate, AbstractStep):
         'stir_speed': None,
         'reagent': None,
         'volume': None,
+        'amount': None,
         'add_time': None
     }
 

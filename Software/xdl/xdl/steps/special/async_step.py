@@ -1,12 +1,12 @@
 from typing import Union, List, Callable
 import logging
 
-from ..core import (
-    Step,
-    AbstractAsyncStep,
-    AbstractBaseStep
+from xdl.steps.core.step import Step
+from xdl.steps.core.abstract_async_step import AbstractAsyncStep, AbstractBaseStep
+from xdl.steps.logging import (
+    start_executing_step_msg,
+    finished_executing_step_msg
 )
-from ..logging import start_executing_step_msg, finished_executing_step_msg
 
 if False:
     from chempiler import Chempiler
@@ -48,13 +48,12 @@ class Async(AbstractAsyncStep):
         if type(children) != list:
             self.children = [children]
 
-        self.steps = self.children
-
         self._should_end = False
         self.finished = False
 
     def async_execute(
-        self, chempiler: 'Chempiler',
+        self,
+        chempiler: 'Chempiler',
         logger: logging.Logger = None,
         level: int = 0,
         step_indexes: List[int] = None,
@@ -85,21 +84,16 @@ class Async(AbstractAsyncStep):
             # Log step start
             logger.info(start_executing_step_msg(step, step_indexes))
 
-            # Check if step is base step
-            step_is_base_step = isinstance(step,AbstractBaseStep)
-
             # Execute step
-            if step_is_base_step:
+            is_base_step = isinstance(step, AbstractBaseStep)
+
+            if is_base_step:
                 keep_going = step.execute(
                     chempiler, logger, level=level + 1)
-
             else:
                 keep_going = step.execute(
-                    chempiler,
-                    logger,
-                    level=level + 1,
-                    step_indexes=step_indexes
-                )
+                    chempiler, logger, level=level + 1, step_indexes=step_indexes)
+
             # Break out of loop if either stop flag is ``True``
             if not keep_going or self._should_end:
                 self.finished = True

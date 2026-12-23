@@ -1,6 +1,6 @@
 from typing import Dict, Any
 from xdl.utils.xdl_base import XDLBase
-from ...errors import (
+from xdl.errors import (
     XDLStepTemplateNameError,
     XDLStepTemplateMissingPropError,
     XDLStepTemplatePropTypeError,
@@ -9,7 +9,7 @@ from ...errors import (
     XDLStepTemplateMissingPropLimitError,
     XDLStepTemplateInvalidPropLimitError,
 )
-from ...utils.prop_limits import PropLimit
+from xdl.utils.prop_limits import PropLimit
 
 
 class AbstractXDLElementTemplate(XDLBase):
@@ -48,12 +48,12 @@ class AbstractXDLElementTemplate(XDLBase):
     MANDATORY_PROP_LIMITS: Dict[str, PropLimit] = {}
     MANDATORY_DEFAULT_PROPS: Dict[str, Any] = {}
 
-    def __init__(self, param_dict: Dict[str, Any]) -> None:
+    def __init__(self, param_dict: Dict[str, Any], **kwargs) -> None:
         """Validate that step implements all mandatory properties correctly and
         call ``super().__init__``.
         """
         self.validate()
-        super().__init__(param_dict)
+        super().__init__(param_dict, **kwargs)
 
     def validate(self) -> None:
         """Validate step class conforms to standard in step template class."""

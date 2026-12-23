@@ -1,1 +1,1 @@
-from .abstract_executor import AbstractXDLExecutor
+from xdl.execution.abstract_executor import AbstractXDLExecutor

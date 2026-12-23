@@ -4,9 +4,8 @@ from typing import List
 # Other
 import termcolor
 
-# Relative
-from .core.step import Step
-from .utils import pretty_props_table
+from xdl.steps.core.step import Step
+from xdl.steps.utils import pretty_props_table
 
 
 def start_executing_step_msg(

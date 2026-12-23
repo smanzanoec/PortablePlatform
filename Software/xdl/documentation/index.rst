@@ -12,10 +12,11 @@ XDL documentation
    :caption: Contents:
 
    install
-   standard/index
    usage/index
+   standard/index
    development/index
    src/index
+   old_standard/index
 
 
 

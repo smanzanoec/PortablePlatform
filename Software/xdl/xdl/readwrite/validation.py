@@ -1,10 +1,11 @@
 from typing import List, Dict
 
-from ..constants import REAGENT_PROP_TYPE
-from ..hardware import Component
-from ..reagents import Reagent
-from ..steps import Step
-from ..errors import XDLError
+from xdl.constants import REAGENT_PROP_TYPE
+from xdl.hardware import Component
+from xdl.parameters import Parameter
+from xdl.reagents import Reagent
+from xdl.steps import Step
+from xdl.errors import XDLError
 
 def get_valid_attrs(target_class: type) -> List[str]:
     """Get valid attrs for passing to ``target_class.__init__`` methods.
@@ -25,6 +26,11 @@ def get_valid_attrs(target_class: type) -> List[str]:
     if target_class == Component:
         valid_attrs.remove('component_type')
         valid_attrs.append('type')
+
+    if target_class == Parameter:
+        valid_attrs.remove('parameter_type')
+        valid_attrs.append('type')
+
     return valid_attrs
 
 def check_attrs_are_valid(attrs: Dict[str, str], target_class: type) -> None:
@@ -41,7 +47,14 @@ def check_attrs_are_valid(attrs: Dict[str, str], target_class: type) -> None:
         XDLError: Error raised if any of attrs aren't args of
             ``target_class.__init__`` method.
     """
-    valid_attrs = get_valid_attrs(target_class) + ['children', 'repeat']
+    if attrs.get('blueprint_step') is True:
+        return
+
+    valid_attrs = (
+        get_valid_attrs(target_class)
+        + ['children', 'repeat', 'blueprint_step']
+    )
+
     for attr, _ in attrs.items():
         if attr not in valid_attrs:
             raise XDLError(

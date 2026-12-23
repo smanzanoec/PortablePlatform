@@ -1,5 +1,6 @@
 from typing import Union, List
-from ..core import AbstractDynamicStep, Step
+
+from xdl.steps import AbstractDynamicStep, Step
 
 class Loop(AbstractDynamicStep):
     """Repeat children of this step indefinitely.

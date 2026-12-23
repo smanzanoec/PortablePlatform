@@ -1,4 +1,4 @@
-from .abstract_template import AbstractXDLElementTemplate
+from xdl.steps.templates.abstract_template import AbstractXDLElementTemplate
 
 class AbstractMetadata(AbstractXDLElementTemplate):
     """Metadata associated with procedure.

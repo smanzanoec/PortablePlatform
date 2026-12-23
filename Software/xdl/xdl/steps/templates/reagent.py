@@ -1,7 +1,13 @@
-from .abstract_template import AbstractXDLElementTemplate
-from ...utils.prop_limits import (
-    REAGENT_ROLE_PROP_LIMIT, TEMP_PROP_LIMIT, PERCENT_RANGE_PROP_LIMIT)
-from ...constants import REAGENT_PROP_TYPE
+from xdl.steps.templates.abstract_template import AbstractXDLElementTemplate
+from xdl.utils.prop_limits import (
+    DENSITY_PROP_LIMIT,
+    MOLECULAR_WEIGHT_PROP_LIMIT,
+    MOLECULAR_FORMULA_PROP_LIMIT,
+    CONCENTRATION_PROP_LIMIT,
+    TEMP_PROP_LIMIT,
+    PERCENT_RANGE_PROP_LIMIT
+)
+from xdl.constants import REAGENT_PROP_TYPE
 
 class AbstractReagent(AbstractXDLElementTemplate):
     """Reagent used by procedure.
@@ -33,6 +39,10 @@ class AbstractReagent(AbstractXDLElementTemplate):
         'name': str,
         'inchi': str,
         'cas': int,
+        'molecular_formula': str,
+        'molecular_weight': float,
+        'density': float,
+        'concentration': float,
         'role': str,
         'preserve': bool,
         'use_for_cleaning': bool,
@@ -46,6 +56,10 @@ class AbstractReagent(AbstractXDLElementTemplate):
     MANDATORY_DEFAULT_PROPS = {
         'inchi': None,
         'cas': None,
+        'molecular_formula': None,
+        'molecular_weight': None,
+        'density': None,
+        'concentration': None,
         'role': 'reagent',
         'preserve': False,
         'use_for_cleaning': False,
@@ -57,7 +71,10 @@ class AbstractReagent(AbstractXDLElementTemplate):
     }
 
     MANDATORY_PROP_LIMITS = {
-        'role': REAGENT_ROLE_PROP_LIMIT,
+        'molecular_formula': MOLECULAR_FORMULA_PROP_LIMIT,
+        'molecular_weight': MOLECULAR_WEIGHT_PROP_LIMIT,
+        'density': DENSITY_PROP_LIMIT,
+        'concentration': CONCENTRATION_PROP_LIMIT,
         'temp': TEMP_PROP_LIMIT,
         'purity': PERCENT_RANGE_PROP_LIMIT,
     }

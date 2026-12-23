@@ -1,1 +1,1 @@
-from .collection import LOCALISATIONS
+from xdl.localisation.collection import LOCALISATIONS

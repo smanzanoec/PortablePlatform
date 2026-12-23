@@ -1,8 +1,11 @@
 import json
 from typing import List, Dict, Any, Union
-from xdl.metadata import Metadata
 
-from .errors import (
+from xdl.readwrite.errors import (
+    XDLBlueprintNoID,
+    XDLJSONNotBlueprintsAndSynthesis,
+    XDLJSONBlueprintsNotListError,
+    XDLJSONBlueprintsSynthesisNotDictError,
     XDLJSONMissingHardwareError,
     XDLJSONMissingReagentsError,
     XDLJSONMissingStepsError,
@@ -15,20 +18,33 @@ from .errors import (
     XDLJSONMissingStepNameError,
     XDLInvalidPropError,
 )
-from ..platforms import AbstractPlatform
-from ..reagents import Reagent
-from ..steps import Step
-from ..hardware import Hardware, Component
-from ..utils.misc import format_property
+from xdl.platforms import AbstractPlatform
+from xdl.reagents import Reagent
+from xdl.steps import Step
+from xdl.parameters import Parameter
+from xdl.hardware import Hardware, Component
+from xdl.context import Context
+from xdl.metadata import Metadata
+from xdl.utils.misc import format_property
+
 # For type annotations
+from xdl.variables import Variable
+
 if False:
-    from ..xdl import XDL
+    from xdl.xdl import XDL
 
 #: Valid sections for XDL JSON.
-VALID_SECTIONS: List[str] = ['steps', 'reagents', 'hardware', 'metadata']
+VALID_SECTIONS: List[str] = [
+    'steps',
+    'reagents',
+    'hardware',
+    'metadata',
+    'parameters'
+]
 
 def xdl_from_json_file(
-        xdl_json_file: str, platform: AbstractPlatform) -> Dict[str, Any]:
+        xdl_json_file: str, platform: AbstractPlatform, context: Context
+) -> Dict[str, Any]:
     """Convert .json file with JSON XDL format to dict containing all
     information necessary to initialise a XDL object.
 
@@ -44,7 +60,35 @@ def xdl_from_json_file(
     """
     with open(xdl_json_file) as fd:
         xdl_json = json.load(fd)
-    return xdl_from_json(xdl_json, platform)
+    return xdl_from_json(xdl_json=xdl_json, platform=platform, context=context)
+
+def validate_json_blueprint(xdl_json: Dict[str, Any]) -> None:
+    """Validate format of XDL JSON Dict containing Blueprints and Synthesis is
+    correct.
+
+    Args:
+        xdl_json (Dict[str, Any]): XDL JSON loaded into dict, containing the
+            keys "Bluprints" and "Synthesis".
+
+    Raises:
+        XDLJSONError: Raises various subclasses of this error if the XDL JSON is
+            not in the correct format.
+    """
+    if type(xdl_json['Blueprints']) is not list:
+        raise XDLJSONBlueprintsNotListError()
+
+    if type(xdl_json['Synthesis']) is not dict:
+        raise XDLJSONBlueprintsSynthesisNotDictError()
+
+    for blueprint in xdl_json['Blueprints']:
+
+        if 'id' not in blueprint:
+            raise XDLBlueprintNoID(blueprint)
+        blueprint_copy = blueprint.copy()
+        blueprint_copy.pop('id', None)
+        validate_xdl_json(xdl_json=blueprint)
+
+    validate_xdl_json(xdl_json['Synthesis'])
 
 def validate_xdl_json(xdl_json: Dict[str, Any]) -> None:
     """Validate XDL JSON Dict is correct format.
@@ -56,36 +100,44 @@ def validate_xdl_json(xdl_json: Dict[str, Any]) -> None:
         XDLJSONError: Raises various subclasses of this error if the XDL JSON is
             not in the correct format.
     """
-    if 'steps' not in xdl_json:
-        raise XDLJSONMissingStepsError()
 
-    if 'reagents' not in xdl_json:
-        raise XDLJSONMissingReagentsError()
+    if any(i for i in xdl_json if i in ['Blueprints', 'Synthesis']):
+        if not all(i in xdl_json for i in ['Blueprints', 'Synthesis']):
+            provided = [k for k in ['Blueprints', 'Synthesis'] if k in xdl_json]
+            raise XDLJSONNotBlueprintsAndSynthesis(provided=provided)
+        validate_json_blueprint(xdl_json=xdl_json)
 
-    if 'hardware' not in xdl_json:
-        raise XDLJSONMissingHardwareError()
+    else:
+        if 'steps' not in xdl_json:
+            raise XDLJSONMissingStepsError()
 
-    if type(xdl_json['steps']) is not list:
-        raise XDLJSONStepsNotArrayError()
+        if 'reagents' not in xdl_json:
+            raise XDLJSONMissingReagentsError()
 
-    if type(xdl_json['reagents']) is not list:
-        raise XDLJSONReagentsNotArrayError()
+        if 'hardware' not in xdl_json:
+            raise XDLJSONMissingHardwareError()
 
-    if type(xdl_json['hardware']) is not list:
-        raise XDLJSONHardwareNotArrayError()
+        if type(xdl_json['steps']) is not list:
+            raise XDLJSONStepsNotArrayError()
 
-    for k in xdl_json:
-        if k not in VALID_SECTIONS:
-            raise XDLJSONInvalidSectionError(k)
+        if type(xdl_json['reagents']) is not list:
+            raise XDLJSONReagentsNotArrayError()
 
-    for step_json in xdl_json['steps']:
-        validate_xdl_step_json(step_json)
+        if type(xdl_json['hardware']) is not list:
+            raise XDLJSONHardwareNotArrayError()
 
-    for reagent_json in xdl_json['reagents']:
-        validate_xdl_element_json(reagent_json)
+        for k in xdl_json:
+            if k != "id" and k not in VALID_SECTIONS:
+                raise XDLJSONInvalidSectionError(k)
 
-    for component_json in xdl_json['hardware']:
-        validate_xdl_element_json(component_json)
+        for step_json in xdl_json['steps']:
+            validate_xdl_step_json(step_json)
+
+        for reagent_json in xdl_json['reagents']:
+            validate_xdl_element_json(reagent_json)
+
+        for component_json in xdl_json['hardware']:
+            validate_xdl_element_json(component_json)
 
 def validate_xdl_step_json(step_json: Dict[str, Any]) -> None:
     """Validate given step from XDL JSON, recursively validating any child
@@ -121,7 +173,9 @@ def validate_xdl_element_json(xdl_element_json: Dict[str, Any]) -> None:
         raise XDLJSONMissingPropertiesError()
 
 def xdl_from_json(
-        xdl_json: Dict[str, Any], platform: AbstractPlatform) -> Dict[str, Any]:
+        xdl_json: Dict[str, Any],
+        platform: AbstractPlatform,
+        context: Context) -> Dict[str, Any]:
     """Convert JSON XDL format dict to dict containing all data necessary for
     initialising XDL object.
 
@@ -133,7 +187,11 @@ def xdl_from_json(
     Returns:
         Dict[str, Any]: Dict containing all data necessary for instantiating
         XDL object. Format is the following:
-        ``{ 'steps': steps, 'reagents': reagents, 'hardware': hardware }``
+        ``{
+            'steps': steps,
+            'reagents': reagents,
+            'hardware': hardware,
+            'parameters': parameters}``
     """
     validate_xdl_json(xdl_json)
     xdl_steps = {
@@ -143,8 +201,29 @@ def xdl_from_json(
         'purification': [],
         'no_section': []
     }
+
+    blueprints = {}
+    root = 'Synthesis'
+
+    if any(i for i in xdl_json if i in ['Blueprints', 'Synthesis']):
+        root = 'XDL'
+
+        # store blueprints first
+        for blueprint in xdl_json['Blueprints']:
+            blueprints[blueprint['id']] = {
+                k: blueprint[k] for k in blueprint if k != 'id'}
+
+        # then treat synthesis section as normal xdl json
+        xdl_json = xdl_json['Synthesis']
+
     for step_json in xdl_json['steps']:
-        step = xdl_step_from_json(step_json, platform)
+
+        step = xdl_step_from_json(
+            step_json=step_json,
+            platform=platform,
+            context=context,
+            blueprints=blueprints)
+
         # Section explicitly given, add to appropriate section
         if 'section' in step_json:
             section = step_json['section']
@@ -159,8 +238,8 @@ def xdl_from_json(
         for reagent_json in xdl_json['reagents']
     ]
     xdl_hardware = Hardware([
-        xdl_element_from_json(reagent_json, Component)
-        for reagent_json in xdl_json['hardware']
+        xdl_element_from_json(component_json, Component)
+        for component_json in xdl_json['hardware']
     ])
     if 'metadata' in xdl_json:
         xdl_metadata = xdl_element_from_json({
@@ -169,16 +248,49 @@ def xdl_from_json(
         )
     else:
         xdl_metadata = Metadata()
+
+    xdl_parameters = None
+
+    if 'parameters' in xdl_json:
+        xdl_parameters = [
+            xdl_element_from_json(parameter, Parameter)
+            for parameter in xdl_json['parameters']
+        ]
+
+    xdl_variables = None
+
+    if 'variables' in xdl_json:
+        xdl_variables = [
+            xdl_element_from_json(variables_json, Variable)
+            for variables_json in xdl_json['variables']
+        ]
+
+    xdl_variables = None
+
+    if 'variables' in xdl_json:
+        xdl_variables = [
+            xdl_element_from_json(variables_json, Variable)
+            for variables_json in xdl_json['variables']
+        ]
+
     return {
         'steps': xdl_steps,
         'reagents': xdl_reagents,
         'hardware': xdl_hardware,
         'metadata': xdl_metadata,
+        'parameters': xdl_parameters,
+        'variables': xdl_variables,
         'procedure_attrs': {},
+        'blueprints': blueprints,
+        'root': root
     }
 
 def xdl_step_from_json(
-        step_json: Dict[str, Any], platform: AbstractPlatform) -> Step:
+        step_json: Dict[str, Any],
+        platform: AbstractPlatform,
+        context: Context,
+        blueprints: Dict[str, Any]
+) -> Step:
     """Convert JSON XDL format step Dict to Step object.
 
     Args:
@@ -195,27 +307,44 @@ def xdl_step_from_json(
         Step: Step object loaded from XDL JSON step.
     """
     step_name = step_json['name']
+
     if step_name not in platform.step_library:
-        raise XDLInvalidStepTypeError(step_name)
+        if blueprints:
+            if step_name not in blueprints:
+                raise XDLInvalidStepTypeError(step_name)
+            else:
+                return (step_name, step_json['properties'])
+        else:
+            raise XDLInvalidStepTypeError(step_name)
+
     step_type = platform.step_library[step_name]
     step_properties = step_json['properties']
 
     # Validate properties
     for prop, val in step_properties.items():
-        if prop not in step_type.PROP_TYPES and prop != 'comment':
+        if prop not in step_type.PROP_TYPES and prop not in [
+            'comment', 'context'
+        ]:
             raise XDLInvalidPropError(step_name, prop)
 
         # This is necessary for sanitisation to parse value correctly
-        if val == '':
+        if (val == '') and (prop != 'comment'):
             step_properties[prop] = None
+
+    step_properties['context'] = context
 
     # Add children
     step_children = []
     if 'children' in step_json:
         step_children = [
-            xdl_step_from_json(child, platform)
+            xdl_step_from_json(
+                step_json=child,
+                platform=platform,
+                context=context,
+                blueprints=blueprints)
             for child in step_json['children']
         ]
+
     if step_children:
         step_properties['children'] = step_children
 
@@ -289,12 +418,15 @@ def xdl_to_json(
         xdl_element_to_json(component) for component in xdl_obj.hardware]
     xdl_metadata_json = {
         k: v for k, v in xdl_obj.metadata.properties.items() if v}
-
+    xdl_parameters_json = [
+        xdl_element_to_json(parameter) for parameter in xdl_obj.parameters
+    ]
     xdl_json = {
         'metadata': xdl_metadata_json,
         'steps': xdl_steps_json,
         'reagents': xdl_reagents_json,
-        'hardware': xdl_hardware_json
+        'hardware': xdl_hardware_json,
+        'parameters': xdl_parameters_json
     }
     return xdl_json
 
@@ -331,7 +463,9 @@ def xdl_step_to_json(
     }
     return xdl_step_json
 
-def xdl_element_to_json(xdl_step: Union[Reagent, Component]) -> Dict[str, Any]:
+def xdl_element_to_json(
+    xdl_step: Union[Reagent, Component, Parameter]
+) -> Dict[str, Any]:
     """Convert XDL element to JSON format immediately useable by ChemIDE.
 
     Args:
@@ -349,7 +483,7 @@ def xdl_element_to_json(xdl_step: Union[Reagent, Component]) -> Dict[str, Any]:
     }
     if type(xdl_step) == Reagent:
         name = xdl_step.name
-    elif type(xdl_step) == Component:
+    elif type(xdl_step) in [Component, Parameter]:
         name = xdl_step.id
     xdl_step_json = {
         'name': name,

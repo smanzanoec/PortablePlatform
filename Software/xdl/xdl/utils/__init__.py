@@ -1,3 +1,3 @@
-from .xdl_base import XDLBase
-from .sanitisation import parse_bool
-from .logging import get_logger
+from xdl.utils.xdl_base import XDLBase
+from xdl.utils.sanitisation import parse_bool
+from xdl.utils.logging import get_logger

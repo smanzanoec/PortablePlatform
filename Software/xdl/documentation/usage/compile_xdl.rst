@@ -14,7 +14,7 @@ a .xdlexe file.
     # Example assumes you have previously created files 'procedure.xdl' and
     # 'procedure_graph.json'.
 
-    x = XDL('procedure.xdl')
+    x = XDL('procedure.xdl', platform)
 
     # Produces executable file named 'procedure.xdlexe'.
     xdl_obj.prepare_for_execution('procedure_graph.json')

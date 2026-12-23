@@ -1,0 +1,102 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xdl"
+version = "1.6.0"
+description = "Package for working with XDL (chemical descriptive language)."
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Cronin Group" }]
+dependencies = [
+    "networkx>=2.6.3",
+    "appdirs>=1.4.4",
+    "termcolor>=2.3.0",
+    "tabulate>=0.8.7",
+    "pandas==2.3.3",
+    "python-socketio==4.6.0",
+    "python-engineio>=3.13,<4",
+    "websocket-client==0.57.0",
+    "commanduinolabware",
+]
+
+[project.optional-dependencies]
+chemputer = [
+    "SerialLabware",
+    "ChemputerAPI",
+    "chempiler",
+    "commanduinolabware",
+    "AnalyticalLabware",
+]
+dev = [
+    "pytest>=8.3.5",
+    "black>=23.0.0",
+    "isort>=5.12.0",
+    "flake8>=6.0.0",
+    "pre-commit>=3.0.0",
+    "mypy>=1.0.0",
+    "bandit>=1.7.0",
+]
+
+[tool.uv.sources]
+commanduinolabware = { path = "../commanduinolabware" }
+SerialLabware = { path = "../SerialLabware" }
+ChemputerAPI = { path = "../chemputerapi" }
+chempiler = { path = "../Chempiler" }
+AnalyticalLabware = { path = "../analyticallabware" }
+
+[tool.setuptools.packages.find]
+include = ["xdl*"]
+
+[tool.setuptools.package-data]
+xdl = ["localisation/*.json"]
+
+[tool.black]
+target-version = ["py38", "py39", "py310", "py311"]
+line-length = 88
+include = '\.pyi?$'
+extend-exclude = '''
+/(
+  \.eggs
+  | \.git
+  | \.hg
+  | \.mypy_cache
+  | \.tox
+  | \.venv
+  | build
+  | dist
+)/
+'''
+
+[tool.isort]
+profile = "black"
+multi_line_output = 3
+line_length = 88
+known_first_party = ["xdl"]
+
+[tool.mypy]
+python_version = "3.8"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+warn_unreachable = true
+strict_equality = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
+
+[tool.bandit]
+exclude_dirs = ["tests", "venv", ".venv"]
+skips = ["B101", "B601"]

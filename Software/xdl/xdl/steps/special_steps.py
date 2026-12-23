@@ -4,11 +4,13 @@ the special folder. To avoid breaking imports in other packages they are
 imported to this file. Future imports should import from `xdl.steps.special`.
 """
 
-from .special import (
+from xdl.steps.special import (
     Async,
     Await,
     Callback,
     Loop,
     Repeat,
-    Wait
+    Wait,
+    MockMeasure,
+    AbstractMonitorStep
 )

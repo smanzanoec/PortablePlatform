@@ -1,11 +1,10 @@
 from typing import Optional, List, Dict, Type
 from networkx import MultiDiGraph
-from .abstract_platform import AbstractPlatform
-from ..execution.abstract_executor import AbstractXDLExecutor
-from ..steps import Step
-from ..steps import placeholders, Wait
+from xdl.platforms.abstract_platform import AbstractPlatform
+from xdl.execution.abstract_executor import AbstractXDLExecutor
+from xdl.steps import Step, placeholders, Wait
 if False:
-    from ..xdl import XDL
+    from xdl import XDL
 
 class PlaceholderExecutor(AbstractXDLExecutor):
     pass
@@ -42,6 +41,7 @@ class PlaceholderPlatform(AbstractPlatform):
             'Irradiate': placeholders.Irradiate,
             'Precipitate': placeholders.Precipitate,
             'Purge': placeholders.Purge,
+            'ResetHandling': placeholders.ResetHandling,
             'RunColumn': placeholders.RunColumn,
             'Separate': placeholders.Separate,
             'StartHeatChill': placeholders.StartHeatChill,

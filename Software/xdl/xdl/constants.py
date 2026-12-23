@@ -1,7 +1,7 @@
 from typing import List, Dict, Any
 
 #: XDL version number. Used in header at top of outputted XDL files.
-XDL_VERSION: str = '0.5.0'
+XDL_VERSION: str = '1.0.0'
 
 ########
 # MISC #
@@ -31,8 +31,19 @@ SYNTHESIS_ATTRS: List[Dict[str, Any]] = [
         'name': 'graph_sha256',
         'type': str,
         'default': '',
+    },
+    {
+        'name': 'id',
+        'type': str,
+        'default': '',
     }
+
 ]
+
+#  tags used for root nodes in standard XDL1 XML and XDL2-exclusive XML
+#  with blueprint compatibility
+XDL_1_ROOT = 'Synthesis'
+XDL_2_ROOT = 'XDL'
 
 #: Prop type if property is reagent declared in Reagent section.
 REAGENT_PROP_TYPE: str = 'reagent'
@@ -42,3 +53,26 @@ VESSEL_PROP_TYPE: str = 'vessel'
 
 #: JSON string prop type.
 JSON_PROP_TYPE: str = 'json'
+
+#  Sections used for organising steps. These MUST be kept in order
+STEP_SECTIONS = ['Prep', 'Reaction', 'Purification', 'Workup']
+
+#  Core attributes that must always be kept up-to-date in XDL Context
+#  container class.
+CORE_CONTEXT_ATTRS = [
+    'reagents',
+    'blueprints',
+    'components',
+    'hardware',
+    'parameters'
+]
+
+# used by Repeat when no loop variables are matched
+EMPTY_MATCH = [[('nothing_here', [0])]]
+
+# used by Repeat as an indicator as when to stop
+class XDLStatus():
+    pass
+
+
+DONE = XDLStatus()

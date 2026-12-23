@@ -2,7 +2,6 @@ import os
 import re
 
 UNIMPLEMENTED_STEPS = [
-    'Distill',
     'FreezePumpThaw',
     'Microwave',
     'Electrolyse',

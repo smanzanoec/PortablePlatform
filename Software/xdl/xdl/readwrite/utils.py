@@ -1,4 +1,4 @@
-from ..utils.logging import get_logger
+from xdl.utils.logging import get_logger
 
 def read_file(file_name: str) -> str:
     """Read file, allowing for different encodings caused by Windows grrr.
