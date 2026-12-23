@@ -13,7 +13,7 @@ class ChemputerFlask(ChemputerDevice):
 
     @property
     def capabilities(self):
-        return [("source", 0), ('sink', 0)]
+        return [("source", 0), ("sink", 0)]
 
     def execute(self, cmd, volume, **kwarg):
         if cmd[0] == "source":
@@ -23,10 +23,14 @@ class ChemputerFlask(ChemputerDevice):
         elif cmd[0] == "sink":
             new_volume = self.current_volume + volume
         else:
-            raise ValueError(f"Error! {self.__class__.__name__} {self.name} - Unknown command type {cmd[0]}.")
+            raise ValueError(
+                f"Error! {self.__class__.__name__} {self.name} - Unknown command type {cmd[0]}."
+            )
 
         if new_volume < 0 or new_volume > self.max_volume:
-            self.logger.warning(f"Warning! New volume ({new_volume}) for {self.__class__.__name__} {self.name} outside 0-{self.max_volume} range. Truncating.")
+            self.logger.warning(
+                f"Warning! New volume ({new_volume}) for {self.__class__.__name__} {self.name} outside 0-{self.max_volume} range. Truncating."
+            )
 
         # truncate volume if out of range
         if new_volume < 0:
@@ -36,7 +40,9 @@ class ChemputerFlask(ChemputerDevice):
         else:
             self.current_volume = new_volume
 
-        self.logger.debug(f"{self.__class__.__name__} {self.name} - Executing command {cmd}, transfer volume={volume} mL, new volume = {self.current_volume} mL.")
+        self.logger.debug(
+            f"{self.__class__.__name__} {self.name} - Executing command {cmd}, transfer volume={volume} mL, new volume = {self.current_volume} mL."
+        )
 
 
 class ChemputerReactor(ChemputerFlask):
@@ -49,8 +55,7 @@ class ChemputerReactor(ChemputerFlask):
     def capabilities(self):
         caps = []
         for port in range(self.necks):
-            caps.extend([("source", port),
-                         ("sink", port)])
+            caps.extend([("source", port), ("sink", port)])
         return caps
 
 
@@ -59,6 +64,7 @@ class ChemputerDispenserFlask(ChemputerFlask):
     A chemical container that dispenses its contents
     by positive or negative displacement.
     """
+
     @property
     def capabilities(self):
         return [("sink", "in")]
@@ -91,36 +97,63 @@ class ChemputerCartridge(ChemputerFlask):
 class ChemputerFilter(ChemputerFlask):
     @property
     def capabilities(self):
-        return [("sink", "top"),
-                ("sink", "bottom"),
-                ("source", "bottom"),
-                ("route", "top", "bottom")]
+        return [
+            ("sink", "top"),
+            ("sink", "bottom"),
+            ("source", "bottom"),
+            ("route", "top", "bottom"),
+        ]
 
 
 class ChemputerSeparator(ChemputerFlask):
     @property
     def capabilities(self):
-        return [("sink", "top"),
-                ("sink", "bottom"),
-                ("source", "bottom"),
-                ("route", "top", "bottom"),
-                ("route", "bottom", "bottom")]
+        return [
+            ("sink", "top"),
+            ("sink", "bottom"),
+            ("source", "bottom"),
+            ("route", "top", "bottom"),
+            ("route", "bottom", "bottom"),
+        ]
+
 
 class ChemputerManifold(ChemputerFlask):
     @property
     def capabilities(self):
         return [("route", 0, 0)]
 
-class Reactionware(ChemputerFlask):
-    def __init__(self, name, current_volume=0.0, max_volume=0.0, necks=1, **kwargs):
-        super().__init__(name, current_volume, max_volume)
 
-        self.necks = necks
+class ReactionwareFilter(ChemputerFlask):
+    def __init__(self, name, current_volume=0.0, max_volume=0.0, **kwargs):
+        super().__init__(name, current_volume, max_volume)
 
     @property
     def capabilities(self):
-        caps = []
-        for port in range(self.necks):
-            caps.extend([("source", port),
-                         ("sink", port)])
-        return caps
+        return [("sink", 0), ("source", 0)]
+
+
+class ReactionwareReactor(ChemputerFlask):
+    def __init__(self, name, current_volume=0.0, max_volume=0.0, **kwargs):
+        super().__init__(name, current_volume, max_volume)
+
+    @property
+    def capabilities(self):
+        return [("sink", 0), ("source", 0)]
+
+
+class ReactionwareGlassReactor(ChemputerFlask):
+    def __init__(self, name, current_volume=0.0, max_volume=0.0, **kwargs):
+        super().__init__(name, current_volume, max_volume)
+
+    @property
+    def capabilities(self):
+        return [("sink", 0), ("source", 0)]
+
+
+class ReactionwareGlassFilter(ChemputerFlask):
+    def __init__(self, name, current_volume=0.0, max_volume=0.0, **kwargs):
+        super().__init__(name, current_volume, max_volume)
+
+    @property
+    def capabilities(self):
+        return [("sink", 0), ("source", 0)]

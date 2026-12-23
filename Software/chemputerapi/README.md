@@ -1,60 +1,96 @@
-# Chemputer Pumps and Valves API
+# ChemputerAPI
 
-This repo contains the software suite required to control chemputer pumps and valves.
+ChemputerAPI controls Chemputer pumps, valves, pneumatic hardware, and BaristaBot sensors. It exports `ChemputerPump`, `ChemputerValve`, `PneumaticController`, `BaristaBotPneumaticController`, `BME280Sensor`, `SA89BSDSensor`, and `MCP9600Thermocouple`.
 
-## Getting Started
+## Requirements
 
-This API is self-contained and has no external dependencies. The API itself makes no assumptions about the subnet used, however, the default network config in config.py uses 192.168.1.255.
+- Python 3.12
+- [uv](https://docs.astral.sh/uv/)
+- `commanduinolabware`
+- `SerialLabware`
 
-### Prerequisites
+The default network configuration uses `192.168.1.255`.
 
-* Python 3.6
+## Install
+
+PortablePlatform installs this package from `Software/wheels`:
+
+```bash
+./install.sh
+```
+
+To rebuild the wheel from this folder:
+
+```bash
+uv build --out-dir ../wheels
+```
+
+To install this source tree into the PortablePlatform virtualenv:
+
+```bash
+uv pip install --python ../../.venv/bin/python -e .
+```
+
+## Usage
+
+```python
+from ChemputerAPI import (
+    BaristaBotPneumaticController,
+    BME280Sensor,
+    ChemputerPump,
+    ChemputerValve,
+)
+
+pump = ChemputerPump("192.168.1.10", name="pump")
+valve = ChemputerValve("192.168.1.11", name="valve")
+pneumatics = BaristaBotPneumaticController(
+    device_name="pneumatics",
+    connection_mode="serial",
+    address=None,
+    port="/dev/ttyACM0",
+    simulation=True,
+)
+sensor = BME280Sensor(
+    device_name="bme280",
+    connection_mode="serial",
+    address=None,
+    port="/dev/ttyACM0",
+    simulation=True,
+)
+print(sensor.get_pressure(), sensor.get_temperature(), sensor.get_humidity())
+```
+
+Each pump and valve starts a UDP keepalive when it is created. The devices reset themselves if that keepalive stops. Only one keepalive should run for a given device at a time.
+
+Chempiler loads these classes from the graph when `ChemputerAPI` is passed in `device_modules`. The dashboard operations page controls `BaristaBotPneumaticController`, `BME280Sensor`, `MCP9600Thermocouple`, and `SA89BSDSensor`.
 
 ## Project structure
 
-This repository contains the following subfolders and files in the root folder:
-
 ```
 .
-├── Chemputer_device_API            # Contains the API and config file
-|   └── examples                    # Contains files exemplifying the configuration of new devices and use of the API
-├── docs                            # Documentation files
-├── tests                           # Test and exercise files for the devices
+├── ChemputerAPI            # API, device classes, sensors, and examples
+│   └── examples            # Device configuration and usage examples
+├── docs                    # Documentation files
+├── tests                   # Device tests
 ├── LICENSE.txt
 └── README.md
 ```
 
-## API operation
+## Authors
 
-Detailed examples for how to use the API can be found in the `examples` subfolder. The API offers one public function and two public classes:
-
-### initialise_udp_keepalive()
-
-The devices require a regular UDP package containing a keepalive cookie, otherwise they reset themselves. This is a safety mechanism as well as a necessity, because the dumb fuck who designed the boards did not include a reset button.
-
-Thus, the function `initialise_udp_keepalive()` has to be called exactly once at the beginning of your script, before instantiating any devices. If the firmware on the devices is in the stock configuration, no arguments have to be passed to `initialise_udp_keepalive()`, else a tuple containing the subnet and port has to be provided.
-
-**Nota bene** make sure only one keepalive thread is running at any time, otherwise the increased load may cause the firmware to crash! I recognise this as a huge problem and it should be solved at some point, but right now I don't have the time.
-
-### ChemputerPump(address, name="")
-
-This class controls a Chemputer pump. It is instantiated with an IP address as string, and an optional name. The name is used for legible debug prints only. It establishes a TCP connection with the device, and then offers the user a range of methods covering all everyday needs. An exhaustive documentation of all provided methods should be compiled at some point, yet right now I don't really have the time, either.
-
-### ChemputerValve(address, name="")
-
-This class controls a Chemputer valve. It is instantiated with an IP address as string, and an optional name. The name is used for legible debug prints only. It establishes a TCP connection with the device, and then offers the user a range of methods covering all everyday needs. An exhaustive documentation of all provided methods should be compiled at some point, yet right now I don't really have the time, either.
-
-## Contributors
-
-* **Graham Keenan**
-* **Sebastian Steiner**
-* **Hessam Mehr**
-* **Matthew Craven**
-* **Alex Hammer**
-* **Sebastian Manzano**
+- Graham Keenan
+- Sebastian Steiner
+- Hessam Mehr
+- Matthew Craven
+- Alex Hammer
+- J. Sebastián Manzano
 
 ## Acknowledgments
 
-* Stefan Glatzel
-* Trevor Hinkley
-* Sergey Zalesskiy
+- Stefan Glatzel
+- Trevor Hinkley
+- Sergey Zalesskiy
+
+## License
+
+AGPL-3.0. See `LICENSE.txt`.

@@ -1,7 +1,0 @@
-Chemputer_Device_API
-====================
-
-.. toctree::
-   :maxdepth: 4
-
-   Chemputer_Device_API

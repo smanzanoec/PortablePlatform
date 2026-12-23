@@ -1,4 +1,3 @@
-# coding=utf-8
 # !/usr/bin/env python
 """
 "pump_random_test" -- Stress test for Chemputer pumps
@@ -9,33 +8,38 @@
    :synopsis: Moves a pump to random volumes at random speeds.
 .. moduleauthor:: Sebastian Steiner <s.steiner.1@research.gla.ac.uk>
 
-(c) 2018 The Cronin Group, University of Glasgow. This work is licensed under BSD 3-clause.
+(c) 2018 The Cronin Group, University of Glasgow.
+This work is licensed under BSD 3-clause.
 
-This test moves a pump to random absolute volumes at random speeds. It never moves the pump back to home, so positioning
-inaccuracies will add up and become apparent. The duration of the moves is estimated so the user can work out if a slow
-move is still ongoing, or if something has gone tits up.
+This test moves a pump to random absolute volumes at random speeds. It never
+moves the pump back to home, so positioning inaccuracies will add up and become
+apparent. The duration of the moves is estimated so the user can work out if a
+slow move is still ongoing, or if something has gone tits up.
 
 For style guide used see http://xkcd.com/1513/
 """
 
-from ChemputerAPI.Chemputer_Device_API import initialise_udp_keepalive, ChemputerPump
-import logging
-from random import randint
-from time import sleep
-import os
 import inspect
+import logging
+import os
+from random import SystemRandom
+from time import sleep
 
-""" CONSTANTS """
+from ChemputerAPI.Chemputer_Device_API import ChemputerPump, initialise_udp_keepalive
+
 ip_ending = 44
+rng = SystemRandom()
 
 # start UDP keepalive and instantiate pump
 initialise_udp_keepalive(("192.168.255.255", 3000))
 sleep(0.1)
-p = ChemputerPump(address="192.168.1.{0}".format(ip_ending), name="test")
+p = ChemputerPump(address=f"192.168.1.{ip_ending}", name="test")
 
 # set up logging
 HERE = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
-fh = logging.FileHandler(filename=os.path.join(HERE, "log_files", "pump_{0}_test.txt".format(ip_ending)))
+fh = logging.FileHandler(
+    filename=os.path.join(HERE, "log_files", f"pump_{ip_ending}_test.txt")
+)
 fh.setLevel(logging.DEBUG)
 formatter = logging.Formatter("%(asctime)s ; %(message)s")
 fh.setFormatter(formatter)
@@ -57,16 +61,19 @@ no_of_moves = 0
 # run until further notice
 while True:
     while True:  # work out new target volume
-        new_pos = randint(0.5, 10)
+        new_pos = rng.uniform(0.5, 10)
 
-        # check if new volume is more than half a millilitre away from the old volume to avoid infinitesimal moves
-        if new_pos != old_pos and ((new_pos - old_pos) < -0.5 or (new_pos - old_pos) > 0.5):
+        # check if new volume is more than half a millilitre away from the old
+        # volume to avoid infinitesimal moves
+        if new_pos != old_pos and (
+            (new_pos - old_pos) < -0.5 or (new_pos - old_pos) > 0.5
+        ):
             move_volume = abs(old_pos - new_pos)
             old_pos = new_pos
             break
 
     while True:  # work out new speed
-        new_speed = randint(0.1, 50)
+        new_speed = rng.uniform(0.1, 50)
 
         # make sure new speed is different from old speed
         if new_speed != old_speed:
@@ -75,6 +82,10 @@ while True:
 
     no_of_moves += 1
     estimated_duration = (move_volume / new_speed) * 60
-    p.logger.info("Move Nr. {0}: Pump is moving to {1}uL at {2}uL/min which is going to take approx. {3:.1f} seconds".format(no_of_moves, new_pos, new_speed, estimated_duration))
+    p.logger.info(
+        f"Move Nr. {no_of_moves}: Pump is moving to {new_pos}uL at "
+        f"{new_speed}uL/min which is going to take approx. "
+        f"{estimated_duration:.1f} seconds"
+    )
     p.move_absolute(new_pos, new_speed)
     p.wait_until_ready()

@@ -12,4 +12,3 @@ The entries below detail all public members of the API. As a user, you need not 
    source/initialise_udp_keepalive
    source/ChemputerPump
    source/ChemputerValve
-

@@ -1,4 +1,3 @@
-# coding=utf-8
 # !/usr/bin/env python
 """
 "valve_config" -- Initial configuration of Chemputer valves
@@ -17,12 +16,15 @@ fashion by running this script, or by sending the commands one by one from the c
 For style guide used see http://xkcd.com/1513/
 """
 
-from ChemputerAPI import ChemputerValve
-
 # Unless your script implements a logger of its own, you may want to configure and enable logging to read the API's
 # messages and replies. This can also be accomplished by uncommenting this statement in line 54 in the API.
 import logging
-logging.basicConfig(level=logging.DEBUG, format="%(asctime)s ; %(levelname)s ; %(message)s")
+
+from ChemputerAPI import ChemputerValve
+
+logging.basicConfig(
+    level=logging.DEBUG, format="%(asctime)s ; %(levelname)s ; %(message)s"
+)
 
 # Then, instantiate your device. By default, after programming the device will have the IP ending 99.
 valve = ChemputerValve("192.168.1.99")

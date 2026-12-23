@@ -1,4 +1,3 @@
-# coding=utf-8
 # !/usr/bin/env python
 """
 "valve_random_test" -- Stress test for Chemputer valves
@@ -9,28 +8,27 @@
    :synopsis: Moves a valve to random positions.
 .. moduleauthor:: Sebastian Steiner <s.steiner.1@research.gla.ac.uk>
 
-(c) 2018 The Cronin Group, University of Glasgow. This work is licensed under BSD 3-clause.
+(c) 2018 The Cronin Group, University of Glasgow.
+This work is licensed under BSD 3-clause.
 
-This test moves a valve to random positions and records the move duration. Legible messages are logged to the console,
-while the raw data is logged to a file and can be processed with Excel or Origin. The main purpose is to spot if
+This test moves a valve to random positions and records the move duration.
+Legible messages are logged to the console, while the raw data is logged to a
+file and can be processed with Excel or Origin. The main purpose is to spot if
 positions are missed or skipped.
 
 For style guide used see http://xkcd.com/1513/
 """
 
-from ChemputerAPI.Chemputer_Device_API import initialise_udp_keepalive, ChemputerValve
-import logging
-from random import randint
-import time
-import os
 import inspect
+import logging
+import os
+import time
+from random import SystemRandom
 
-""" CONSTANTS """
+from ChemputerAPI.Chemputer_Device_API import ChemputerValve, initialise_udp_keepalive
+
 ip_ending = 44
-
-########################################################################################################################
-#   logging                                                                                                            #
-########################################################################################################################
+rng = SystemRandom()
 
 # create main thread logger
 logger = logging.getLogger("main_logger")
@@ -39,7 +37,7 @@ logger.setLevel(5)
 
 # create new level for values
 class ValueFilter(logging.Filter):
-    def filter(self, record):
+    def filter(self, record):  # noqa: A003
         return record.levelno == 5
 
 
@@ -48,7 +46,9 @@ file_filter = ValueFilter()
 
 # create file handler which logs all messages
 HERE = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
-fh = logging.FileHandler(filename=os.path.join(HERE, "log_files", "valve_{0}_test.txt".format(ip_ending)))
+fh = logging.FileHandler(
+    filename=os.path.join(HERE, "log_files", f"valve_{ip_ending}_test.txt")
+)
 fh.setLevel(5)
 fh.addFilter(file_filter)
 
@@ -69,16 +69,12 @@ logger.addHandler(ch)
 # create file header
 logger.log(level=5, msg="Move Nr; Old Pos; New Pos; Nr of Pos; Move Duration")
 
-########################################################################################################################
-#   setup                                                                                                              #
-########################################################################################################################
-
 # start UDP keepalive broadcast
 initialise_udp_keepalive(("192.168.255.255", 3000))
 time.sleep(0.5)
 
 # instantiate valve
-v = ChemputerValve("192.168.1.{0}".format(ip_ending), "Leeroy Jenkins")
+v = ChemputerValve(f"192.168.1.{ip_ending}", "Leeroy Jenkins")
 time.sleep(0.5)
 
 v.clear_errors()
@@ -86,21 +82,17 @@ time.sleep(0.1)
 v.move_home()
 v.wait_until_ready()
 
-########################################################################################################################
-#   testing                                                                                                            #
-########################################################################################################################
-
 old_pos = 0
 no_of_moves = 0
 
 while True:
     # work out next position
     while True:
-        new_pos = randint(0, 5)
+        new_pos = rng.uniform(0, 5)
         if new_pos != old_pos:
             break
     no_of_moves += 1
-    logger.info("Move Nr. {0}: Valve is moving to position {1}".format(no_of_moves, new_pos))
+    logger.info(f"Move Nr. {no_of_moves}: Valve is moving to position {new_pos}")
 
     # work out distance
     positive_move = old_pos - new_pos
@@ -127,9 +119,13 @@ while True:
 
     # record duration
     time_after = time.time()
-    duration = time_after-time_before
+    duration = time_after - time_before
 
-    logger.log(level=5, msg="{0}; {1}; {2}; {3}; {4}".format(no_of_moves, old_pos, new_pos, number_of_positions, duration))
+    logger.log(
+        level=5,
+        msg=f"{no_of_moves}; {old_pos}; {new_pos}; "
+        f"{number_of_positions}; {duration}",
+    )
 
     # update position
     old_pos = new_pos
